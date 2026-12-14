@@ -656,6 +656,181 @@ window.AdmisiApp = (function () {
     }
   }
 
+  let deferredInstallPrompt = null;
+
+  function detectDeviceInfo() {
+    const ua = navigator.userAgent || '';
+    const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) || isIPadOS;
+    const isAndroid = /Android/i.test(ua);
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const type = isIOS ? 'ios' : isAndroid ? 'android' : 'desktop';
+    const label = isIOS ? 'iPhone / iPad (iOS)' : isAndroid ? 'Android' : 'Laptop / Desktop';
+    return { type, label, isIOS, isAndroid, isDesktop: !isIOS && !isAndroid, isStandalone };
+  }
+
+  function updateInstallUi() {
+    const info = detectDeviceInfo();
+    const headerBtn = document.getElementById('header-install-btn');
+    const loginBtn = document.getElementById('login-install-btn');
+    const loginLabel = document.getElementById('login-install-label');
+    const banner = document.getElementById('pwa-install-banner');
+    const bannerDesc = document.getElementById('pwa-banner-desc');
+    const bannerCta = document.getElementById('pwa-banner-cta');
+
+    if (info.isStandalone) {
+      if (headerBtn) headerBtn.classList.add('hidden');
+      if (loginBtn) loginBtn.classList.add('hidden');
+      if (banner) banner.classList.add('hidden');
+      return;
+    }
+
+    if (loginLabel) {
+      loginLabel.textContent = info.isIOS
+        ? 'Install Aplikasi di iPhone / iPad'
+        : info.isAndroid
+          ? 'Install Aplikasi di Android'
+          : 'Install Aplikasi di Laptop / PC';
+    }
+    if (bannerDesc) {
+      bannerDesc.textContent = info.isIOS
+        ? 'Tambahkan ke Layar Utama iPhone/iPad via Safari untuk pengalaman layar penuh.'
+        : info.isAndroid
+          ? 'Install ke HP Android agar terbuka cepat seperti aplikasi native.'
+          : 'Install di Laptop (Windows/Mac) sebagai aplikasi desktop tersendiri.';
+    }
+    if (bannerCta) {
+      bannerCta.textContent = info.isIOS ? 'Cara Install iOS' : deferredInstallPrompt ? 'Install Sekarang' : 'Install Aplikasi';
+    }
+  }
+
+  function initPwaInstaller() {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      updateInstallUi();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      updateInstallUi();
+      const banner = document.getElementById('pwa-install-banner');
+      if (banner) banner.classList.add('hidden');
+      toast('Admisi Superapps berhasil diinstal ke perangkat Anda!', 'success');
+    });
+
+    updateInstallUi();
+
+    const info = detectDeviceInfo();
+    if (!info.isStandalone) {
+      const dismissedAt = Number(localStorage.getItem('admisi_pwa_dismissed_at') || 0);
+      const threeDays = 3 * 24 * 60 * 60 * 1000;
+      if (!dismissedAt || Date.now() - dismissedAt > threeDays) {
+        setTimeout(() => {
+          const banner = document.getElementById('pwa-install-banner');
+          if (banner && !detectDeviceInfo().isStandalone) {
+            updateInstallUi();
+            banner.classList.remove('hidden');
+          }
+        }, 2500);
+      }
+    }
+  }
+
+  function dismissInstallBanner() {
+    const banner = document.getElementById('pwa-install-banner');
+    if (banner) banner.classList.add('hidden');
+    localStorage.setItem('admisi_pwa_dismissed_at', String(Date.now()));
+  }
+
+  async function triggerPwaInstall() {
+    if (deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          const banner = document.getElementById('pwa-install-banner');
+          if (banner) banner.classList.add('hidden');
+        }
+        deferredInstallPrompt = null;
+        updateInstallUi();
+        return;
+      } catch (_) {
+        // Fallback to manual guide modal
+      }
+    }
+    openInstallModal();
+  }
+
+  function openInstallModal() {
+    const info = detectDeviceInfo();
+    const canOneClick = !!deferredInstallPrompt;
+    openModal(
+      'Install Admisi Superapps',
+      `
+      <div class="space-y-4">
+        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-white border border-emerald-200 p-1.5 flex items-center justify-center shrink-0">
+              <img src="assets/img/logo-admisi.png" alt="Logo" class="w-full h-full object-contain" />
+            </div>
+            <div>
+              <div class="text-xs font-extrabold text-slate-900">Perangkat Terdeteksi: ${info.label}</div>
+              <div class="text-[11px] text-emerald-800">Kompatibel untuk Laptop (Windows/Mac), Android, &amp; iPhone/iPad</div>
+            </div>
+          </div>
+          ${canOneClick ? `
+            <button type="button" onclick="AdmisiApp.closeModal(); AdmisiApp.triggerPwaInstall();" class="px-3.5 py-2 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold shrink-0 cursor-pointer">
+              <i class="fa-solid fa-download mr-1.5"></i>Install Sekarang
+            </button>
+          ` : ''}
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <!-- Laptop / Desktop -->
+          <div class="p-4 rounded-xl border ${info.isDesktop ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500/30' : 'border-slate-200 bg-slate-50/50'} space-y-2">
+            <div class="flex items-center gap-2 font-bold text-xs text-slate-900">
+              <i class="fa-solid fa-laptop text-emerald-700"></i>
+              <span>Laptop / PC (Chrome &amp; Edge)</span>
+            </div>
+            <ol class="text-[11px] text-slate-600 space-y-1.5 list-decimal pl-4 leading-relaxed">
+              <li>Buka web ini di <strong>Google Chrome</strong> atau <strong>Microsoft Edge</strong>.</li>
+              <li>Klik ikon <strong>Install (⊕ / komputer)</strong> di ujung kanan kolom alamat URL, lalu pilih <strong>Install</strong>.</li>
+              <li>Atau klik menu <strong>⋮</strong> &rarr; <strong>Cast, save, and share</strong> &rarr; <strong>Install Admisi Superapps</strong>.</li>
+            </ol>
+          </div>
+
+          <!-- Android -->
+          <div class="p-4 rounded-xl border ${info.isAndroid ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500/30' : 'border-slate-200 bg-slate-50/50'} space-y-2">
+            <div class="flex items-center gap-2 font-bold text-xs text-slate-900">
+              <i class="fa-brands fa-android text-emerald-600 text-sm"></i>
+              <span>HP / Tablet Android</span>
+            </div>
+            <ol class="text-[11px] text-slate-600 space-y-1.5 list-decimal pl-4 leading-relaxed">
+              <li>Buka di browser <strong>Chrome</strong> Android.</li>
+              <li>Ketuk ikon titik tiga <strong>⋮</strong> di pojok kanan atas.</li>
+              <li>Pilih <strong>Tambahkan ke layar utama</strong> / <strong>Install aplikasi</strong> &rarr; ketuk <strong>Install</strong>.</li>
+            </ol>
+          </div>
+
+          <!-- iPhone / iPad -->
+          <div class="p-4 rounded-xl border ${info.isIOS ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500/30' : 'border-slate-200 bg-slate-50/50'} space-y-2">
+            <div class="flex items-center gap-2 font-bold text-xs text-slate-900">
+              <i class="fa-brands fa-apple text-slate-800 text-sm"></i>
+              <span>iPhone / iPad (iOS Safari)</span>
+            </div>
+            <ol class="text-[11px] text-slate-600 space-y-1.5 list-decimal pl-4 leading-relaxed">
+              <li>Pastikan membuka halaman ini menggunakan browser <strong>Safari</strong>.</li>
+              <li>Ketuk ikon <strong>Bagikan (Share)</strong> <span class="inline-block px-1.5 py-0.5 rounded bg-slate-200 font-mono text-[10px]">⎙</span> di bawah/atas layar.</li>
+              <li>Pilih <strong>Tambahkan ke Layar Utama (Add to Home Screen)</strong> &rarr; ketuk <strong>Tambah</strong>.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+      `
+    );
+  }
+
   // Initialize on DOM ready
   document.addEventListener('DOMContentLoaded', () => {
     window.AdmisiStore.initCloudSync(() => {
@@ -666,6 +841,7 @@ window.AdmisiApp = (function () {
     });
     checkAuthAndRender();
     updateCloudBadge();
+    initPwaInstaller();
   });
 
   return {
@@ -688,6 +864,9 @@ window.AdmisiApp = (function () {
     openMyProfileModal,
     previewProfileAvatar,
     clearProfileAvatar,
-    submitMyProfile
+    submitMyProfile,
+    triggerPwaInstall,
+    openInstallModal,
+    dismissInstallBanner
   };
 })();

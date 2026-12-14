@@ -1,6 +1,8 @@
 {
   "name": "Admisi Superapps — UINSSC",
   "short_name": "Admisi UINSSC",
+  "id": "/",
+  "scope": "/",
   "description": "Control Tower & Operational Hub Pusat Admisi dan Promosi UIN Siber Syekh Nurjati Cirebon",
   "start_url": "/",
   "display": "standalone",
