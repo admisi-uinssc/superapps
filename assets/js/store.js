@@ -480,7 +480,11 @@ window.AdmisiStore = (function () {
       status_approval: 'Menunggu Persetujuan',
       fase: 'Pra-Kegiatan',
       nominal_realisasi: 0,
-      nomor_kuitansi_lpj: ''
+      nomor_kuitansi_lpj: '',
+      berkas_pengajuan_nama: payload.berkas_pengajuan_nama || '',
+      berkas_pengajuan_data: payload.berkas_pengajuan_data || '',
+      berkas_lpj_nama: '',
+      berkas_lpj_data: ''
     };
 
     db.kegiatan_rab.unshift(newKeg);
@@ -510,7 +514,7 @@ window.AdmisiStore = (function () {
     return { ok: true };
   }
 
-  function recordLPJ(id, nominalRealisasi, nomorKuitansi) {
+  function recordLPJ(id, nominalRealisasi, nomorKuitansi, berkasNama = '', berkasData = '') {
     const keg = db.kegiatan_rab.find((k) => k.id === id);
     if (!keg) return { ok: false, message: 'Kegiatan tidak ditemukan.' };
     if (keg.status_approval !== 'Disetujui') {
@@ -519,6 +523,10 @@ window.AdmisiStore = (function () {
     keg.nominal_realisasi = Number(nominalRealisasi) || 0;
     keg.nomor_kuitansi_lpj = nomorKuitansi.trim();
     keg.fase = 'Pencairan / LPJ';
+    if (berkasNama) {
+      keg.berkas_lpj_nama = berkasNama;
+      keg.berkas_lpj_data = berkasData || '';
+    }
     pushNotification('Realisasi LPJ Dicatat', `${keg.nama_kegiatan} (${keg.nomor_kuitansi_lpj})`, 'keuangan');
     save();
     return { ok: true };

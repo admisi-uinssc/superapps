@@ -652,6 +652,22 @@ window.AdmisiModules.keuangan = {
                         <div class="text-[11px] text-slate-500 mt-0.5">
                           <span class="font-semibold text-indigo-600">${rkkl ? escapeHtml(rkkl.kode_akun) : '-'}</span> &bull; PIC: ${escapeHtml(k.pic)} &bull; RAB: <span class="font-bold text-slate-700">${formatRupiah(k.nominal_rab)}</span>
                         </div>
+                        ${(k.berkas_pengajuan_nama || k.berkas_lpj_nama) ? `
+                          <div class="flex flex-wrap gap-1.5 mt-1 print:hidden">
+                            ${k.berkas_pengajuan_nama ? `
+                              <button type="button" onclick="AdmisiModules.keuangan.openAttachmentModal('${k.id}', 'pengajuan')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold cursor-pointer">
+                                <i class="fa-solid fa-paperclip"></i>
+                                <span>Pengajuan: ${escapeHtml(k.berkas_pengajuan_nama)}</span>
+                              </button>
+                            ` : ''}
+                            ${k.berkas_lpj_nama ? `
+                              <button type="button" onclick="AdmisiModules.keuangan.openAttachmentModal('${k.id}', 'lpj')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold cursor-pointer">
+                                <i class="fa-solid fa-receipt"></i>
+                                <span>Kuitansi: ${escapeHtml(k.berkas_lpj_nama)}</span>
+                              </button>
+                            ` : ''}
+                          </div>
+                        ` : ''}
                       </td>
                       <td class="py-3.5 pr-3 whitespace-nowrap">
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${st.pill}">
@@ -720,6 +736,10 @@ window.AdmisiModules.keuangan = {
           <label class="block text-xs font-semibold text-slate-700 mb-1">Nominal RAB (Rp)</label>
           <input name="nominal_rab" type="number" min="10000" required placeholder="8500000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Pengajuan / TOR / RAB (PDF/Gambar, maks 400 KB)</label>
+          <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
@@ -778,6 +798,26 @@ window.AdmisiModules.keuangan = {
           <div class="text-slate-700">${escapeHtml(k.rincian_rab)}</div>
         </div>
 
+        ${(k.berkas_pengajuan_nama || k.berkas_lpj_nama) ? `
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Lampiran Berkas</div>
+            <div class="flex flex-wrap gap-2">
+              ${k.berkas_pengajuan_nama ? `
+                <button type="button" onclick="AdmisiModules.keuangan.openAttachmentModal('${k.id}', 'pengajuan')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold cursor-pointer">
+                  <i class="fa-solid fa-paperclip"></i>
+                  <span>Berkas Pengajuan: ${escapeHtml(k.berkas_pengajuan_nama)}</span>
+                </button>
+              ` : ''}
+              ${k.berkas_lpj_nama ? `
+                <button type="button" onclick="AdmisiModules.keuangan.openAttachmentModal('${k.id}', 'lpj')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold cursor-pointer">
+                  <i class="fa-solid fa-receipt"></i>
+                  <span>Kuitansi LPJ: ${escapeHtml(k.berkas_lpj_nama)}</span>
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        ` : ''}
+
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
           <div class="flex items-center gap-2">
             ${k.status_approval === 'Menunggu Persetujuan' && roleCfg.canApproveRAB ? `
@@ -833,7 +873,11 @@ window.AdmisiModules.keuangan = {
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Kuitansi LPJ</label>
-                <input name="nomor_kuitansi_lpj" required placeholder="LPJ/ADM/2026/004" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input name="nomor_kuitansi_lpj" required placeholder="LPJ/ADM/2027/004" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Kuitansi / LPJ (PDF/Gambar, maks 400 KB)</label>
+                <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer" />
               </div>
               <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
                 <i class="fa-solid fa-receipt mr-1.5"></i>Simpan Realisasi LPJ
@@ -866,6 +910,12 @@ window.AdmisiModules.keuangan = {
                       <td class="py-3 pr-3">
                         <div class="font-bold text-slate-900">${escapeHtml(k.nama_kegiatan)}</div>
                         <div class="text-[11px] text-slate-500">${k.nomor_kuitansi_lpj ? escapeHtml(k.nomor_kuitansi_lpj) : '<span class="text-amber-600">Belum ada kuitansi LPJ</span>'}</div>
+                        ${k.berkas_lpj_nama ? `
+                          <button type="button" onclick="AdmisiModules.keuangan.openAttachmentModal('${k.id}', 'lpj')" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold cursor-pointer print:hidden">
+                            <i class="fa-solid fa-receipt"></i>
+                            <span>${escapeHtml(k.berkas_lpj_nama)}</span>
+                          </button>
+                        ` : ''}
                       </td>
                       <td class="py-3 pr-3 text-right font-semibold text-slate-700 whitespace-nowrap">${formatRupiah(k.nominal_rab)}</td>
                       <td class="py-3 pr-3 text-right font-bold text-emerald-600 whitespace-nowrap">${formatRupiah(real)}</td>
@@ -890,10 +940,20 @@ window.AdmisiModules.keuangan = {
     window.AdmisiApp.refreshAll();
   },
 
-  submitRab(e) {
+  async submitRab(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const res = window.AdmisiStore.addKegiatanRAB(Object.fromEntries(fd.entries()));
+    const fileInput = e.target.querySelector('input[name="berkas_file"]');
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+    const attach = await window.AdmisiUtils.readFileForAttachment(file);
+    if (!attach.ok) {
+      window.AdmisiApp.toast(attach.message, 'error');
+      return;
+    }
+    const payload = Object.fromEntries(fd.entries());
+    payload.berkas_pengajuan_nama = attach.nama;
+    payload.berkas_pengajuan_data = attach.data;
+    const res = window.AdmisiStore.addKegiatanRAB(payload);
     if (!res.ok) {
       window.AdmisiApp.toast(res.message, 'error');
       return;
@@ -913,13 +973,22 @@ window.AdmisiModules.keuangan = {
     window.AdmisiApp.refreshAll();
   },
 
-  submitLpj(e) {
+  async submitLpj(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const fileInput = e.target.querySelector('input[name="berkas_file"]');
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+    const attach = await window.AdmisiUtils.readFileForAttachment(file);
+    if (!attach.ok) {
+      window.AdmisiApp.toast(attach.message, 'error');
+      return;
+    }
     const res = window.AdmisiStore.recordLPJ(
       fd.get('kegiatan_id'),
       fd.get('nominal_realisasi'),
-      fd.get('nomor_kuitansi_lpj')
+      fd.get('nomor_kuitansi_lpj'),
+      attach.nama,
+      attach.data
     );
     if (!res.ok) {
       window.AdmisiApp.toast(res.message, 'error');
@@ -927,6 +996,34 @@ window.AdmisiModules.keuangan = {
     }
     window.AdmisiApp.toast('Realisasi LPJ berhasil dicatat.', 'success');
     window.AdmisiApp.refreshAll();
+  },
+
+  openAttachmentModal(id, kind) {
+    const db = window.AdmisiStore.getDB();
+    const k = db.kegiatan_rab.find((x) => x.id === id);
+    if (!k) return;
+    const nama = kind === 'lpj' ? k.berkas_lpj_nama : k.berkas_pengajuan_nama;
+    const data = kind === 'lpj' ? k.berkas_lpj_data : k.berkas_pengajuan_data;
+    if (!data) return;
+
+    const { escapeHtml } = window.AdmisiUtils;
+    const isImg = data.startsWith('data:image/');
+    const isPdf = data.startsWith('data:application/pdf');
+
+    const body = `
+      <div class="space-y-3 text-xs">
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="font-bold text-slate-800 truncate">${escapeHtml(nama)}</div>
+          <a href="${data}" download="${escapeHtml(nama)}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0">
+            <i class="fa-solid fa-download mr-1"></i>Unduh
+          </a>
+        </div>
+        ${isImg ? `<img src="${data}" alt="Lampiran" class="max-h-[60vh] mx-auto rounded-xl border border-slate-200" />` : ''}
+        ${isPdf ? `<iframe src="${data}" class="w-full h-[60vh] rounded-xl border border-slate-200"></iframe>` : ''}
+        ${!isImg && !isPdf ? `<div class="p-6 text-center text-slate-500 border border-dashed border-slate-200 rounded-xl">Pratinjau langsung tidak tersedia untuk format ini. Silakan klik tombol <strong>Unduh</strong> di atas.</div>` : ''}
+      </div>
+    `;
+    window.AdmisiApp.openModal(kind === 'lpj' ? 'Lampiran Kuitansi / LPJ' : 'Lampiran Berkas Pengajuan', body);
   },
 
   openEditMasterModal(id) {
