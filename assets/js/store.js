@@ -23,6 +23,7 @@ window.AdmisiStore = (function () {
     'unit_settings',
     'auth_users',
     'audit_logs',
+    'pmb_data',
     'notifications'
   ];
 
@@ -58,6 +59,10 @@ window.AdmisiStore = (function () {
       }
       if (!parsed.audit_logs) {
         parsed.audit_logs = cloneInitial().audit_logs;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
+      if (!parsed.pmb_data) {
+        parsed.pmb_data = cloneInitial().pmb_data;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
       return parsed;
@@ -226,7 +231,127 @@ window.AdmisiStore = (function () {
     );
     const valid = await verifyPassword(p, candidate);
     if (!candidate || !valid) {
-      return { ok: false, message: 'Username atau password tidak sesuai untuk portal ini.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Username atau password tidak sesuai untuk portal ini.' };
     }
     if (candidate.password && !candidate.password_hash) {
       candidate.password_hash = await hashPassword(p);
@@ -242,12 +367,252 @@ window.AdmisiStore = (function () {
       loginAt: new Date().toISOString()
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
-    return { ok: true, session: currentSession };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, session: currentSession };
   }
 
   async function addAuthUser(payload) {
     if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat menambah akun.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Hanya Super Admin yang dapat menambah akun.' };
     }
     const username = String(payload.username || '').trim();
     const password = String(payload.password || '').trim();
@@ -256,12 +621,252 @@ window.AdmisiStore = (function () {
     const portal = role === 'Super Admin' ? 'superadmin' : 'admin';
 
     if (!username || !password || !name) {
-      return { ok: false, message: 'Nama, username, dan password wajib diisi.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Nama, username, dan password wajib diisi.' };
     }
     if (!db.auth_users) db.auth_users = [];
     const exists = db.auth_users.some((u) => u.username.toLowerCase() === username.toLowerCase());
     if (exists) {
-      return { ok: false, message: `Username "${username}" sudah terdaftar.` };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: `Username "${username}" sudah terdaftar.` };
     }
 
     const password_hash = await hashPassword(password);
@@ -276,12 +881,252 @@ window.AdmisiStore = (function () {
     db.auth_users.push(newUser);
     pushNotification('Akun Baru Ditambahkan', `${newUser.name} (${newUser.role})`, 'users');
     save();
-    return { ok: true, data: newUser };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: newUser };
   }
 
   async function updateAuthUser(id, payload) {
     if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat mengubah data akun.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Hanya Super Admin yang dapat mengubah data akun.' };
     }
     const users = db.auth_users || [];
     const target = users.find((u) => u.id === id);
@@ -293,19 +1138,379 @@ window.AdmisiStore = (function () {
     const newPassword = String(payload.password || '').trim();
 
     if (!newUsername || !newName) {
-      return { ok: false, message: 'Nama dan username wajib diisi.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Nama dan username wajib diisi.' };
     }
     const duplicate = users.some(
       (u) => u.id !== id && u.username.toLowerCase() === newUsername.toLowerCase()
     );
     if (duplicate) {
-      return { ok: false, message: `Username "${newUsername}" sudah digunakan akun lain.` };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: `Username "${newUsername}" sudah digunakan akun lain.` };
     }
 
     if (target.role === 'Super Admin' && newRole !== 'Super Admin') {
       const superCount = users.filter((u) => u.role === 'Super Admin').length;
       if (superCount <= 1) {
-        return { ok: false, message: 'Minimal harus tersisa 1 akun Super Admin.' };
+        function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Minimal harus tersisa 1 akun Super Admin.' };
       }
     }
 
@@ -328,7 +1533,127 @@ window.AdmisiStore = (function () {
 
     pushNotification('Akun Diperbarui', `${target.name} (${target.role})`, 'users');
     save();
-    return { ok: true, data: target };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: target };
   }
 
   async function changeOwnPassword(oldPassword, newPassword) {
@@ -338,39 +1663,879 @@ window.AdmisiStore = (function () {
     if (!me) return { ok: false, message: 'Akun tidak ditemukan.' };
     const validOld = await verifyPassword(oldPassword, me);
     if (!validOld) {
-      return { ok: false, message: 'Password lama tidak sesuai.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
     }
-    if (String(newPassword || '').trim().length < 4) {
-      return { ok: false, message: 'Password baru minimal 4 karakter.' };
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
     }
-    me.password_hash = await hashPassword(String(newPassword).trim());
-    delete me.password;
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
     save();
     return { ok: true };
   }
 
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Password lama tidak sesuai.' };
+    }
+    if (String(newPassword || '').trim().length < 4) {
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Password baru minimal 4 karakter.' };
+    }
+    me.password_hash = await hashPassword(String(newPassword).trim());
+    delete me.password;
+    save();
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true };
+  }
+
   function deleteAuthUser(id) {
     if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus akun.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Hanya Super Admin yang dapat menghapus akun.' };
     }
     const users = db.auth_users || [];
     const target = users.find((u) => u.id === id);
     if (!target) return { ok: false, message: 'Akun tidak ditemukan.' };
 
     if (currentSession && currentSession.username.toLowerCase() === target.username.toLowerCase()) {
-      return { ok: false, message: 'Tidak dapat menghapus akun yang sedang aktif login.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Tidak dapat menghapus akun yang sedang aktif login.' };
     }
     if (target.role === 'Super Admin') {
       const superCount = users.filter((u) => u.role === 'Super Admin').length;
       if (superCount <= 1) {
-        return { ok: false, message: 'Minimal harus tersisa 1 akun Super Admin.' };
+        function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Minimal harus tersisa 1 akun Super Admin.' };
       }
     }
 
     db.auth_users = users.filter((u) => u.id !== id);
     pushNotification('Akun Dihapus', `${target.name} (${target.username}) telah dihapus.`, 'pengaturan');
     save();
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
     return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true };
   }
 
   function logout() {
@@ -416,13 +2581,253 @@ window.AdmisiStore = (function () {
     if (!file) return { ok: true, nama: '', data: '' };
     if (isFirebaseConfigured() && typeof firebase.storage === 'function') {
       if (file.size > 10 * 1024 * 1024) {
-        return { ok: false, message: 'Ukuran berkas maksimal 10 MB untuk Firebase Storage.' };
+        function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Ukuran berkas maksimal 10 MB untuk Firebase Storage.' };
       }
       try {
         const ref = firebase.storage().ref(`admisi_uploads/${folder}/${Date.now()}_${file.name}`);
         await ref.put(file);
         const url = await ref.getDownloadURL();
-        return { ok: true, nama: file.name, data: url };
+        function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, nama: file.name, data: url };
       } catch (err) {
         console.warn('Firebase Storage fallback ke DataURL:', err);
       }
@@ -467,7 +2872,127 @@ window.AdmisiStore = (function () {
       return sum + (val || 0);
     }, 0);
 
-    return {
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return {
       paguAwal: Number(rkkl.pagu_awal) || 0,
       komitmenRab,
       realisasiLpj,
@@ -491,7 +3016,127 @@ window.AdmisiStore = (function () {
     });
 
     const serapanPct = totalPagu > 0 ? Math.round((totalRealisasi / totalPagu) * 100) : 0;
-    return { totalPagu, totalKomitmen, totalRealisasi, totalSisa, serapanPct };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { totalPagu, totalKomitmen, totalRealisasi, totalSisa, serapanPct };
   }
 
   function addMasterRkkl(payload) {
@@ -508,7 +3153,127 @@ window.AdmisiStore = (function () {
     db.master_rkkl.push(newItem);
     pushNotification('Akun RKKL Ditambahkan', `${newItem.kode_akun} - ${newItem.nama_akun}`, 'keuangan');
     save();
-    return { ok: true, data: newItem };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: newItem };
   }
 
   function updateMasterRkkl(id, payload) {
@@ -522,7 +3287,127 @@ window.AdmisiStore = (function () {
     rkkl.tahun_anggaran = Number(payload.tahun_anggaran) || 2027;
     pushNotification('Akun RKKL Diperbarui', `${rkkl.kode_akun} - ${rkkl.nama_akun}`, 'keuangan');
     save();
-    return { ok: true, data: rkkl };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: rkkl };
   }
 
   function saveRkklComponents(id, components, syncPagu = true) {
@@ -540,17 +3425,377 @@ window.AdmisiStore = (function () {
     }
     pushNotification('Komponen RKKL Diperbarui', `${rkkl.kode_akun} (${rkkl.detail_komponen.length} komponen)`, 'keuangan');
     save();
-    return { ok: true, data: rkkl };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: rkkl };
   }
 
   function deleteMasterRkkl(id) {
     const used = db.kegiatan_rab.some((k) => k.rkkl_id === id);
     if (used) {
-      return { ok: false, message: 'Akun tidak dapat dihapus karena sudah digunakan pada pengajuan RAB.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Akun tidak dapat dihapus karena sudah digunakan pada pengajuan RAB.' };
     }
     db.master_rkkl = db.master_rkkl.filter((r) => r.id !== id);
     save();
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
     return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true };
   }
 
   function addKegiatanRAB(payload) {
@@ -558,11 +3803,251 @@ window.AdmisiStore = (function () {
     const metrics = getRkklMetrics(payload.rkkl_id);
 
     if (nominal <= 0) {
-      return { ok: false, message: 'Nominal RAB harus lebih besar dari Rp 0.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Nominal RAB harus lebih besar dari Rp 0.' };
     }
 
     if (nominal > metrics.sisaPagu) {
-      return {
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return {
         ok: false,
         message: `Pengajuan ditolak otomatis! Nominal RAB (${window.AdmisiUtils.formatRupiah(nominal)}) melebihi Sisa Pagu (${window.AdmisiUtils.formatRupiah(metrics.sisaPagu)}).`
       };
@@ -595,7 +4080,127 @@ window.AdmisiStore = (function () {
     db.kegiatan_rab.unshift(newKeg);
     pushNotification('Pengajuan RAB Baru', `${newKeg.nama_kegiatan} (${window.AdmisiUtils.formatRupiah(nominal)})`, 'keuangan');
     save();
-    return { ok: true, data: newKeg };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: newKeg };
   }
 
   function updateKegiatanStatus(id, status) {
@@ -605,7 +4210,127 @@ window.AdmisiStore = (function () {
     if (status === 'Disetujui') {
       const metrics = getRkklMetrics(keg.rkkl_id);
       if (keg.nominal_rab > metrics.sisaPagu) {
-        return {
+        function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return {
           ok: false,
           message: `Gagal menyetujui: Sisa Pagu (${window.AdmisiUtils.formatRupiah(metrics.sisaPagu)}) tidak mencukupi untuk RAB ini.`
         };
@@ -616,14 +4341,254 @@ window.AdmisiStore = (function () {
     keg.fase = status === 'Disetujui' ? 'Pelaksanaan' : status === 'Revisi / Ditolak' ? 'Dibatalkan' : 'Pra-Kegiatan';
     pushNotification(`RAB ${status}`, `${keg.nama_kegiatan} telah diubah statusnya menjadi ${status}.`, 'keuangan');
     save();
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
     return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true };
   }
 
   function recordLPJ(id, nominalRealisasi, nomorKuitansi, berkasNama = '', berkasData = '') {
     const keg = db.kegiatan_rab.find((k) => k.id === id);
     if (!keg) return { ok: false, message: 'Kegiatan tidak ditemukan.' };
     if (keg.status_approval !== 'Disetujui') {
-      return { ok: false, message: 'Hanya kegiatan berstatus Disetujui yang dapat dicatat LPJ-nya.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Hanya kegiatan berstatus Disetujui yang dapat dicatat LPJ-nya.' };
     }
     keg.nominal_realisasi = Number(nominalRealisasi) || 0;
     keg.nomor_kuitansi_lpj = nomorKuitansi.trim();
@@ -634,19 +4599,379 @@ window.AdmisiStore = (function () {
     }
     pushNotification('Realisasi LPJ Dicatat', `${keg.nama_kegiatan} (${keg.nomor_kuitansi_lpj})`, 'keuangan');
     save();
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
     return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true };
   }
 
   function updateKegiatanRAB(id, payload) {
     if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit kegiatan & RAB.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Hanya Super Admin yang dapat mengedit kegiatan & RAB.' };
     }
     const keg = db.kegiatan_rab.find((k) => k.id === id);
     if (!keg) return { ok: false, message: 'Kegiatan tidak ditemukan.' };
 
     const nominal = Number(payload.nominal_rab) || 0;
     if (nominal <= 0) {
-      return { ok: false, message: 'Nominal RAB harus lebih besar dari Rp 0.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Nominal RAB harus lebih besar dari Rp 0.' };
     }
 
     const oldContrib = (keg.status_approval === 'Disetujui' && keg.rkkl_id === payload.rkkl_id)
@@ -656,7 +4981,127 @@ window.AdmisiStore = (function () {
     const availablePagu = metrics.sisaPagu + oldContrib;
 
     if (nominal > availablePagu) {
-      return {
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return {
         ok: false,
         message: `Gagal menyimpan! Nominal RAB (${window.AdmisiUtils.formatRupiah(nominal)}) melebihi Sisa Pagu (${window.AdmisiUtils.formatRupiah(availablePagu)}).`
       };
@@ -678,19 +5123,379 @@ window.AdmisiStore = (function () {
 
     pushNotification('Kegiatan Diperbarui', `${keg.nomor_pengajuan} - ${keg.nama_kegiatan}`, 'keuangan');
     save();
-    return { ok: true, data: keg };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: keg };
   }
 
   function deleteKegiatanRAB(id) {
     if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus kegiatan.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Hanya Super Admin yang dapat menghapus kegiatan.' };
     }
     const target = db.kegiatan_rab.find((k) => k.id === id);
     if (!target) return { ok: false, message: 'Kegiatan tidak ditemukan.' };
     db.kegiatan_rab = db.kegiatan_rab.filter((k) => k.id !== id);
     pushNotification('Kegiatan Dihapus', `${target.nomor_pengajuan || target.id} - ${target.nama_kegiatan}`, 'keuangan');
     save();
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
     return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true };
   }
 
   // --- Persuratan ---
@@ -733,12 +5538,252 @@ window.AdmisiStore = (function () {
     db.surat_masuk.unshift(item);
     pushNotification('Surat Masuk Baru', `${item.no_agenda} dari ${item.pengirim}`, 'persuratan');
     save();
-    return { ok: true, data: item };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: item };
   }
 
   function updateSuratMasuk(id, payload) {
     if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit surat masuk.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Hanya Super Admin yang dapat mengedit surat masuk.' };
     }
     const sm = db.surat_masuk.find((s) => s.id === id);
     if (!sm) return { ok: false, message: 'Surat masuk tidak ditemukan.' };
@@ -753,19 +5798,379 @@ window.AdmisiStore = (function () {
     }
     pushNotification('Surat Masuk Diperbarui', `${sm.no_agenda} dari ${sm.pengirim}`, 'persuratan');
     save();
-    return { ok: true, data: sm };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: sm };
   }
 
   function deleteSuratMasuk(id) {
     if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus surat masuk.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Hanya Super Admin yang dapat menghapus surat masuk.' };
     }
     const target = db.surat_masuk.find((s) => s.id === id);
     if (!target) return { ok: false, message: 'Surat masuk tidak ditemukan.' };
     db.surat_masuk = db.surat_masuk.filter((s) => s.id !== id);
     pushNotification('Surat Masuk Dihapus', `${target.no_agenda} - ${target.pengirim}`, 'persuratan');
     save();
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
     return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true };
   }
 
   function updateDisposisi(id, pic, status, catatan) {
@@ -776,7 +6181,127 @@ window.AdmisiStore = (function () {
     sm.disposisi_catatan = catatan.trim();
     pushNotification('Disposisi Diperbarui', `${sm.no_agenda} -> ${status} (${pic})`, 'persuratan');
     save();
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
     return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true };
   }
 
   function addSuratKeluar(payload) {
@@ -796,7 +6321,127 @@ window.AdmisiStore = (function () {
     db.surat_keluar.unshift(item);
     pushNotification('Surat Keluar Dibuat', `${item.nomor_surat} tujuan ${item.tujuan}`, 'persuratan');
     save();
-    return { ok: true, data: item };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: item };
   }
 
   function updateSuratKeluar(id, payload) {
@@ -815,7 +6460,127 @@ window.AdmisiStore = (function () {
     }
     pushNotification('Surat Keluar Diperbarui', `${sk.nomor_surat} tujuan ${sk.tujuan}`, 'persuratan');
     save();
-    return { ok: true, data: sk };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: sk };
   }
 
   function deleteSuratKeluar(id) {
@@ -846,7 +6611,127 @@ window.AdmisiStore = (function () {
     db.rekap_link_promosi.unshift(item);
     pushNotification('Link Promosi Diarsipkan', `${item.platform}: ${item.judul}`, 'promosi');
     save();
-    return { ok: true, data: item };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: item };
   }
 
   function deleteLinkPromosi(id) {
@@ -873,7 +6758,127 @@ window.AdmisiStore = (function () {
     db.pengunjung_admisi.unshift(item);
     pushNotification('Pengunjung Check-in', `${item.nama_lengkap} (${item.asal_sekolah})`, 'pengunjung');
     save();
-    return { ok: true, data: item };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: item };
   }
 
   function updateStatusProspek(id, status) {
@@ -886,7 +6891,127 @@ window.AdmisiStore = (function () {
 
   function updatePengunjung(id, payload) {
     if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit data pengunjung.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Hanya Super Admin yang dapat mengedit data pengunjung.' };
     }
     const vis = db.pengunjung_admisi.find((v) => v.id === id);
     if (!vis) return { ok: false, message: 'Data pengunjung tidak ditemukan.' };
@@ -903,19 +7028,379 @@ window.AdmisiStore = (function () {
     vis.catatan_konsultasi = (payload.catatan_konsultasi || '').trim();
     pushNotification('Data Pengunjung Diperbarui', `${vis.nama_lengkap} (${vis.asal_sekolah})`, 'pengunjung');
     save();
-    return { ok: true, data: vis };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: vis };
   }
 
   function deletePengunjung(id) {
     if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data pengunjung.' };
+      function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data pengunjung.' };
     }
     const target = db.pengunjung_admisi.find((v) => v.id === id);
     if (!target) return { ok: false, message: 'Data pengunjung tidak ditemukan.' };
     db.pengunjung_admisi = db.pengunjung_admisi.filter((v) => v.id !== id);
     pushNotification('Data Pengunjung Dihapus', `${target.nama_lengkap} (${target.asal_sekolah})`, 'pengunjung');
     save();
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
     return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true };
   }
 
   function addJadwalSosialisasi(payload) {
@@ -936,7 +7421,127 @@ window.AdmisiStore = (function () {
     db.jadwal_sosialisasi.unshift(item);
     pushNotification('Jadwal Sosialisasi Ditambahkan', `${item.judul} (${item.tanggal})`, 'promosi');
     save();
-    return { ok: true, data: item };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: item };
   }
 
   function updateStatusJadwalSosialisasi(id, status) {
@@ -965,7 +7570,247 @@ window.AdmisiStore = (function () {
     };
     pushNotification('Pengaturan Unit Disimpan', `Profil & personel ${db.unit_settings.nama_unit} diperbarui.`, 'pengaturan');
     save();
-    return { ok: true, data: db.unit_settings };
+    function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
+  }
+
+  return { ok: true, data: db.unit_settings };
+  }
+
+  function normalizeJalur(j) {
+    const k_awal = Number(j?.k_awal) || 0;
+    const k_baru = Number(j?.k_baru) || 0;
+    const k_akhir = Number(j?.k_akhir) || 0;
+    const pil_1 = Number(j?.pil_1) || 0;
+    const pil_2 = Number(j?.pil_2) || 0;
+    const pil_3 = Number(j?.pil_3) || 0;
+    const j_daftar = Number(j?.j_daftar) || (pil_1 + pil_2 + pil_3);
+    const lulus = Number(j?.lulus) || 0;
+    const afirm = Number(j?.afirm) || 0;
+    const j_lulus = Number(j?.j_lulus) || (lulus + afirm);
+    const regist = Number(j?.regist) || 0;
+    const bayar = Number(j?.bayar) || 0;
+    return { k_awal, k_baru, k_akhir, pil_1, pil_2, pil_3, j_daftar, lulus, afirm, j_lulus, regist, bayar };
+  }
+
+  function upsertPmbRow(payload) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const tahun = Number(payload.tahun) || 2026;
+    const idProdi = String(payload.id_prodi || '').trim();
+    const namaProdi = String(payload.nama_prodi || '').trim();
+    if (!idProdi || !namaProdi) {
+      return { ok: false, message: 'ID Prodi dan Nama Prodi wajib diisi.' };
+    }
+
+    const existing = db.pmb_data.find((r) =>
+      (payload.id && r.id === payload.id) || (r.tahun === tahun && r.id_prodi === idProdi)
+    );
+
+    const record = {
+      id: existing ? existing.id : `pmb-${tahun}-${idProdi}-${Date.now()}`,
+      tahun,
+      no_urut: Number(payload.no_urut) || (db.pmb_data.filter((r) => r.tahun === tahun).length + 1),
+      id_prodi: idProdi,
+      nama_prodi: namaProdi,
+      kuota_pmb: Number(payload.kuota_pmb) || 0,
+      span: normalizeJalur(payload.span),
+      um: normalizeJalur(payload.um),
+      mandiri: normalizeJalur(payload.mandiri)
+    };
+
+    if (existing) {
+      Object.assign(existing, record);
+      pushNotification('Data PMB Diperbarui', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    } else {
+      db.pmb_data.push(record);
+      pushNotification('Data PMB Ditambahkan', `PMB ${tahun}: ${namaProdi}`, 'pmb');
+    }
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deletePmbRow(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data PMB.' };
+    }
+    const target = (db.pmb_data || []).find((r) => r.id === id);
+    if (!target) return { ok: false, message: 'Data Prodi PMB tidak ditemukan.' };
+    db.pmb_data = db.pmb_data.filter((r) => r.id !== id);
+    pushNotification('Data PMB Dihapus', `PMB ${target.tahun}: ${target.nama_prodi}`, 'pmb');
+    save();
+    return { ok: true };
+  }
+
+  function importPmbBatch(tahun, rows) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const yr = Number(tahun) || 2026;
+    let count = 0;
+    rows.forEach((r) => {
+      const idProdi = String(r.id_prodi || '').trim();
+      const namaProdi = String(r.nama_prodi || '').trim();
+      if (!idProdi || !namaProdi) return;
+      const existing = db.pmb_data.find((x) => x.tahun === yr && x.id_prodi === idProdi);
+      const record = {
+        id: existing ? existing.id : `pmb-${yr}-${idProdi}`,
+        tahun: yr,
+        no_urut: Number(r.no_urut) || (count + 1),
+        id_prodi: idProdi,
+        nama_prodi: namaProdi,
+        kuota_pmb: Number(r.kuota_pmb) || 0,
+        span: normalizeJalur(r.span),
+        um: normalizeJalur(r.um),
+        mandiri: normalizeJalur(r.mandiri)
+      };
+      if (existing) Object.assign(existing, record);
+      else db.pmb_data.push(record);
+      count++;
+    });
+    pushNotification('Impor Excel PMB Berhasil', `${count} Prodi PMB ${yr} berhasil dimuat.`, 'pmb');
+    save();
+    return { ok: true, count };
+  }
+
+  function copyPmbProdiToYear(fromYear, toYear) {
+    if (!Array.isArray(db.pmb_data)) db.pmb_data = [];
+    const src = db.pmb_data.filter((r) => r.tahun === Number(fromYear));
+    const emptyJalur = { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 };
+    let added = 0;
+    src.forEach((r) => {
+      const exists = db.pmb_data.some((x) => x.tahun === Number(toYear) && x.id_prodi === r.id_prodi);
+      if (!exists) {
+        db.pmb_data.push({
+          id: `pmb-${toYear}-${r.id_prodi}`,
+          tahun: Number(toYear),
+          no_urut: r.no_urut,
+          id_prodi: r.id_prodi,
+          nama_prodi: r.nama_prodi,
+          kuota_pmb: r.kuota_pmb,
+          span: { ...emptyJalur, k_awal: r.span?.k_awal || 0 },
+          um: { ...emptyJalur, k_awal: r.um?.k_awal || 0 },
+          mandiri: { ...emptyJalur, k_awal: r.mandiri?.k_awal || 0 }
+        });
+        added++;
+      }
+    });
+    pushNotification(`Master Prodi PMB ${toYear} Disiapkan`, `${added} Prodi disalin dari PMB ${fromYear}.`, 'pmb');
+    save();
+    return { ok: true, added };
   }
 
   return {
@@ -1016,6 +7861,10 @@ window.AdmisiStore = (function () {
     addJadwalSosialisasi,
     updateStatusJadwalSosialisasi,
     deleteJadwalSosialisasi,
-    updateUnitSettings
+    updateUnitSettings,
+    upsertPmbRow,
+    deletePmbRow,
+    importPmbBatch,
+    copyPmbProdiToYear
   };
 })();

@@ -1,0 +1,725 @@
+window.AdmisiModules = window.AdmisiModules || {};
+
+window.AdmisiModules.pmb = {
+  activeTab: '2026', // '2026' | '2027' | 'compare'
+  jalurFilter: 'all', // 'all' | 'span' | 'um' | 'mandiri'
+  searchQuery: '',
+  compareTrendFilter: 'all', // 'all' | 'up' | 'down'
+
+  setTab(tab) {
+    this.activeTab = tab;
+    this.render();
+  },
+
+  setJalur(j) {
+    this.jalurFilter = j;
+    this.render();
+  },
+
+  setSearch(q) {
+    this.searchQuery = q;
+    this.render();
+  },
+
+  setCompareTrend(t) {
+    this.compareTrendFilter = t;
+    this.render();
+  },
+
+  getYearRows(year) {
+    const db = window.AdmisiStore.getDB();
+    return (db.pmb_data || [])
+      .filter((r) => Number(r.tahun) === Number(year))
+      .sort((a, b) => (a.no_urut || 0) - (b.no_urut || 0));
+  },
+
+  getTotalDaftar(r) {
+    return (Number(r.span?.j_daftar) || 0) + (Number(r.um?.j_daftar) || 0) + (Number(r.mandiri?.j_daftar) || 0);
+  },
+
+  getTotalLulus(r) {
+    return (Number(r.span?.j_lulus) || 0) + (Number(r.um?.j_lulus) || 0) + (Number(r.mandiri?.j_lulus) || 0);
+  },
+
+  getTotalRegist(r) {
+    return (Number(r.span?.regist) || 0) + (Number(r.um?.regist) || 0) + (Number(r.mandiri?.regist) || 0);
+  },
+
+  getTotalBayar(r) {
+    return (Number(r.span?.bayar) || 0) + (Number(r.um?.bayar) || 0) + (Number(r.mandiri?.bayar) || 0);
+  },
+
+  render() {
+    const tabs = [
+      { id: '2026', label: 'Rekap PMB 2026', icon: 'fa-table' },
+      { id: '2027', label: 'Rekap PMB 2027', icon: 'fa-calendar-plus' },
+      { id: 'compare', label: 'Perbandingan 2026 vs 2027', icon: 'fa-chart-line' }
+    ];
+
+    const html = `
+      <div class="space-y-5">
+        <!-- Sub-tabs Navigation -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 print:hidden">
+          <div class="flex flex-wrap gap-2">
+            ${tabs.map((t) => `
+              <button onclick="AdmisiModules.pmb.setTab('${t.id}')" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+                this.activeTab === t.id
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }">
+                <i class="fa-solid ${t.icon}"></i>
+                <span>${t.label}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="AdmisiModules.pmb.downloadExcelTemplate()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-excel text-emerald-600 mr-1.5"></i>Template Excel
+            </button>
+            <label class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-upload mr-1.5"></i>Upload Excel/CSV
+              <input type="file" accept=".xlsx,.xls,.csv" onchange="AdmisiModules.pmb.handleExcelUpload(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div>
+          ${this.activeTab === 'compare' ? this.renderCompareTab() : this.renderYearTab(Number(this.activeTab))}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('main-content').innerHTML = html;
+    if (this.activeTab === 'compare') {
+      this.renderCompareChart();
+    }
+  },
+
+  renderYearTab(year) {
+    const rows = this.getYearRows(year);
+    const roleCfg = window.AdmisiStore.getRoleConfig();
+    const { formatNumber, escapeHtml } = window.AdmisiUtils;
+
+    const q = this.searchQuery.toLowerCase();
+    const filtered = rows.filter((r) =>
+      !q || (r.nama_prodi || '').toLowerCase().includes(q) || (r.id_prodi || '').toLowerCase().includes(q)
+    );
+
+    const sumKuota = filtered.reduce((s, r) => s + (Number(r.kuota_pmb) || 0), 0);
+    const sumDaftar = filtered.reduce((s, r) => s + this.getTotalDaftar(r), 0);
+    const sumLulus = filtered.reduce((s, r) => s + this.getTotalLulus(r), 0);
+    const sumRegist = filtered.reduce((s, r) => s + this.getTotalRegist(r), 0);
+    const sumBayar = filtered.reduce((s, r) => s + this.getTotalBayar(r), 0);
+
+    const showSpan = this.jalurFilter === 'all' || this.jalurFilter === 'span';
+    const showUm = this.jalurFilter === 'all' || this.jalurFilter === 'um';
+    const showMandiri = this.jalurFilter === 'all' || this.jalurFilter === 'mandiri';
+
+    const sumField = (jalur, field) => filtered.reduce((s, r) => s + (Number(r[jalur]?.[field]) || 0), 0);
+
+    const renderJalurGroupHeader = (label, bgCls) => `
+      <th colspan="12" class="border border-slate-300 px-2 py-1.5 text-center font-extrabold ${bgCls}">${label} ${year}</th>
+    `;
+
+    const renderJalurSubHeader1 = (bgCls) => `
+      <th colspan="3" class="border border-slate-300 px-1 py-1 text-center ${bgCls}">Kuota</th>
+      <th colspan="4" class="border border-slate-300 px-1 py-1 text-center ${bgCls}">Daftar</th>
+      <th colspan="3" class="border border-slate-300 px-1 py-1 text-center ${bgCls}">Lulus</th>
+      <th colspan="2" class="border border-slate-300 px-1 py-1 text-center bg-amber-50 text-amber-900">Camaba</th>
+    `;
+
+    const renderJalurSubHeader2 = () => `
+      <th class="border border-slate-300 px-1.5 py-1 text-center">K.Awal</th>
+      <th class="border border-slate-300 px-1.5 py-1 text-center">K.Baru</th>
+      <th class="border border-slate-300 px-1.5 py-1 text-center">K.Akhir</th>
+      <th class="border border-slate-300 px-1.5 py-1 text-center">Pil.1</th>
+      <th class="border border-slate-300 px-1.5 py-1 text-center">Pil.2</th>
+      <th class="border border-slate-300 px-1.5 py-1 text-center">Pil.3</th>
+      <th class="border border-slate-300 px-1.5 py-1 text-center font-extrabold">J.Daftar</th>
+      <th class="border border-slate-300 px-1.5 py-1 text-center">Lulus</th>
+      <th class="border border-slate-300 px-1.5 py-1 text-center">Afirm</th>
+      <th class="border border-slate-300 px-1.5 py-1 text-center font-extrabold">J.Lulus</th>
+      <th class="border border-slate-300 px-1.5 py-1 text-center bg-orange-50/70">Regist</th>
+      <th class="border border-slate-300 px-1.5 py-1 text-center bg-orange-50/70">Bayar</th>
+    `;
+
+    const renderJalurCells = (jObj) => {
+      const j = jObj || {};
+      return `
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.k_awal)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.k_baru)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.k_akhir)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.pil_1)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.pil_2)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.pil_3)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right font-bold text-slate-900 bg-slate-50/70">${formatNumber(j.j_daftar)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.lulus)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.afirm)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right font-bold text-emerald-700">${formatNumber(j.j_lulus)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right bg-orange-50/40 font-semibold">${formatNumber(j.regist)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right bg-orange-50/40 font-semibold">${formatNumber(j.bayar)}</td>
+      `;
+    };
+
+    const renderJalurTotals = (jalurKey) => `
+      <td class="border border-slate-300 px-1.5 py-2 text-right">${formatNumber(sumField(jalurKey, 'k_awal'))}</td>
+      <td class="border border-slate-300 px-1.5 py-2 text-right">${formatNumber(sumField(jalurKey, 'k_baru'))}</td>
+      <td class="border border-slate-300 px-1.5 py-2 text-right">${formatNumber(sumField(jalurKey, 'k_akhir'))}</td>
+      <td class="border border-slate-300 px-1.5 py-2 text-right">${formatNumber(sumField(jalurKey, 'pil_1'))}</td>
+      <td class="border border-slate-300 px-1.5 py-2 text-right">${formatNumber(sumField(jalurKey, 'pil_2'))}</td>
+      <td class="border border-slate-300 px-1.5 py-2 text-right">${formatNumber(sumField(jalurKey, 'pil_3'))}</td>
+      <td class="border border-slate-300 px-1.5 py-2 text-right font-extrabold">${formatNumber(sumField(jalurKey, 'j_daftar'))}</td>
+      <td class="border border-slate-300 px-1.5 py-2 text-right">${formatNumber(sumField(jalurKey, 'lulus'))}</td>
+      <td class="border border-slate-300 px-1.5 py-2 text-right">${formatNumber(sumField(jalurKey, 'afirm'))}</td>
+      <td class="border border-slate-300 px-1.5 py-2 text-right font-extrabold">${formatNumber(sumField(jalurKey, 'j_lulus'))}</td>
+      <td class="border border-slate-300 px-1.5 py-2 text-right">${formatNumber(sumField(jalurKey, 'regist'))}</td>
+      <td class="border border-slate-300 px-1.5 py-2 text-right">${formatNumber(sumField(jalurKey, 'bayar'))}</td>
+    `;
+
+    return `
+      <div class="space-y-5">
+        <!-- 5 KPI Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Kuota PMB ${year}</div>
+            <div class="text-xl font-extrabold text-slate-900 mt-1">${formatNumber(sumKuota)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Total Pendaftar</div>
+            <div class="text-xl font-extrabold text-indigo-600 mt-1">${formatNumber(sumDaftar)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Total Lulus</div>
+            <div class="text-xl font-extrabold text-emerald-600 mt-1">${formatNumber(sumLulus)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Camaba Registrasi</div>
+            <div class="text-xl font-extrabold text-amber-600 mt-1">${formatNumber(sumRegist)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs col-span-2 sm:col-span-1">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Camaba Bayar</div>
+            <div class="text-xl font-extrabold text-slate-900 mt-1">${formatNumber(sumBayar)}</div>
+          </div>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3 print:hidden">
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.pmb.setSearch(this.value)" placeholder="Cari ID / Nama Prodi..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <div class="inline-flex rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+              ${[
+                { id: 'all', label: 'Semua Jalur' },
+                { id: 'span', label: 'SPAN-PTKIN' },
+                { id: 'um', label: 'UM-PTKIN' },
+                { id: 'mandiri', label: 'SPMB Mandiri' }
+              ].map((j) => `
+                <button onclick="AdmisiModules.pmb.setJalur('${j.id}')" class="px-3 py-1.5 text-xs font-bold cursor-pointer transition ${
+                  this.jalurFilter === j.id ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                }">${j.label}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            ${year === 2027 && rows.length === 0 ? `
+              <button onclick="AdmisiModules.pmb.copyFrom2026()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-copy mr-1"></i>Salin Daftar Prodi 2026
+              </button>
+            ` : ''}
+            <button onclick="AdmisiModules.pmb.openEditModal(${year}, null)" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-plus mr-1"></i>Input Manual Prodi
+            </button>
+            <button onclick="AdmisiModules.pmb.exportCSV(${year})" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-csv mr-1"></i>Ekspor CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Multi-Jalur Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+          ${filtered.length === 0 ? `
+            <div class="py-12 text-center text-xs text-slate-400">
+              <i class="fa-solid fa-graduation-cap text-3xl text-slate-300 mb-2"></i>
+              <p>Belum ada data PMB ${year}. Klik <strong>Input Manual Prodi</strong>, <strong>Upload Excel/CSV</strong>, atau <strong>Salin Daftar Prodi 2026</strong>.</p>
+            </div>
+          ` : `
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse text-[11px] whitespace-nowrap">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-800">
+                    <th rowspan="3" class="border border-slate-300 px-2 py-2 text-center">No</th>
+                    <th rowspan="3" class="border border-slate-300 px-2 py-2 text-center">ID.Prodi</th>
+                    <th rowspan="3" class="border border-slate-300 px-3 py-2 text-left min-w-[200px]">Program Studi</th>
+                    <th rowspan="3" class="border border-slate-300 px-2 py-2 text-center">Kuota<br/>PMB ${year}</th>
+                    ${showSpan ? renderJalurGroupHeader('SPAN-PTKIN', 'bg-sky-50 text-sky-900') : ''}
+                    ${showUm ? renderJalurGroupHeader('UM-PTKIN', 'bg-emerald-50 text-emerald-900') : ''}
+                    ${showMandiri ? renderJalurGroupHeader('SPMB-MANDIRI', 'bg-amber-50 text-amber-900') : ''}
+                    <th rowspan="3" class="border border-slate-300 px-2 py-2 text-center print:hidden">Aksi</th>
+                  </tr>
+                  <tr class="bg-slate-50 text-slate-700 font-bold">
+                    ${showSpan ? renderJalurSubHeader1('bg-sky-50/60') : ''}
+                    ${showUm ? renderJalurSubHeader1('bg-emerald-50/60') : ''}
+                    ${showMandiri ? renderJalurSubHeader1('bg-amber-50/60') : ''}
+                  </tr>
+                  <tr class="bg-slate-50 text-slate-600 font-semibold">
+                    ${showSpan ? renderJalurSubHeader2() : ''}
+                    ${showUm ? renderJalurSubHeader2() : ''}
+                    ${showMandiri ? renderJalurSubHeader2() : ''}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtered.map((r) => `
+                    <tr class="hover:bg-indigo-50/30">
+                      <td class="border border-slate-200 px-2 py-1.5 text-center text-slate-500">${r.no_urut}</td>
+                      <td class="border border-slate-200 px-2 py-1.5 text-center font-mono text-slate-600">${escapeHtml(r.id_prodi)}</td>
+                      <td class="border border-slate-200 px-3 py-1.5 font-semibold text-slate-900">${escapeHtml(r.nama_prodi)}</td>
+                      <td class="border border-slate-200 px-2 py-1.5 text-right font-bold text-slate-800">${formatNumber(r.kuota_pmb)}</td>
+                      ${showSpan ? renderJalurCells(r.span) : ''}
+                      ${showUm ? renderJalurCells(r.um) : ''}
+                      ${showMandiri ? renderJalurCells(r.mandiri) : ''}
+                      <td class="border border-slate-200 px-2 py-1.5 text-center print:hidden">
+                        <button onclick="AdmisiModules.pmb.openEditModal(${year}, '${r.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit">
+                          <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        ${roleCfg.canDelete ? `
+                          <button onclick="AdmisiModules.pmb.deleteRow('${r.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus">
+                            <i class="fa-solid fa-trash-can"></i>
+                          </button>
+                        ` : ''}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+                <tfoot>
+                  <tr class="bg-slate-100 font-extrabold text-slate-900">
+                    <td colspan="3" class="border border-slate-300 px-3 py-2 text-center uppercase">Jumlah (${filtered.length} Prodi)</td>
+                    <td class="border border-slate-300 px-2 py-2 text-right">${formatNumber(sumKuota)}</td>
+                    ${showSpan ? renderJalurTotals('span') : ''}
+                    ${showUm ? renderJalurTotals('um') : ''}
+                    ${showMandiri ? renderJalurTotals('mandiri') : ''}
+                    <td class="border border-slate-300 px-2 py-2 print:hidden"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+  },
+
+  renderCompareTab() {
+    const rows2026 = this.getYearRows(2026);
+    const rows2027 = this.getYearRows(2027);
+    const { formatNumber, escapeHtml } = window.AdmisiUtils;
+
+    const sumJalur = (rows, key) => rows.reduce((s, r) => s + (Number(r[key]?.j_daftar) || 0), 0);
+    const total2026 = rows2026.reduce((s, r) => s + this.getTotalDaftar(r), 0);
+    const total2027 = rows2027.reduce((s, r) => s + this.getTotalDaftar(r), 0);
+
+    const diffTotal = total2027 - total2026;
+    const pctTotal = total2026 > 0 ? ((diffTotal / total2026) * 100).toFixed(1) : '0.0';
+
+    const span26 = sumJalur(rows2026, 'span');
+    const span27 = sumJalur(rows2027, 'span');
+    const um26 = sumJalur(rows2026, 'um');
+    const um27 = sumJalur(rows2027, 'um');
+    const man26 = sumJalur(rows2026, 'mandiri');
+    const man27 = sumJalur(rows2027, 'mandiri');
+
+    const trendBadge = (v26, v27) => {
+      if (v27 > v26) return `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">&#9650; Meningkat (+${formatNumber(v27 - v26)})</span>`;
+      if (v27 < v26) return `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold">&#9660; Menurun (${formatNumber(v27 - v26)})</span>`;
+      return `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">&bull; Tetap</span>`;
+    };
+
+    // Merge all unique Prodi across 2026 & 2027
+    const prodiMap = {};
+    rows2026.forEach((r) => { prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, r26: r, r27: null }; });
+    rows2027.forEach((r) => {
+      if (prodiMap[r.id_prodi]) prodiMap[r.id_prodi].r27 = r;
+      else prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, r26: null, r27: r };
+    });
+
+    const compared = Object.values(prodiMap).map((p) => {
+      const d26 = p.r26 ? this.getTotalDaftar(p.r26) : 0;
+      const d27 = p.r27 ? this.getTotalDaftar(p.r27) : 0;
+      const diff = d27 - d26;
+      const pct = d26 > 0 ? ((diff / d26) * 100).toFixed(1) : (d27 > 0 ? '100.0' : '0.0');
+      return { ...p, d26, d27, diff, pct };
+    }).filter((p) => {
+      if (this.compareTrendFilter === 'up') return p.diff > 0;
+      if (this.compareTrendFilter === 'down') return p.diff < 0;
+      return true;
+    });
+
+    return `
+      <div class="space-y-6">
+        <!-- Overall & Per-Jalur Comparison Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Total Pendaftar Keseluruhan</div>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span class="text-lg font-extrabold text-slate-900">${formatNumber(total2027)}</span>
+              <span class="text-xs text-slate-400">vs ${formatNumber(total2026)} (2026)</span>
+            </div>
+            <div class="mt-2">${trendBadge(total2026, total2027)} <span class="text-[11px] font-bold text-slate-500 ml-1">(${pctTotal}%)</span></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-sky-600">SPAN-PTKIN</div>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span class="text-lg font-extrabold text-slate-900">${formatNumber(span27)}</span>
+              <span class="text-xs text-slate-400">vs ${formatNumber(span26)}</span>
+            </div>
+            <div class="mt-2">${trendBadge(span26, span27)}</div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-emerald-600">UM-PTKIN</div>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span class="text-lg font-extrabold text-slate-900">${formatNumber(um27)}</span>
+              <span class="text-xs text-slate-400">vs ${formatNumber(um26)}</span>
+            </div>
+            <div class="mt-2">${trendBadge(um26, um27)}</div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-amber-600">SPMB Mandiri</div>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span class="text-lg font-extrabold text-slate-900">${formatNumber(man27)}</span>
+              <span class="text-xs text-slate-400">vs ${formatNumber(man26)}</span>
+            </div>
+            <div class="mt-2">${trendBadge(man26, man27)}</div>
+          </div>
+        </div>
+
+        <!-- Comparison Chart -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">Grafik Perbandingan Pendaftar PMB 2026 vs 2027 per Jalur</h3>
+          <p class="text-xs text-slate-500 mb-4">Perbandingan jumlah pendaftar SPAN-PTKIN, UM-PTKIN, dan SPMB Mandiri</p>
+          <div class="h-64">
+            <canvas id="pmb-compare-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Per-Prodi Comparison Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Perbandingan Pendaftar Setiap Prodi (2026 vs 2027)</h3>
+              <p class="text-xs text-slate-500">Pantau prodi mana saja yang mengalami peningkatan atau penurunan pendaftar</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 print:hidden">
+              <select onchange="AdmisiModules.pmb.setCompareTrend(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold">
+                <option value="all" ${this.compareTrendFilter === 'all' ? 'selected' : ''}>Semua Tren (${compared.length})</option>
+                <option value="up" ${this.compareTrendFilter === 'up' ? 'selected' : ''}>Meningkat Saja</option>
+                <option value="down" ${this.compareTrendFilter === 'down' ? 'selected' : ''}>Menurun Saja</option>
+              </select>
+              <button onclick="AdmisiModules.pmb.exportComparisonCSV()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-csv mr-1"></i>Ekspor Perbandingan CSV
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                  <th class="pb-2.5 pr-3">ID &amp; Program Studi</th>
+                  <th class="pb-2.5 pr-3 text-right">Pendaftar 2026</th>
+                  <th class="pb-2.5 pr-3 text-right">Pendaftar 2027</th>
+                  <th class="pb-2.5 pr-3 text-right">Selisih</th>
+                  <th class="pb-2.5 text-right">Status Tren</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${compared.map((p) => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="py-2.5 pr-3">
+                      <span class="font-mono text-slate-400 mr-1.5">${escapeHtml(p.id_prodi)}</span>
+                      <span class="font-bold text-slate-900">${escapeHtml(p.nama_prodi)}</span>
+                    </td>
+                    <td class="py-2.5 pr-3 text-right font-semibold text-slate-700">${formatNumber(p.d26)}</td>
+                    <td class="py-2.5 pr-3 text-right font-extrabold text-indigo-700">${formatNumber(p.d27)}</td>
+                    <td class="py-2.5 pr-3 text-right font-bold ${p.diff > 0 ? 'text-emerald-600' : p.diff < 0 ? 'text-rose-600' : 'text-slate-500'}">
+                      ${p.diff > 0 ? '+' : ''}${formatNumber(p.diff)} (${p.pct}%)
+                    </td>
+                    <td class="py-2.5 text-right whitespace-nowrap">${trendBadge(p.d26, p.d27)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  renderCompareChart() {
+    const canvas = document.getElementById('pmb-compare-chart');
+    if (!canvas || typeof Chart === 'undefined') return;
+    const rows2026 = this.getYearRows(2026);
+    const rows2027 = this.getYearRows(2027);
+    const sumJalur = (rows, key) => rows.reduce((s, r) => s + (Number(r[key]?.j_daftar) || 0), 0);
+
+    if (this._chartInstance) this._chartInstance.destroy();
+    this._chartInstance = new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['SPAN-PTKIN', 'UM-PTKIN', 'SPMB Mandiri'],
+        datasets: [
+          {
+            label: 'Pendaftar PMB 2026',
+            data: [sumJalur(rows2026, 'span'), sumJalur(rows2026, 'um'), sumJalur(rows2026, 'mandiri')],
+            backgroundColor: '#00873E',
+            borderRadius: 6
+          },
+          {
+            label: 'Pendaftar PMB 2027',
+            data: [sumJalur(rows2027, 'span'), sumJalur(rows2027, 'um'), sumJalur(rows2027, 'mandiri')],
+            backgroundColor: '#B8862D',
+            borderRadius: 6
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } }
+        },
+        scales: {
+          y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+  },
+
+  openEditModal(year, id) {
+    const db = window.AdmisiStore.getDB();
+    const existing = id ? (db.pmb_data || []).find((x) => x.id === id) : null;
+    const r = existing || {
+      tahun: year, no_urut: this.getYearRows(year).length + 1, id_prodi: '', nama_prodi: '', kuota_pmb: 0,
+      span: { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 },
+      um: { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 },
+      mandiri: { k_awal: 0, k_baru: 0, k_akhir: 0, pil_1: 0, pil_2: 0, pil_3: 0, j_daftar: 0, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 }
+    };
+    const { escapeHtml } = window.AdmisiUtils;
+
+    const jalurFields = (prefix, title, j) => `
+      <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+        <div class="text-xs font-extrabold text-indigo-700">${title}</div>
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-[11px]">
+          ${[
+            ['k_awal', 'K.Awal'], ['k_baru', 'K.Baru'], ['k_akhir', 'K.Akhir'],
+            ['pil_1', 'Pil.1'], ['pil_2', 'Pil.2'], ['pil_3', 'Pil.3'],
+            ['j_daftar', 'J.Daftar'], ['lulus', 'Lulus'], ['afirm', 'Afirm'],
+            ['j_lulus', 'J.Lulus'], ['regist', 'Regist'], ['bayar', 'Bayar']
+          ].map(([k, lbl]) => `
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">${lbl}</label>
+              <input name="${prefix}_${k}" type="number" min="0" value="${Number(j?.[k]) || 0}" class="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs" />
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+
+    const body = `
+      <form onsubmit="AdmisiModules.pmb.submitManual(event, ${year}, '${existing ? existing.id : ''}')" class="space-y-3">
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">No. Urut</label>
+            <input name="no_urut" type="number" value="${Number(r.no_urut) || 1}" required class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ID Prodi</label>
+            <input name="id_prodi" value="${escapeHtml(r.id_prodi)}" required placeholder="211001" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Kuota PMB ${year}</label>
+            <input name="kuota_pmb" type="number" min="0" value="${Number(r.kuota_pmb) || 0}" required class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Program Studi</label>
+          <input name="nama_prodi" value="${escapeHtml(r.nama_prodi)}" required placeholder="Contoh: Informatika" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs" />
+        </div>
+        ${jalurFields('span', `SPAN-PTKIN ${year}`, r.span)}
+        ${jalurFields('um', `UM-PTKIN ${year}`, r.um)}
+        ${jalurFields('mandiri', `SPMB-MANDIRI ${year}`, r.mandiri)}
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Simpan Data Prodi</button>
+        </div>
+      </form>
+    `;
+    window.AdmisiApp.openModal(`${existing ? 'Edit' : 'Input Manual'} PMB ${year}`, body);
+  },
+
+  submitManual(e, year, existingId) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const obj = Object.fromEntries(fd.entries());
+    const extract = (prefix) => ({
+      k_awal: obj[`${prefix}_k_awal`], k_baru: obj[`${prefix}_k_baru`], k_akhir: obj[`${prefix}_k_akhir`],
+      pil_1: obj[`${prefix}_pil_1`], pil_2: obj[`${prefix}_pil_2`], pil_3: obj[`${prefix}_pil_3`],
+      j_daftar: obj[`${prefix}_j_daftar`], lulus: obj[`${prefix}_lulus`], afirm: obj[`${prefix}_afirm`],
+      j_lulus: obj[`${prefix}_j_lulus`], regist: obj[`${prefix}_regist`], bayar: obj[`${prefix}_bayar`]
+    });
+    const res = window.AdmisiStore.upsertPmbRow({
+      id: existingId || undefined,
+      tahun: year,
+      no_urut: obj.no_urut,
+      id_prodi: obj.id_prodi,
+      nama_prodi: obj.nama_prodi,
+      kuota_pmb: obj.kuota_pmb,
+      span: extract('span'),
+      um: extract('um'),
+      mandiri: extract('mandiri')
+    });
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast(`Data PMB ${year} berhasil disimpan.`, 'success');
+    this.render();
+  },
+
+  deleteRow(id) {
+    if (!confirm('Yakin ingin menghapus data prodi PMB ini?')) return;
+    const res = window.AdmisiStore.deletePmbRow(id);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Data Prodi PMB dihapus.', 'info');
+    this.render();
+  },
+
+  copyFrom2026() {
+    const res = window.AdmisiStore.copyPmbProdiToYear(2026, 2027);
+    window.AdmisiApp.toast(`${res.added} Prodi berhasil disalin ke PMB 2027.`, 'success');
+    this.render();
+  },
+
+  downloadExcelTemplate() {
+    const targetYear = this.activeTab === '2027' ? 2027 : 2026;
+    const rows = this.getYearRows(targetYear);
+    const headers = [
+      'No', 'ID.Prodi', 'Prodi', 'Kuota PMB',
+      'SPAN_K.Awal', 'SPAN_K.Baru', 'SPAN_K.Akhir', 'SPAN_Pil.1', 'SPAN_Pil.2', 'SPAN_Pil.3', 'SPAN_J.Daftar', 'SPAN_Lulus', 'SPAN_Afirm', 'SPAN_J.Lulus', 'SPAN_Regist', 'SPAN_Bayar',
+      'UM_K.Awal', 'UM_K.Baru', 'UM_K.Akhir', 'UM_Pil.1', 'UM_Pil.2', 'UM_Pil.3', 'UM_J.Daftar', 'UM_Lulus', 'UM_Afirm', 'UM_J.Lulus', 'UM_Regist', 'UM_Bayar',
+      'MANDIRI_K.Awal', 'MANDIRI_K.Baru', 'MANDIRI_K.Akhir', 'MANDIRI_Pil.1', 'MANDIRI_Pil.2', 'MANDIRI_Pil.3', 'MANDIRI_J.Daftar', 'MANDIRI_Lulus', 'MANDIRI_Afirm', 'MANDIRI_J.Lulus', 'MANDIRI_Regist', 'MANDIRI_Bayar'
+    ];
+    const dataRows = (rows.length ? rows : this.getYearRows(2026)).map((r) => [
+      r.no_urut, r.id_prodi, r.nama_prodi, r.kuota_pmb,
+      r.span.k_awal, r.span.k_baru, r.span.k_akhir, r.span.pil_1, r.span.pil_2, r.span.pil_3, r.span.j_daftar, r.span.lulus, r.span.afirm, r.span.j_lulus, r.span.regist, r.span.bayar,
+      r.um.k_awal, r.um.k_baru, r.um.k_akhir, r.um.pil_1, r.um.pil_2, r.um.pil_3, r.um.j_daftar, r.um.lulus, r.um.afirm, r.um.j_lulus, r.um.regist, r.um.bayar,
+      r.mandiri.k_awal, r.mandiri.k_baru, r.mandiri.k_akhir, r.mandiri.pil_1, r.mandiri.pil_2, r.mandiri.pil_3, r.mandiri.j_daftar, r.mandiri.lulus, r.mandiri.afirm, r.mandiri.j_lulus, r.mandiri.regist, r.mandiri.bayar
+    ]);
+
+    if (typeof XLSX !== 'undefined') {
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, `PMB_${targetYear}`);
+      XLSX.writeFile(wb, `Template_Rekap_PMB_${targetYear}.xlsx`);
+      window.AdmisiApp.toast(`Template_Rekap_PMB_${targetYear}.xlsx berhasil diunduh.`, 'success');
+    } else {
+      window.AdmisiUtils.exportCSV(`Template_Rekap_PMB_${targetYear}.csv`, headers, dataRows);
+    }
+  },
+
+  handleExcelUpload(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (typeof XLSX === 'undefined') {
+      window.AdmisiApp.toast('Library Excel (SheetJS) belum termuat.', 'error');
+      return;
+    }
+    const targetYear = this.activeTab === '2027' ? 2027 : 2026;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const jsonRows = XLSX.utils.sheet_to_json(ws, { defval: 0 });
+        const parsed = jsonRows.map((row, idx) => ({
+          no_urut: row['No'] || row['NO'] || (idx + 1),
+          id_prodi: row['ID.Prodi'] || row['ID Prodi'] || row['id_prodi'] || '',
+          nama_prodi: row['Prodi'] || row['Program Studi'] || row['nama_prodi'] || '',
+          kuota_pmb: row['Kuota PMB'] || row['kuota_pmb'] || 0,
+          span: {
+            k_awal: row['SPAN_K.Awal'] || 0, k_baru: row['SPAN_K.Baru'] || 0, k_akhir: row['SPAN_K.Akhir'] || 0,
+            pil_1: row['SPAN_Pil.1'] || 0, pil_2: row['SPAN_Pil.2'] || 0, pil_3: row['SPAN_Pil.3'] || 0,
+            j_daftar: row['SPAN_J.Daftar'] || 0, lulus: row['SPAN_Lulus'] || 0, afirm: row['SPAN_Afirm'] || 0,
+            j_lulus: row['SPAN_J.Lulus'] || 0, regist: row['SPAN_Regist'] || 0, bayar: row['SPAN_Bayar'] || 0
+          },
+          um: {
+            k_awal: row['UM_K.Awal'] || 0, k_baru: row['UM_K.Baru'] || 0, k_akhir: row['UM_K.Akhir'] || 0,
+            pil_1: row['UM_Pil.1'] || 0, pil_2: row['UM_Pil.2'] || 0, pil_3: row['UM_Pil.3'] || 0,
+            j_daftar: row['UM_J.Daftar'] || 0, lulus: row['UM_Lulus'] || 0, afirm: row['UM_Afirm'] || 0,
+            j_lulus: row['UM_J.Lulus'] || 0, regist: row['UM_Regist'] || 0, bayar: row['UM_Bayar'] || 0
+          },
+          mandiri: {
+            k_awal: row['MANDIRI_K.Awal'] || 0, k_baru: row['MANDIRI_K.Baru'] || 0, k_akhir: row['MANDIRI_K.Akhir'] || 0,
+            pil_1: row['MANDIRI_Pil.1'] || 0, pil_2: row['MANDIRI_Pil.2'] || 0, pil_3: row['MANDIRI_Pil.3'] || 0,
+            j_daftar: row['MANDIRI_J.Daftar'] || 0, lulus: row['MANDIRI_Lulus'] || 0, afirm: row['MANDIRI_Afirm'] || 0,
+            j_lulus: row['MANDIRI_J.Lulus'] || 0, regist: row['MANDIRI_Regist'] || 0, bayar: row['MANDIRI_Bayar'] || 0
+          }
+        })).filter((r) => r.id_prodi && r.nama_prodi);
+
+        if (parsed.length === 0) {
+          window.AdmisiApp.toast('Format kolom tidak cocok. Gunakan tombol Template Excel terlebih dahulu.', 'error');
+          return;
+        }
+        const res = window.AdmisiStore.importPmbBatch(targetYear, parsed);
+        window.AdmisiApp.toast(`${res.count} Prodi PMB ${targetYear} berhasil diimpor dari Excel!`, 'success');
+        this.render();
+      } catch (err) {
+        window.AdmisiApp.toast('Gagal membaca file Excel: ' + err.message, 'error');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = '';
+  },
+
+  exportCSV(year) {
+    const rows = this.getYearRows(year);
+    const headers = [
+      'No', 'ID.Prodi', 'Prodi', 'Kuota PMB',
+      'SPAN_K.Awal', 'SPAN_K.Baru', 'SPAN_K.Akhir', 'SPAN_Pil.1', 'SPAN_Pil.2', 'SPAN_Pil.3', 'SPAN_J.Daftar', 'SPAN_Lulus', 'SPAN_Afirm', 'SPAN_J.Lulus', 'SPAN_Regist', 'SPAN_Bayar',
+      'UM_K.Awal', 'UM_K.Baru', 'UM_K.Akhir', 'UM_Pil.1', 'UM_Pil.2', 'UM_Pil.3', 'UM_J.Daftar', 'UM_Lulus', 'UM_Afirm', 'UM_J.Lulus', 'UM_Regist', 'UM_Bayar',
+      'MANDIRI_K.Awal', 'MANDIRI_K.Baru', 'MANDIRI_K.Akhir', 'MANDIRI_Pil.1', 'MANDIRI_Pil.2', 'MANDIRI_Pil.3', 'MANDIRI_J.Daftar', 'MANDIRI_Lulus', 'MANDIRI_Afirm', 'MANDIRI_J.Lulus', 'MANDIRI_Regist', 'MANDIRI_Bayar'
+    ];
+    const dataRows = rows.map((r) => [
+      r.no_urut, r.id_prodi, r.nama_prodi, r.kuota_pmb,
+      r.span.k_awal, r.span.k_baru, r.span.k_akhir, r.span.pil_1, r.span.pil_2, r.span.pil_3, r.span.j_daftar, r.span.lulus, r.span.afirm, r.span.j_lulus, r.span.regist, r.span.bayar,
+      r.um.k_awal, r.um.k_baru, r.um.k_akhir, r.um.pil_1, r.um.pil_2, r.um.pil_3, r.um.j_daftar, r.um.lulus, r.um.afirm, r.um.j_lulus, r.um.regist, r.um.bayar,
+      r.mandiri.k_awal, r.mandiri.k_baru, r.mandiri.k_akhir, r.mandiri.pil_1, r.mandiri.pil_2, r.mandiri.pil_3, r.mandiri.j_daftar, r.mandiri.lulus, r.mandiri.afirm, r.mandiri.j_lulus, r.mandiri.regist, r.mandiri.bayar
+    ]);
+    window.AdmisiUtils.exportCSV(`Rekap_PMB_${year}_Admisi.csv`, headers, dataRows);
+    window.AdmisiApp.toast(`File Rekap_PMB_${year}_Admisi.csv berhasil diunduh.`, 'success');
+  },
+
+  exportComparisonCSV() {
+    const rows2026 = this.getYearRows(2026);
+    const rows2027 = this.getYearRows(2027);
+    const prodiMap = {};
+    rows2026.forEach((r) => { prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, d26: this.getTotalDaftar(r), d27: 0 }; });
+    rows2027.forEach((r) => {
+      if (prodiMap[r.id_prodi]) prodiMap[r.id_prodi].d27 = this.getTotalDaftar(r);
+      else prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, d26: 0, d27: this.getTotalDaftar(r) };
+    });
+    const headers = ['ID.Prodi', 'Program Studi', 'Pendaftar 2026', 'Pendaftar 2027', 'Selisih', 'Tren'];
+    const rows = Object.values(prodiMap).map((p) => {
+      const diff = p.d27 - p.d26;
+      const tren = diff > 0 ? 'Meningkat' : diff < 0 ? 'Menurun' : 'Tetap';
+      return [p.id_prodi, p.nama_prodi, p.d26, p.d27, diff, tren];
+    });
+    window.AdmisiUtils.exportCSV('Perbandingan_PMB_2026_vs_2027.csv', headers, rows);
+    window.AdmisiApp.toast('File Perbandingan_PMB_2026_vs_2027.csv berhasil diunduh.', 'success');
+  }
+};

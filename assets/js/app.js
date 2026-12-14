@@ -27,6 +27,10 @@ window.AdmisiApp = (function () {
       title: 'Rekap Nomor WA & Broadcast Informasi',
       subtitle: 'Kumpulan Nomor WhatsApp Pengunjung Terdaftar untuk Share Informasi Bersamaan'
     },
+    pmb: {
+      title: 'Rekap PMB 2026 & Perbandingan 2027',
+      subtitle: 'SPAN-PTKIN, UM-PTKIN & SPMB Mandiri per Prodi beserta Impor Excel'
+    },
     kalender: {
       title: 'Kalender Kegiatan Terintegrasi',
       subtitle: 'Jadwal Kegiatan RKKL & Agenda Persuratan Lintas Bulan'
