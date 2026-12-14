@@ -276,7 +276,7 @@ window.AdmisiModules.duta = {
                   <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
                     <div class="flex items-center gap-2 min-w-0">
                       ${d.no_hp && d.no_hp !== '-' ? `
-                        <a href="${formatWaLink(d.no_hp)}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold">
+                        <a href="${this.buildDutaWaUrl(d.no_hp, "Assalamu'alaikum Wr. Wb.\n")}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold">
                           <i class="fa-brands fa-whatsapp"></i>${escapeHtml(d.no_hp)}
                         </a>
                       ` : '<span class="text-slate-400">-</span>'}
@@ -321,7 +321,7 @@ window.AdmisiModules.duta = {
                     <td class="py-2.5 pr-3">
                       <div class="flex items-center gap-1.5">
                         ${d.no_hp && d.no_hp !== '-' ? `
-                          <a href="${formatWaLink(d.no_hp)}" target="_blank" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold" title="Chat WhatsApp">
+                          <a href="${this.buildDutaWaUrl(d.no_hp, "Assalamu'alaikum Wr. Wb.\n")}" target="_blank" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold" title="Chat WhatsApp">
                             <i class="fa-brands fa-whatsapp"></i><span>${escapeHtml(d.no_hp)}</span>
                           </a>
                         ` : '<span class="text-slate-400">-</span>'}
@@ -745,15 +745,22 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
     document.querySelectorAll('.duta-wa-check').forEach((cb) => { cb.checked = checked; });
   },
 
+  buildDutaWaUrl(phone, text = '') {
+    let cleaned = String(phone || '').replace(/\D/g, '');
+    if (cleaned.startsWith('0')) cleaned = '62' + cleaned.slice(1);
+    if (!cleaned.startsWith('62') && cleaned.length > 0) cleaned = '62' + cleaned;
+    if (!cleaned || cleaned.length < 8) return '';
+    return text ? `https://wa.me/${cleaned}?text=${encodeURIComponent(text)}` : `https://wa.me/${cleaned}`;
+  },
+
   sendWaPersonal(phone, name) {
     const msg = document.getElementById('duta-wa-message')?.value || '';
     const personalized = msg.replace(/\{nama\}/gi, name || '');
-    const base = window.AdmisiUtils.formatWaLink(phone);
-    if (!base) {
+    const url = this.buildDutaWaUrl(phone, personalized);
+    if (!url) {
       window.AdmisiApp.toast('Nomor WhatsApp tidak valid.', 'warning');
       return;
     }
-    const url = `${base}?text=${encodeURIComponent(personalized)}`;
     window.open(url, '_blank');
   },
 
@@ -768,9 +775,8 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
       return;
     }
     checks.forEach((cb, idx) => {
-      const base = window.AdmisiUtils.formatWaLink(cb.value);
-      if (!base) return;
-      const url = `${base}?text=${encodeURIComponent(msg)}`;
+      const url = this.buildDutaWaUrl(cb.value, msg);
+      if (!url) return;
       setTimeout(() => window.open(url, '_blank'), idx * 350);
     });
     window.AdmisiApp.toast(`Membuka WhatsApp untuk ${checks.length} Duta Kampus.`, 'success');
