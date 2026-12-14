@@ -717,6 +717,13 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
               <label class="block text-[11px] font-semibold text-slate-700 mb-1">Pesan Otomatis Sore (16:00 WIB - Absen Pulang)</label>
               <textarea id="duta-auto-msg-sore" rows="2" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-[11px]">${escapeHtml(autoCfg.msgSore)}</textarea>
             </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Kontak Tujuan Test (agar tidak mengganggu Duta lain)</label>
+              <select id="duta-auto-test-target" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                ${validDutas.map((d) => `<option value="${escapeHtml(d.no_hp)}">${escapeHtml(d.nama_lengkap)} (${escapeHtml(d.no_hp)})</option>`).join('')}
+                <option value="__checked__">-- Sesuai yang dicentang di tabel --</option>
+              </select>
+            </div>
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="AdmisiModules.duta.saveWaAutoConfig()" class="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer">
                 <i class="fa-solid fa-floppy-disk mr-1"></i>Simpan Jadwal
@@ -895,15 +902,28 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
 
   async sendAutoWaReminder(slot = 'pagi', isTest = false) {
     const cfg = this.getWaAutoConfig();
+    const normalize = (raw) => {
+      let n = String(raw || '').replace(/\D/g, '');
+      if (n.startsWith('0')) n = '62' + n.slice(1);
+      if (!n.startsWith('62') && n) n = '62' + n;
+      return n.length >= 9 ? n : '';
+    };
     const dutas = window.AdmisiStore.getDB().duta_kampus || [];
-    const nums = Array.from(new Set(
-      dutas
-        .map((d) => String(d.no_hp || '').replace(/\D/g, ''))
-        .map((n) => (n.startsWith('0') ? '62' + n.slice(1) : !n.startsWith('62') && n ? '62' + n : n))
-        .filter((n) => n.length >= 9)
-    ));
+    let nums = [];
+    if (isTest) {
+      const targetVal = document.getElementById('duta-auto-test-target')?.value || '';
+      if (targetVal === '__checked__') {
+        nums = Array.from(document.querySelectorAll('.duta-wa-check:checked')).map((cb) => normalize(cb.value)).filter(Boolean);
+      } else if (targetVal) {
+        const single = normalize(targetVal);
+        if (single) nums = [single];
+      }
+    } else {
+      nums = dutas.map((d) => normalize(d.no_hp)).filter(Boolean);
+    }
+    nums = Array.from(new Set(nums));
     if (nums.length === 0) {
-      window.AdmisiApp.toast('Belum ada nomor WA Duta Kampus yang valid.', 'warning');
+      window.AdmisiApp.toast('Pilih minimal 1 nomor WA tujuan yang valid.', 'warning');
       return;
     }
     const message = slot === 'sore' ? cfg.msgSore : cfg.msgPagi;
