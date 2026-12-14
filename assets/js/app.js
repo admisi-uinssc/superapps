@@ -23,6 +23,10 @@ window.AdmisiApp = (function () {
       title: 'Laporan Pengunjung Admisi',
       subtitle: 'Buku Tamu Digital, Atribusi Sumber Informasi & Mini-CRM Prospek'
     },
+    rekapwa: {
+      title: 'Rekap Nomor WA & Broadcast Informasi',
+      subtitle: 'Kumpulan Nomor WhatsApp Pengunjung Terdaftar untuk Share Informasi Bersamaan'
+    },
     kalender: {
       title: 'Kalender Kegiatan Terintegrasi',
       subtitle: 'Jadwal Kegiatan RKKL & Agenda Persuratan Lintas Bulan'
@@ -37,7 +41,7 @@ window.AdmisiApp = (function () {
     }
   };
 
-  const ADMIN_ALLOWED_ROUTES = ['persuratan', 'promosi', 'pengunjung'];
+  const ADMIN_ALLOWED_ROUTES = ['persuratan', 'promosi', 'pengunjung', 'rekapwa'];
 
   function isRouteAllowed(route) {
     if (window.AdmisiStore.isSuperAdmin()) return true;
