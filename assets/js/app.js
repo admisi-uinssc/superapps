@@ -19,6 +19,10 @@ window.AdmisiApp = (function () {
       title: 'Rekap Link Sosialisasi & Promosi',
       subtitle: 'Repositori Tautan Kampanye Multi-Platform & Metrik Tayangan'
     },
+    sosmed: {
+      title: 'Social Media Hub',
+      subtitle: 'Kelola & Publish Konten Instagram, TikTok, YouTube, Facebook & WhatsApp Channel'
+    },
     pengunjung: {
       title: 'Laporan Pengunjung Admisi',
       subtitle: 'Buku Tamu Digital, Atribusi Sumber Informasi & Mini-CRM Prospek'
@@ -49,7 +53,7 @@ window.AdmisiApp = (function () {
     }
   };
 
-  const ADMIN_ALLOWED_ROUTES = ['persuratan', 'promosi', 'pengunjung', 'rekapwa', 'pmb'];
+  const ADMIN_ALLOWED_ROUTES = ['persuratan', 'promosi', 'sosmed', 'pengunjung', 'rekapwa', 'pmb'];
 
   function isRouteAllowed(route) {
     if (window.AdmisiStore.isSuperAdmin()) return true;

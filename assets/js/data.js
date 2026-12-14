@@ -567,6 +567,16 @@ window.AdmisiData = {
       { id: 'pmb-2026-37', tahun: 2026, no_urut: 22, id_prodi: '212032', nama_prodi: 'Pendidikan Jarak Jauh Hukum Keluarga Islam (Ahwal Syakhshiyyah)', kuota_pmb: 100, span: { k_awal: 24, k_baru: 24, k_akhir: 24, pil_1: 2, pil_2: 6, pil_3: 9, j_daftar: 17, lulus: 12, afirm: 0, j_lulus: 12, regist: 8, bayar: 7 }, um: { k_awal: 45, k_baru: 45, k_akhir: 45, pil_1: 4, pil_2: 5, pil_3: 6, j_daftar: 15, lulus: 9, afirm: 0, j_lulus: 9, regist: 6, bayar: 0 }, mandiri: { k_awal: 77, k_baru: 0, k_akhir: 0, pil_1: 29, pil_2: 12, pil_3: 16, j_daftar: 57, lulus: 0, afirm: 0, j_lulus: 0, regist: 0, bayar: 0 } }
     ],
 
+    sosmed_accounts: [
+      { id: 'sm-ig', platform: 'Instagram', handle: '@uinssc.admisi', account_name: 'Admisi UIN Siber Syekh Nurjati', studio_url: 'https://business.facebook.com/latest/composer', profile_url: 'https://www.instagram.com/', status: 'Aktif' },
+      { id: 'sm-tt', platform: 'TikTok', handle: '@uinssc.admisi', account_name: 'Admisi UINSSC Official', studio_url: 'https://www.tiktok.com/tiktokstudio/upload', profile_url: 'https://www.tiktok.com/', status: 'Aktif' },
+      { id: 'sm-yt', platform: 'YouTube', handle: 'Admisi UINSSC TV', account_name: 'Pusat Admisi & Promosi UINSSC', studio_url: 'https://studio.youtube.com/', profile_url: 'https://www.youtube.com/', status: 'Aktif' },
+      { id: 'sm-fb', platform: 'Facebook', handle: 'Admisi UIN Siber Syekh Nurjati', account_name: 'Page Resmi Admisi UINSSC', studio_url: 'https://business.facebook.com/latest/composer', profile_url: 'https://www.facebook.com/', status: 'Aktif' },
+      { id: 'sm-wa', platform: 'WhatsApp Channel', handle: 'Info PMB UINSSC Resmi', account_name: 'Saluran WhatsApp Admisi UINSSC', studio_url: 'https://web.whatsapp.com/', profile_url: 'https://web.whatsapp.com/', status: 'Aktif' }
+    ],
+
+    sosmed_posts: [],
+
     unit_settings: {
       nama_unit: 'Pusat Admisi dan Promosi',
       kode_unit: 'PUSAT - P.AP',

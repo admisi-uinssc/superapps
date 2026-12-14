@@ -24,6 +24,8 @@ window.AdmisiStore = (function () {
     'auth_users',
     'audit_logs',
     'pmb_data',
+    'sosmed_accounts',
+    'sosmed_posts',
     'notifications'
   ];
 
@@ -55,6 +57,14 @@ window.AdmisiStore = (function () {
       }
       if (!parsed.pmb_data) {
         parsed.pmb_data = cloneInitial().pmb_data;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
+      if (!parsed.sosmed_accounts) {
+        parsed.sosmed_accounts = cloneInitial().sosmed_accounts;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
+      if (!parsed.sosmed_posts) {
+        parsed.sosmed_posts = [];
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
       if (!parsed.auth_users) {
@@ -1235,6 +1245,98 @@ window.AdmisiStore = (function () {
     return { ok: true };
   }
 
+  function upsertSosmedAccount(payload) {
+    if (!Array.isArray(db.sosmed_accounts)) db.sosmed_accounts = [];
+    const existing = payload.id ? db.sosmed_accounts.find((a) => a.id === payload.id) : null;
+    const record = {
+      id: existing ? existing.id : 'sm-' + Date.now(),
+      platform: (payload.platform || 'Instagram').trim(),
+      handle: (payload.handle || '').trim(),
+      account_name: (payload.account_name || '').trim(),
+      studio_url: (payload.studio_url || '').trim(),
+      profile_url: (payload.profile_url || '').trim(),
+      status: (payload.status || 'Aktif').trim()
+    };
+    if (existing) Object.assign(existing, record);
+    else db.sosmed_accounts.push(record);
+    pushNotification('Akun Sosmed Disimpan', `${record.platform}: ${record.handle}`, 'sosmed');
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deleteSosmedAccount(id) {
+    if (!isSuperAdmin()) return { ok: false, message: 'Hanya Super Admin yang dapat menghapus akun sosmed.' };
+    db.sosmed_accounts = (db.sosmed_accounts || []).filter((a) => a.id !== id);
+    save();
+    return { ok: true };
+  }
+
+  function addSosmedPost(payload) {
+    if (!Array.isArray(db.sosmed_posts)) db.sosmed_posts = [];
+    const targets = Array.isArray(payload.targets) ? payload.targets : [];
+    const platformStatus = {};
+    targets.forEach((p) => {
+      platformStatus[p] = { status: 'Siap Upload', url: '' };
+    });
+    const post = {
+      id: 'post-' + Date.now(),
+      judul: (payload.judul || '').trim(),
+      kategori: (payload.kategori || 'Promosi').trim(),
+      caption: (payload.caption || '').trim(),
+      jadwal_tayang: payload.jadwal_tayang || new Date().toISOString().slice(0, 16),
+      pic: (payload.pic || (currentSession ? currentSession.name : 'Admin')).trim(),
+      media_nama: payload.media_nama || '',
+      media_data: payload.media_data || '',
+      targets,
+      platform_status: platformStatus,
+      webhook_sent: Boolean(payload.webhook_sent),
+      created_at: new Date().toISOString()
+    };
+    db.sosmed_posts.unshift(post);
+    pushNotification('Konten Sosmed Disiapkan', `${post.judul} (${targets.join(', ')})`, 'sosmed');
+    save();
+    return { ok: true, data: post };
+  }
+
+  function updateSosmedPostStatus(postId, platform, status, publishedUrl = '', autoLogRekap = true) {
+    const post = (db.sosmed_posts || []).find((p) => p.id === postId);
+    if (!post) return { ok: false, message: 'Konten tidak ditemukan.' };
+    if (!post.platform_status) post.platform_status = {};
+    post.platform_status[platform] = {
+      status: status || 'Sudah Tayang',
+      url: (publishedUrl || '').trim()
+    };
+    if (autoLogRekap && publishedUrl && publishedUrl.trim()) {
+      addLinkPromosi({
+        judul: `${post.judul} (${platform})`,
+        kategori: post.kategori || 'Promosi',
+        url: publishedUrl.trim(),
+        platform: platform === 'WhatsApp Channel' ? 'Lainnya' : platform,
+        tanggal_upload: new Date().toISOString().slice(0, 10),
+        pic: post.pic || 'Admin',
+        views_reach: 0
+      });
+    }
+    pushNotification(`Status Sosmed ${platform}`, `${post.judul}: ${status}`, 'sosmed');
+    save();
+    return { ok: true };
+  }
+
+  function deleteSosmedPost(id) {
+    if (!isSuperAdmin()) return { ok: false, message: 'Hanya Super Admin yang dapat menghapus konten sosmed.' };
+    db.sosmed_posts = (db.sosmed_posts || []).filter((p) => p.id !== id);
+    save();
+    return { ok: true };
+  }
+
+  function saveSosmedWebhook(url) {
+    if (!isSuperAdmin()) return { ok: false, message: 'Hanya Super Admin yang dapat mengubah webhook.' };
+    db.unit_settings.sosmed_webhook_url = String(url || '').trim();
+    pushNotification('Webhook Sosmed Disimpan', 'Konfigurasi webhook multi-platform diperbarui.', 'sosmed');
+    save();
+    return { ok: true };
+  }
+
   return {
     getDB,
     initCloudSync,
@@ -1290,6 +1392,12 @@ window.AdmisiStore = (function () {
     importPmbBatch,
     copyPmbProdiToYear,
     restoreDatabaseJSON,
-    backupJsonToGoogleDrive
+    backupJsonToGoogleDrive,
+    upsertSosmedAccount,
+    deleteSosmedAccount,
+    addSosmedPost,
+    updateSosmedPostStatus,
+    deleteSosmedPost,
+    saveSosmedWebhook
   };
 })();
