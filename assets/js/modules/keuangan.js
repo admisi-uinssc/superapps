@@ -545,6 +545,36 @@ window.AdmisiModules.keuangan = {
     `;
   },
 
+  TRACKING_STAGES: [
+    'Berkas Diajukan',
+    'Verifikasi Berkas',
+    'Proses SPI / Review',
+    'Disetujui / Siap Pencairan',
+    'Sudah Cair / LPJ Selesai',
+    'Revisi Berkas'
+  ],
+
+  getTrackingDisplay(k) {
+    const raw = k.status_berkas || (
+      k.status_approval === 'Revisi / Ditolak'
+        ? 'Revisi Berkas'
+        : Number(k.nominal_realisasi) > 0
+          ? 'Sudah Cair / LPJ Selesai'
+          : k.status_approval === 'Disetujui'
+            ? 'Disetujui / Siap Pencairan'
+            : 'Berkas Diajukan'
+    );
+    const map = {
+      'Berkas Diajukan': { label: 'Berkas Diajukan', badge: 'bg-sky-50 text-sky-700 border-sky-200', icon: 'fa-file-arrow-up' },
+      'Verifikasi Berkas': { label: 'Verifikasi Berkas', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', icon: 'fa-magnifying-glass' },
+      'Proses SPI / Review': { label: 'Proses SPI / Review', badge: 'bg-amber-50 text-amber-700 border-amber-200', icon: 'fa-hourglass-half' },
+      'Disetujui / Siap Pencairan': { label: 'Disetujui / Siap Pencairan', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: 'fa-circle-check' },
+      'Sudah Cair / LPJ Selesai': { label: 'Sudah Cair / LPJ Selesai', badge: 'bg-teal-50 text-teal-800 border-teal-200', icon: 'fa-check-double' },
+      'Revisi Berkas': { label: 'Revisi Berkas', badge: 'bg-rose-50 text-rose-700 border-rose-200', icon: 'fa-rotate-left' }
+    };
+    return map[raw] || map['Berkas Diajukan'];
+  },
+
   getStatusDisplay(k) {
     if (k.status_approval === 'Revisi / Ditolak') {
       return { label: 'Dibatalkan', dot: 'bg-rose-500', pill: 'bg-rose-50 text-rose-700' };
@@ -657,6 +687,7 @@ window.AdmisiModules.keuangan = {
                 ` : visibleList.map((k) => {
                   const rkkl = db.master_rkkl.find((r) => r.id === k.rkkl_id);
                   const st = this.getStatusDisplay(k);
+                  const tr = this.getTrackingDisplay(k);
                   return `
                     <tr class="hover:bg-slate-50/70">
                       <td class="py-3.5 pr-3 font-bold text-slate-700 whitespace-nowrap">${escapeHtml(k.nomor_pengajuan || k.id)}</td>
@@ -684,10 +715,16 @@ window.AdmisiModules.keuangan = {
                         ` : ''}
                       </td>
                       <td class="py-3.5 pr-3 whitespace-nowrap">
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${st.pill}">
-                          <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>
-                          ${escapeHtml(st.label)}
-                        </span>
+                        <div class="flex flex-col items-start gap-1">
+                          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${st.pill}">
+                            <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>
+                            ${escapeHtml(st.label)}
+                          </span>
+                          <button type="button" onclick="AdmisiModules.keuangan.openTrackingModal('${k.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer hover:opacity-85 ${tr.badge}" title="Tracking Pengajuan Berkas">
+                            <i class="fa-solid ${tr.icon}"></i>
+                            <span>${escapeHtml(tr.label)}</span>
+                          </button>
+                        </div>
                       </td>
                       <td class="py-3.5 text-right whitespace-nowrap print:hidden">
                         <div class="inline-flex items-center gap-1.5">
@@ -762,6 +799,18 @@ window.AdmisiModules.keuangan = {
           <label class="block text-xs font-semibold text-slate-700 mb-1">Nominal RAB (Rp)</label>
           <input name="nominal_rab" type="number" min="10000" required placeholder="8500000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Status Tracking Berkas</label>
+            <select name="status_berkas" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              ${this.TRACKING_STAGES.map((st) => `<option value="${st}">${st}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Tracking Berkas (Opsional)</label>
+            <input name="catatan_tracking" placeholder="Contoh: Berkas fisik diserahkan ke SPI" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Pengajuan / TOR / RAB (PDF/Gambar, maks 400 KB)</label>
           <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
@@ -784,7 +833,17 @@ window.AdmisiModules.keuangan = {
     const rkkl = db.master_rkkl.find((r) => r.id === k.rkkl_id);
     const roleCfg = window.AdmisiStore.getRoleConfig();
     const st = this.getStatusDisplay(k);
+    const tr = this.getTrackingDisplay(k);
     const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+    const steps = [
+      'Berkas Diajukan',
+      'Verifikasi Berkas',
+      'Proses SPI / Review',
+      'Disetujui / Siap Pencairan',
+      'Sudah Cair / LPJ Selesai'
+    ];
+    const currentStepIdx = steps.indexOf(tr.label);
+    const historyList = Array.isArray(k.tracking_history) ? k.tracking_history : [];
 
     const body = `
       <div class="space-y-4 text-xs">
@@ -822,6 +881,45 @@ window.AdmisiModules.keuangan = {
         <div class="p-3 rounded-xl border border-slate-200">
           <div class="text-[10px] font-bold uppercase text-slate-400 mb-1">Rincian RAB</div>
           <div class="text-slate-700">${escapeHtml(k.rincian_rab)}</div>
+        </div>
+
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Tracking Pengajuan Berkas</div>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${tr.badge}">
+              <i class="fa-solid ${tr.icon}"></i>
+              ${escapeHtml(tr.label)}
+            </span>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5">
+            ${steps.map((stepName, idx) => {
+              const done = currentStepIdx >= idx && tr.label !== 'Revisi Berkas';
+              return `
+                <div class="text-center">
+                  <div class="h-1.5 rounded-full ${done ? 'bg-emerald-500' : 'bg-slate-200'}"></div>
+                  <div class="text-[9px] mt-1 font-semibold ${done ? 'text-emerald-700' : 'text-slate-400'}">${stepName}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          ${k.catatan_tracking ? `<div class="text-[11px] text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"><strong>Catatan:</strong> ${escapeHtml(k.catatan_tracking)}</div>` : ''}
+          ${historyList.length > 0 ? `
+            <div class="space-y-1 max-h-28 overflow-y-auto pt-1">
+              ${historyList.map((h) => `
+                <div class="flex items-start justify-between gap-2 text-[10px] text-slate-600 border-l-2 border-indigo-300 pl-2">
+                  <div><span class="font-bold text-slate-800">${escapeHtml(h.status)}</span> &bull; ${escapeHtml(h.catatan || '')}</div>
+                  <span class="text-slate-400 shrink-0">${escapeHtml((h.waktu || '').slice(0, 10))} (${escapeHtml(h.oleh || '-')})</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+          ${roleCfg.canEdit ? `
+            <div class="pt-1">
+              <button type="button" onclick="AdmisiApp.closeModal(); AdmisiModules.keuangan.openTrackingModal('${k.id}')" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer">
+                <i class="fa-solid fa-route mr-1"></i>Update Status Tracking Berkas
+              </button>
+            </div>
+          ` : ''}
         </div>
 
         ${(k.berkas_pengajuan_nama || k.berkas_lpj_nama) ? `
@@ -1078,6 +1176,20 @@ window.AdmisiModules.keuangan = {
             </select>
           </div>
         </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Status Tracking Berkas</label>
+            <select name="status_berkas" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              ${this.TRACKING_STAGES.map((st) =>
+                `<option value="${st}" ${(k.status_berkas || this.getTrackingDisplay(k).label) === st ? 'selected' : ''}>${st}</option>`
+              ).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Tracking Berkas</label>
+            <input name="catatan_tracking" value="${escapeHtml(k.catatan_tracking || '')}" placeholder="Catatan posisi berkas..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+        </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Ganti / Upload Berkas Pengajuan (Opsional, maks 400 KB)</label>
           <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700" />
@@ -1135,6 +1247,83 @@ window.AdmisiModules.keuangan = {
       return;
     }
     window.AdmisiApp.toast(`Status pengajuan diubah menjadi ${status}.`, 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  openTrackingModal(id) {
+    const db = window.AdmisiStore.getDB();
+    const k = db.kegiatan_rab.find((x) => x.id === id);
+    if (!k) return;
+    const roleCfg = window.AdmisiStore.getRoleConfig();
+    const tr = this.getTrackingDisplay(k);
+    const { escapeHtml } = window.AdmisiUtils;
+    const historyList = Array.isArray(k.tracking_history) ? k.tracking_history : [];
+
+    const body = `
+      <div class="space-y-4 text-xs">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-[11px] font-bold text-indigo-700">${escapeHtml(k.nomor_pengajuan || k.id)}</div>
+          <div class="font-extrabold text-slate-900 mt-0.5">${escapeHtml(k.nama_kegiatan)}</div>
+          <div class="mt-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${tr.badge}">
+              <i class="fa-solid ${tr.icon}"></i>
+              Status Saat Ini: ${escapeHtml(tr.label)}
+            </span>
+          </div>
+        </div>
+
+        ${roleCfg.canEdit ? `
+          <form onsubmit="AdmisiModules.keuangan.submitTracking(event, '${k.id}')" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Perbarui Status Tracking Berkas</label>
+              <select name="status_berkas" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                ${this.TRACKING_STAGES.map((st) =>
+                  `<option value="${st}" ${tr.label === st ? 'selected' : ''}>${st}</option>`
+                ).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan / Keterangan Posisi Berkas</label>
+              <textarea name="catatan_tracking" rows="2" placeholder="Contoh: Berkas sudah diverifikasi PPK dan masuk antrean pencairan" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">${escapeHtml(k.catatan_tracking || '')}</textarea>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Tutup</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Simpan Tracking</button>
+            </div>
+          </form>
+        ` : ''}
+
+        ${historyList.length > 0 ? `
+          <div class="border-t border-slate-200 pt-3">
+            <div class="text-[10px] font-bold uppercase text-slate-400 mb-2">Riwayat Tracking Berkas</div>
+            <div class="space-y-2 max-h-40 overflow-y-auto">
+              ${historyList.map((h) => `
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-slate-800">${escapeHtml(h.status)}</span>
+                    <span class="text-[10px] text-slate-400">${escapeHtml((h.waktu || '').slice(0, 16).replace('T', ' '))}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(h.catatan || '-')} &bull; <span class="text-slate-400">${escapeHtml(h.oleh || '-')}</span></div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+    window.AdmisiApp.openModal(`Tracking Pengajuan Berkas`, body);
+  },
+
+  submitTracking(e, id) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = window.AdmisiStore.updateTrackingBerkas(id, fd.get('status_berkas'), fd.get('catatan_tracking'));
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Status tracking pengajuan berkas diperbarui.', 'success');
     window.AdmisiApp.refreshAll();
   },
 
