@@ -8,6 +8,7 @@ window.AdmisiModules.duta = {
   filterNegara: 'Semua',
   absensiDate: new Date().toISOString().slice(0, 10),
   laporanFilterDate: '',
+  laporanFilterDateTo: '',
   laporanFilterDuta: 'Semua',
 
   // Titik Koordinat Gedung Siber UIN Siber Syekh Nurjati Cirebon
@@ -464,10 +465,14 @@ window.AdmisiModules.duta = {
     const db = window.AdmisiStore.getDB();
     const roleCfg = window.AdmisiStore.getRoleConfig();
     const dutas = db.duta_kampus || [];
-    const laporan = (db.duta_laporan || []).filter((l) =>
-      (!this.laporanFilterDate || l.tanggal === this.laporanFilterDate) &&
-      (this.laporanFilterDuta === 'Semua' || l.duta_id === this.laporanFilterDuta)
-    );
+    const laporan = (db.duta_laporan || []).filter((l) => {
+      const d = l.tanggal || '';
+      if (this.laporanFilterDate && !this.laporanFilterDateTo && d !== this.laporanFilterDate) return false;
+      if (this.laporanFilterDate && this.laporanFilterDateTo && (d < this.laporanFilterDate || d > this.laporanFilterDateTo)) return false;
+      if (!this.laporanFilterDate && this.laporanFilterDateTo && d > this.laporanFilterDateTo) return false;
+      if (this.laporanFilterDuta !== 'Semua' && l.duta_id !== this.laporanFilterDuta) return false;
+      return true;
+    });
     const { escapeHtml } = window.AdmisiUtils;
 
     return `
@@ -540,47 +545,61 @@ window.AdmisiModules.duta = {
           </div>
 
           <div class="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-            <input type="date" value="${this.laporanFilterDate}" onchange="AdmisiModules.duta.setFilter('laporanFilterDate', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white" />
+            <span class="font-bold text-slate-600">Tanggal:</span>
+            <input type="date" value="${this.laporanFilterDate}" onchange="AdmisiModules.duta.setFilter('laporanFilterDate', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white" title="Tanggal / Dari Tanggal" />
+            <span class="text-slate-400">s.d.</span>
+            <input type="date" value="${this.laporanFilterDateTo}" onchange="AdmisiModules.duta.setFilter('laporanFilterDateTo', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white" title="Sampai Tanggal (Opsional)" />
             <select onchange="AdmisiModules.duta.setFilter('laporanFilterDuta', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
               <option value="Semua">- Semua Duta Kampus -</option>
               ${dutas.map((d) => `<option value="${d.id}" ${this.laporanFilterDuta === d.id ? 'selected' : ''}>${escapeHtml(d.nama_lengkap)}</option>`).join('')}
             </select>
-            ${(this.laporanFilterDate || this.laporanFilterDuta !== 'Semua') ? `
-              <button onclick="AdmisiModules.duta.laporanFilterDate=''; AdmisiModules.duta.laporanFilterDuta='Semua'; AdmisiModules.duta.render();" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-semibold text-slate-600 cursor-pointer">Reset</button>
+            ${(this.laporanFilterDate || this.laporanFilterDateTo || this.laporanFilterDuta !== 'Semua') ? `
+              <button onclick="AdmisiModules.duta.laporanFilterDate=''; AdmisiModules.duta.laporanFilterDateTo=''; AdmisiModules.duta.laporanFilterDuta='Semua'; AdmisiModules.duta.render();" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-semibold text-slate-600 cursor-pointer">Semua Hari</button>
             ` : ''}
           </div>
 
-          ${laporan.length === 0 ? `
-            <div class="py-12 text-center text-xs text-slate-400">
-              <i class="fa-solid fa-clipboard-list text-3xl text-slate-300 mb-2"></i>
-              <p>Belum ada laporan harian untuk filter ini.</p>
-            </div>
-          ` : `
-            <div class="space-y-3">
-              ${laporan.map((l) => `
-                <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2 text-xs">
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <div class="flex flex-wrap items-center gap-2">
-                        ${this.getCountryFlagHtml(l.kewarganegaraan, 'w-4 h-3')}
-                        <span class="font-extrabold text-slate-900">${escapeHtml(l.nama_duta)}</span>
-                        <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-bold">${escapeHtml(l.lokasi_tugas)}</span>
-                      </div>
-                      <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(l.tanggal)} &bull; ${escapeHtml(l.jam_mulai)} - ${escapeHtml(l.jam_selesai)}</div>
-                    </div>
-                    ${roleCfg.canDelete ? `
-                      <button onclick="AdmisiModules.duta.deleteLaporan('${l.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>
-                    ` : ''}
-                  </div>
-                  <div class="text-slate-700">${escapeHtml(l.uraian_kegiatan)}</div>
-                  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    ${l.output_capaian ? `<span class="text-[11px] font-semibold text-indigo-700"><i class="fa-solid fa-check-circle mr-1"></i>Output: ${escapeHtml(l.output_capaian)}</span>` : '<span></span>'}
-                    ${l.berkas_data ? `<a href="${l.berkas_data}" target="_blank" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-indigo-700 font-bold text-[11px]"><i class="fa-solid fa-paperclip mr-1"></i>${escapeHtml(l.berkas_nama || 'Dokumentasi')}</a>` : ''}
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          `}
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase">
+                  <th class="px-3 py-2.5 text-center w-10">No</th>
+                  <th class="px-3 py-2.5 whitespace-nowrap">Tanggal &amp; Jam</th>
+                  <th class="px-3 py-2.5">Nama Duta</th>
+                  <th class="px-3 py-2.5">Asal</th>
+                  <th class="px-3 py-2.5">Lokasi Tugas</th>
+                  <th class="px-3 py-2.5">Uraian Kegiatan</th>
+                  <th class="px-3 py-2.5">Output / Capaian</th>
+                  <th class="px-3 py-2.5 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${laporan.length === 0 ? `
+                  <tr>
+                    <td colspan="8" class="px-4 py-8 text-center text-slate-400">
+                      Belum ada laporan harian untuk filter ini. Isi form di samping atau saat <strong>Absen Pulang</strong> agar langsung muncul di tabel ini.
+                    </td>
+                  </tr>
+                ` : laporan.map((l, idx) => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-3 py-2.5 text-center text-slate-500">${idx + 1}</td>
+                    <td class="px-3 py-2.5 whitespace-nowrap">
+                      <div class="font-bold text-slate-800">${escapeHtml(l.tanggal)}</div>
+                      <div class="text-[10px] text-slate-400">${escapeHtml(l.jam_mulai)} - ${escapeHtml(l.jam_selesai)}</div>
+                    </td>
+                    <td class="px-3 py-2.5 font-bold text-slate-900">${escapeHtml(l.nama_duta)}</td>
+                    <td class="px-3 py-2.5">${escapeHtml(l.kewarganegaraan || 'Indonesia')}</td>
+                    <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 text-[10px] font-bold">${escapeHtml(l.lokasi_tugas)}</span></td>
+                    <td class="px-3 py-2.5 min-w-[180px] text-slate-700">${escapeHtml(l.uraian_kegiatan)}</td>
+                    <td class="px-3 py-2.5 text-indigo-700 font-semibold">${escapeHtml(l.output_capaian || '-')}</td>
+                    <td class="px-3 py-2.5 text-right whitespace-nowrap">
+                      ${l.berkas_data ? `<a href="${l.berkas_data}" target="_blank" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-[10px] mr-1" title="Lihat Dokumentasi"><i class="fa-solid fa-paperclip"></i></a>` : ''}
+                      ${roleCfg.canDelete ? `<button onclick="AdmisiModules.duta.deleteLaporan('${l.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     `;
@@ -1188,23 +1207,25 @@ window.AdmisiModules.duta = {
   openPrintOptionModal(section) {
     const dutas = window.AdmisiStore.getDB().duta_kampus || [];
     const { escapeHtml } = window.AdmisiUtils;
+    const today = new Date().toISOString().slice(0, 10);
     const titleMap = {
       daftar: 'Cetak & Ekspor Daftar Duta Kampus',
-      absensi: `Cetak & Ekspor Absensi (${this.absensiDate})`,
+      absensi: 'Cetak & Ekspor Absensi Duta Kampus',
       laporan: 'Cetak & Ekspor Laporan Harian Duta'
     };
+    const showDateFilter = section === 'laporan' || section === 'absensi';
     const body = `
       <div class="space-y-4 text-xs">
         <div>
-          <label class="block font-bold text-slate-700 mb-2">Pilih Cakupan Data</label>
-          <div class="space-y-2">
+          <label class="block font-bold text-slate-700 mb-2">1. Pilih Cakupan Nama Duta</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
               <input type="radio" name="duta_print_scope" value="all" checked onchange="document.getElementById('duta-print-name-wrap').classList.add('hidden')" class="accent-emerald-600" />
-              <span class="font-bold text-slate-800">Semua Duta Kampus (${dutas.length} Orang)</span>
+              <span class="font-bold text-slate-800">Semua Duta (${dutas.length})</span>
             </label>
             <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
               <input type="radio" name="duta_print_scope" value="single" onchange="document.getElementById('duta-print-name-wrap').classList.remove('hidden')" class="accent-emerald-600" />
-              <span class="font-bold text-slate-800">Berdasarkan Nama Duta Tertentu</span>
+              <span class="font-bold text-slate-800">Berdasarkan Nama Duta</span>
             </label>
           </div>
         </div>
@@ -1214,6 +1235,41 @@ window.AdmisiModules.duta = {
             ${dutas.map((d) => `<option value="${d.id}">${escapeHtml(d.nama_lengkap)} (${escapeHtml(d.gelar)})</option>`).join('')}
           </select>
         </div>
+
+        ${showDateFilter ? `
+          <div class="pt-2 border-t border-slate-100 space-y-2">
+            <label class="block font-bold text-slate-700">2. Pilih Filter Hari / Tanggal</label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                <input type="radio" name="duta_print_datemode" value="all_dates" ${section === 'laporan' ? 'checked' : ''} onchange="AdmisiModules.duta.togglePrintDateInputs()" class="accent-emerald-600" />
+                <span class="font-bold text-slate-800">Semua Hari &amp; Tanggal</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                <input type="radio" name="duta_print_datemode" value="single_date" ${section === 'absensi' ? 'checked' : ''} onchange="AdmisiModules.duta.togglePrintDateInputs()" class="accent-emerald-600" />
+                <span class="font-bold text-slate-800">Per Hari / Tanggal</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                <input type="radio" name="duta_print_datemode" value="range" onchange="AdmisiModules.duta.togglePrintDateInputs()" class="accent-emerald-600" />
+                <span class="font-bold text-slate-800">Rentang Tanggal</span>
+              </label>
+            </div>
+            <div id="duta-print-single-date-wrap" class="${section === 'absensi' ? '' : 'hidden'}">
+              <label class="block font-semibold text-slate-700 mb-1">Pilih Tanggal</label>
+              <input id="duta-print-date" type="date" value="${section === 'absensi' ? this.absensiDate : (this.laporanFilterDate || today)}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <div id="duta-print-range-wrap" class="hidden grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Dari Tanggal</label>
+                <input id="duta-print-from" type="date" value="${this.laporanFilterDate || today}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Sampai Tanggal</label>
+                <input id="duta-print-to" type="date" value="${this.laporanFilterDateTo || today}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
         <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
           <button type="button" onclick="AdmisiApp.closeModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 cursor-pointer">Batal</button>
           <button type="button" onclick="AdmisiModules.duta.runPrintOrExport('${section}', 'csv')" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold cursor-pointer">
@@ -1231,22 +1287,37 @@ window.AdmisiModules.duta = {
     window.AdmisiApp.openModal(titleMap[section] || 'Opsi Cetak & Ekspor', body);
   },
 
+  togglePrintDateInputs() {
+    const mode = document.querySelector('input[name="duta_print_datemode"]:checked')?.value || 'all_dates';
+    const singleWrap = document.getElementById('duta-print-single-date-wrap');
+    const rangeWrap = document.getElementById('duta-print-range-wrap');
+    if (singleWrap) singleWrap.classList.toggle('hidden', mode !== 'single_date');
+    if (rangeWrap) rangeWrap.classList.toggle('hidden', mode !== 'range');
+  },
+
   runPrintOrExport(section, action) {
     const scope = document.querySelector('input[name="duta_print_scope"]:checked')?.value || 'all';
     const dutaId = scope === 'single' ? (document.getElementById('duta-print-select')?.value || 'all') : 'all';
+    const dateMode = document.querySelector('input[name="duta_print_datemode"]:checked')?.value || 'all_dates';
+    const dateOpts = {
+      mode: dateMode,
+      date: document.getElementById('duta-print-date')?.value || this.absensiDate,
+      from: document.getElementById('duta-print-from')?.value || '',
+      to: document.getElementById('duta-print-to')?.value || ''
+    };
     window.AdmisiApp.closeModal();
     if (section === 'daftar') {
       if (action === 'print') this.printDaftar(dutaId);
       else if (action === 'excel') this.exportDaftarExcel(dutaId);
       else this.exportDaftarCSV(dutaId);
     } else if (section === 'absensi') {
-      if (action === 'print') this.printAbsensi(dutaId);
-      else if (action === 'excel') this.exportAbsensiExcel(dutaId);
-      else this.exportAbsensiCSV(dutaId);
+      if (action === 'print') this.printAbsensi(dutaId, dateOpts);
+      else if (action === 'excel') this.exportAbsensiExcel(dutaId, dateOpts);
+      else this.exportAbsensiCSV(dutaId, dateOpts);
     } else {
-      if (action === 'print') this.printLaporan(dutaId);
-      else if (action === 'excel') this.exportLaporanExcel(dutaId);
-      else this.exportLaporanCSV(dutaId);
+      if (action === 'print') this.printLaporan(dutaId, dateOpts);
+      else if (action === 'excel') this.exportLaporanExcel(dutaId, dateOpts);
+      else this.exportLaporanCSV(dutaId, dateOpts);
     }
   },
 
@@ -1296,63 +1367,87 @@ window.AdmisiModules.duta = {
     `);
   },
 
-  exportAbsensiCSV(dutaId = 'all') {
+  getFilteredAbsensiRows(dutaId = 'all', dateOpts = null) {
     const db = window.AdmisiStore.getDB();
     const dutas = (db.duta_kampus || []).filter((d) => dutaId === 'all' || d.id === dutaId);
-    const recs = (db.duta_absensi || []).filter((a) => a.tanggal === this.absensiDate);
-    const headers = ['No', 'Tanggal', 'Nama Duta', 'NIM', 'Gelar', 'Asal', 'Status', 'Jam Masuk', 'Jarak Masuk', 'Jam Pulang', 'Jarak Pulang', 'Keterangan'];
-    const rows = dutas.map((d, i) => {
-      const r = recs.find((x) => x.duta_id === d.id) || { status: '-', jam_masuk: '-', jam_pulang: '-', keterangan: '' };
-      return [
-        i + 1, this.absensiDate, d.nama_lengkap, d.nim, d.gelar, d.kewarganegaraan, r.status,
-        r.jam_masuk || '-', r.jarak_masuk !== undefined ? `${r.jarak_masuk}m` : '-',
-        r.jam_pulang || '-', r.jarak_pulang !== undefined ? `${r.jarak_pulang}m` : '-',
-        r.keterangan || '-'
-      ];
-    });
-    window.AdmisiUtils.exportCSV(`Absensi_Duta_Kampus_${this.absensiDate}.csv`, headers, rows);
+    const mode = dateOpts?.mode || 'single_date';
+    if (mode === 'single_date') {
+      const targetDate = dateOpts?.date || this.absensiDate;
+      const recs = (db.duta_absensi || []).filter((a) => a.tanggal === targetDate);
+      return {
+        label: `TANGGAL ${targetDate}`,
+        suffix: targetDate,
+        rows: dutas.map((d) => ({ duta: d, rec: recs.find((x) => x.duta_id === d.id) || { tanggal: targetDate, status: '-', jam_masuk: '-', jam_pulang: '-', keterangan: '-' } }))
+      };
+    }
+    const allRecs = (db.duta_absensi || []).filter((a) => {
+      if (dutaId !== 'all' && a.duta_id !== dutaId) return false;
+      if (mode === 'range') {
+        if (dateOpts?.from && a.tanggal < dateOpts.from) return false;
+        if (dateOpts?.to && a.tanggal > dateOpts.to) return false;
+      }
+      return true;
+    }).sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || ''));
+    const label = mode === 'range'
+      ? `PERIODE ${dateOpts?.from || '-'} s.d. ${dateOpts?.to || '-'}`
+      : 'SEMUA HARI & TANGGAL';
+    const suffix = mode === 'range' ? `${dateOpts?.from || 'awal'}_sd_${dateOpts?.to || 'akhir'}` : 'Semua_Hari';
+    return {
+      label,
+      suffix,
+      rows: allRecs.map((r) => ({
+        duta: dutas.find((d) => d.id === r.duta_id) || { nama_lengkap: r.duta_id, nim: '-', gelar: '-', kewarganegaraan: 'Indonesia' },
+        rec: r
+      }))
+    };
   },
 
-  async exportAbsensiExcel(dutaId = 'all') {
-    const db = window.AdmisiStore.getDB();
-    const dutas = (db.duta_kampus || []).filter((d) => dutaId === 'all' || d.id === dutaId);
-    const recs = (db.duta_absensi || []).filter((a) => a.tanggal === this.absensiDate);
+  exportAbsensiCSV(dutaId = 'all', dateOpts = null) {
+    const { suffix, rows: list } = this.getFilteredAbsensiRows(dutaId, dateOpts);
+    const headers = ['No', 'Tanggal', 'Nama Duta', 'NIM', 'Gelar', 'Asal', 'Status', 'Jam Masuk', 'Jarak Masuk', 'Jam Pulang', 'Jarak Pulang', 'Keterangan'];
+    const rows = list.map(({ duta: d, rec: r }, i) => [
+      i + 1, r.tanggal || this.absensiDate, d.nama_lengkap, d.nim, d.gelar, d.kewarganegaraan, r.status,
+      r.jam_masuk || '-', r.jarak_masuk !== undefined ? `${r.jarak_masuk}m` : '-',
+      r.jam_pulang || '-', r.jarak_pulang !== undefined ? `${r.jarak_pulang}m` : '-',
+      r.keterangan || '-'
+    ]);
+    window.AdmisiUtils.exportCSV(`Absensi_Duta_Kampus_${suffix}.csv`, headers, rows);
+  },
+
+  async exportAbsensiExcel(dutaId = 'all', dateOpts = null) {
+    const { label, suffix, rows: list } = this.getFilteredAbsensiRows(dutaId, dateOpts);
     const headers = ['No', 'Tanggal', 'Nama Duta', 'NIM', 'Gelar Duta', 'Asal', 'Status', 'Jam Masuk', 'GPS Masuk', 'Jam Pulang', 'GPS Pulang', 'Keterangan'];
-    const rows = dutas.map((d, i) => {
-      const r = recs.find((x) => x.duta_id === d.id) || { status: '-', jam_masuk: '-', jam_pulang: '-', keterangan: '' };
-      return [
-        i + 1, this.absensiDate, d.nama_lengkap, d.nim, d.gelar, d.kewarganegaraan, r.status,
-        r.jam_masuk || '-', r.jarak_masuk !== undefined ? `${r.jarak_masuk}m (${r.coord_masuk || ''})` : '-',
-        r.jam_pulang || '-', r.jarak_pulang !== undefined ? `${r.jarak_pulang}m (${r.coord_pulang || ''})` : '-',
-        r.keterangan || '-'
-      ];
-    });
+    const rows = list.map(({ duta: d, rec: r }, i) => [
+      i + 1, r.tanggal || this.absensiDate, d.nama_lengkap, d.nim, d.gelar, d.kewarganegaraan, r.status,
+      r.jam_masuk || '-', r.jarak_masuk !== undefined ? `${r.jarak_masuk}m (${r.coord_masuk || ''})` : '-',
+      r.jam_pulang || '-', r.jarak_pulang !== undefined ? `${r.jarak_pulang}m (${r.coord_pulang || ''})` : '-',
+      r.keterangan || '-'
+    ]);
     await window.AdmisiUtils.exportStyledExcel({
-      filename: `Absensi_Duta_Kampus_${this.absensiDate}_TTD.xlsx`,
+      filename: `Absensi_Duta_Kampus_${suffix}_TTD.xlsx`,
       sheetName: 'Absensi Duta',
-      title: `DAFTAR HADIR DIGITAL DUTA KAMPUS (${this.absensiDate}) • GEDUNG SIBER UINSSC`,
+      title: `DAFTAR HADIR DIGITAL DUTA KAMPUS (${label}) • GEDUNG SIBER UINSSC`,
       headers, rows, includeSignature: true,
       colWidths: [5, 12, 26, 14, 24, 14, 9, 10, 22, 10, 22, 24]
     });
-    window.AdmisiApp.toast(`File Absensi_Duta_Kampus_${this.absensiDate}_TTD.xlsx diunduh.`, 'success');
+    window.AdmisiApp.toast(`File Absensi_Duta_Kampus_${suffix}_TTD.xlsx diunduh.`, 'success');
   },
 
-  printAbsensi(dutaId = 'all') {
-    const db = window.AdmisiStore.getDB();
-    const dutas = (db.duta_kampus || []).filter((d) => dutaId === 'all' || d.id === dutaId);
-    const recs = (db.duta_absensi || []).filter((a) => a.tanggal === this.absensiDate);
+  printAbsensi(dutaId = 'all', dateOpts = null) {
+    const { label, rows: list } = this.getFilteredAbsensiRows(dutaId, dateOpts);
     const { escapeHtml } = window.AdmisiUtils;
-    this.openPrintWindow(`Absensi Duta Kampus ${this.absensiDate}`, `DAFTAR HADIR DIGITAL DUTA KAMPUS TANGGAL ${this.absensiDate}`, `
+    this.openPrintWindow(`Absensi Duta Kampus (${label})`, `DAFTAR HADIR DIGITAL DUTA KAMPUS (${label})`, `
       <table>
         <thead>
-          <tr><th>No</th><th>Nama Lengkap &amp; NIM</th><th>Gelar Duta</th><th>Asal</th><th>Status</th><th>Masuk &amp; Wajah</th><th>Pulang &amp; Wajah</th><th>Keterangan</th></tr>
+          <tr><th>No</th><th>Tanggal</th><th>Nama Lengkap &amp; NIM</th><th>Gelar Duta</th><th>Asal</th><th>Status</th><th>Masuk &amp; Wajah</th><th>Pulang &amp; Wajah</th><th>Keterangan</th></tr>
         </thead>
         <tbody>
-          ${dutas.map((d, i) => {
-            const r = recs.find((x) => x.duta_id === d.id) || { status: '-', jam_masuk: '-', jam_pulang: '-', keterangan: '-' };
-            return `
+          ${list.length === 0 ? `
+            <tr><td colspan="9" class="ctr">Tidak ada data absensi untuk periode/filter ini.</td></tr>
+          ` : list.map(({ duta: d, rec: r }, i) => `
               <tr>
                 <td class="ctr">${i + 1}</td>
+                <td class="ctr">${escapeHtml(r.tanggal || this.absensiDate)}</td>
                 <td><strong>${escapeHtml(d.nama_lengkap)}</strong><br/><span style="font-size:9px;color:#475569;">${escapeHtml(d.nim)}</span></td>
                 <td>${escapeHtml(d.gelar)}</td>
                 <td>${escapeHtml(d.kewarganegaraan)}</td>
@@ -1369,30 +1464,40 @@ window.AdmisiModules.duta = {
                 </td>
                 <td>${escapeHtml(r.keterangan || '-')}</td>
               </tr>
-            `;
-          }).join('')}
+          `).join('')}
         </tbody>
       </table>
     `);
   },
 
-  getFilteredLaporanForExport(dutaId = 'all') {
+  getFilteredLaporanForExport(dutaId = 'all', dateOpts = null) {
     const scopeId = dutaId !== 'all' ? dutaId : (this.laporanFilterDuta !== 'Semua' ? this.laporanFilterDuta : 'all');
-    return (window.AdmisiStore.getDB().duta_laporan || []).filter((l) =>
-      (!this.laporanFilterDate || l.tanggal === this.laporanFilterDate) &&
-      (scopeId === 'all' || l.duta_id === scopeId)
-    );
+    return (window.AdmisiStore.getDB().duta_laporan || []).filter((l) => {
+      if (scopeId !== 'all' && l.duta_id !== scopeId) return false;
+      const d = l.tanggal || '';
+      if (dateOpts) {
+        if (dateOpts.mode === 'single_date' && dateOpts.date && d !== dateOpts.date) return false;
+        if (dateOpts.mode === 'range') {
+          if (dateOpts.from && d < dateOpts.from) return false;
+          if (dateOpts.to && d > dateOpts.to) return false;
+        }
+        return true;
+      }
+      if (this.laporanFilterDate && !this.laporanFilterDateTo && d !== this.laporanFilterDate) return false;
+      if (this.laporanFilterDate && this.laporanFilterDateTo && (d < this.laporanFilterDate || d > this.laporanFilterDateTo)) return false;
+      return true;
+    });
   },
 
-  exportLaporanCSV(dutaId = 'all') {
-    const laporan = this.getFilteredLaporanForExport(dutaId);
+  exportLaporanCSV(dutaId = 'all', dateOpts = null) {
+    const laporan = this.getFilteredLaporanForExport(dutaId, dateOpts);
     const headers = ['No', 'Tanggal', 'Nama Duta', 'Asal', 'Jam', 'Lokasi Tugas', 'Uraian Kegiatan', 'Output'];
     const rows = laporan.map((l, i) => [i + 1, l.tanggal, l.nama_duta, l.kewarganegaraan, `${l.jam_mulai}-${l.jam_selesai}`, l.lokasi_tugas, l.uraian_kegiatan, l.output_capaian || '-']);
     window.AdmisiUtils.exportCSV('Laporan_Harian_Duta_Kampus.csv', headers, rows);
   },
 
-  async exportLaporanExcel(dutaId = 'all') {
-    const laporan = this.getFilteredLaporanForExport(dutaId);
+  async exportLaporanExcel(dutaId = 'all', dateOpts = null) {
+    const laporan = this.getFilteredLaporanForExport(dutaId, dateOpts);
     const headers = ['No', 'Tanggal', 'Nama Duta', 'Asal', 'Jam Tugas', 'Lokasi Tugas', 'Uraian Kegiatan', 'Output / Capaian'];
     const rows = laporan.map((l, i) => [i + 1, l.tanggal, l.nama_duta, l.kewarganegaraan, `${l.jam_mulai}-${l.jam_selesai}`, l.lokasi_tugas, l.uraian_kegiatan, l.output_capaian || '-']);
     await window.AdmisiUtils.exportStyledExcel({
@@ -1405,16 +1510,23 @@ window.AdmisiModules.duta = {
     window.AdmisiApp.toast('File Laporan_Harian_Duta_Kampus_TTD.xlsx diunduh.', 'success');
   },
 
-  printLaporan(dutaId = 'all') {
-    const laporan = this.getFilteredLaporanForExport(dutaId);
+  printLaporan(dutaId = 'all', dateOpts = null) {
+    const laporan = this.getFilteredLaporanForExport(dutaId, dateOpts);
     const { escapeHtml } = window.AdmisiUtils;
-    this.openPrintWindow('Laporan Harian Duta Kampus', 'LAPORAN KEGIATAN HARIAN DUTA KAMPUS', `
+    const periodeLabel = dateOpts?.mode === 'single_date'
+      ? `TANGGAL ${dateOpts.date}`
+      : dateOpts?.mode === 'range'
+        ? `PERIODE ${dateOpts.from || '-'} s.d. ${dateOpts.to || '-'}`
+        : 'SEMUA HARI & TANGGAL';
+    this.openPrintWindow('Laporan Harian Duta Kampus', `LAPORAN KEGIATAN HARIAN DUTA KAMPUS (${periodeLabel})`, `
       <table>
         <thead>
           <tr><th>No</th><th>Tanggal &amp; Jam</th><th>Nama Duta</th><th>Asal</th><th>Lokasi Tugas</th><th>Uraian Kegiatan</th><th>Output / Capaian</th></tr>
         </thead>
         <tbody>
-          ${laporan.map((l, i) => `
+          ${laporan.length === 0 ? `
+            <tr><td colspan="7" class="ctr">Tidak ada data laporan harian untuk periode/filter ini.</td></tr>
+          ` : laporan.map((l, i) => `
             <tr>
               <td class="ctr">${i + 1}</td>
               <td class="ctr">${escapeHtml(l.tanggal)}<br/>${escapeHtml(l.jam_mulai)}-${escapeHtml(l.jam_selesai)}</td>
