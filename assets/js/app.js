@@ -286,6 +286,9 @@ window.AdmisiApp = (function () {
 
     if (errEl) errEl.classList.add('hidden');
     e.target.reset();
+    if (res.session && res.session.duta_id) {
+      currentRoute = 'duta';
+    }
     toast(`Selamat datang, ${res.session.name}!`, 'success');
     checkAuthAndRender();
   }
@@ -309,6 +312,7 @@ window.AdmisiApp = (function () {
 
   function updateSidebarVisibility() {
     const isSuper = window.AdmisiStore.isSuperAdmin();
+    const isDuta = Boolean(window.AdmisiStore.getDutaSessionId());
     document.querySelectorAll('.nav-item').forEach((btn) => {
       const nav = btn.dataset.nav;
       btn.classList.toggle('hidden', !isRouteAllowed(nav));
@@ -319,6 +323,16 @@ window.AdmisiApp = (function () {
     });
     const sysHeader = document.getElementById('sidebar-sys-header');
     if (sysHeader) sysHeader.classList.toggle('hidden', !isSuper);
+
+    const dutaBtn = document.querySelector('.nav-item[data-nav="duta"]');
+    const persuratanBtn = document.querySelector('.nav-item[data-nav="persuratan"]');
+    if (dutaBtn && dutaBtn.parentNode) {
+      if (isDuta && persuratanBtn) {
+        dutaBtn.parentNode.insertBefore(dutaBtn, persuratanBtn);
+      } else if (sysHeader) {
+        dutaBtn.parentNode.insertBefore(dutaBtn, sysHeader);
+      }
+    }
   }
 
   function updateSidebarBadges() {
