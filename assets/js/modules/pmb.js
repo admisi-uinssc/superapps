@@ -241,8 +241,14 @@ window.AdmisiModules.pmb = {
             <button onclick="AdmisiModules.pmb.openEditModal(${year}, null)" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-plus mr-1"></i>Input Manual Prodi
             </button>
-            <button onclick="AdmisiModules.pmb.exportCSV(${year})" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-              <i class="fa-solid fa-file-csv mr-1"></i>Ekspor CSV
+            <button onclick="AdmisiModules.pmb.exportExcel(${year})" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-excel mr-1"></i>Ekspor Excel (.xlsx)
+            </button>
+            <button onclick="AdmisiModules.pmb.exportCSV(${year})" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-csv mr-1"></i>CSV
+            </button>
+            <button onclick="AdmisiModules.pmb.printYearReport(${year})" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-print mr-1"></i>Cetak
             </button>
           </div>
         </div>
@@ -428,8 +434,14 @@ window.AdmisiModules.pmb = {
                 <option value="up" ${this.compareTrendFilter === 'up' ? 'selected' : ''}>Meningkat Saja</option>
                 <option value="down" ${this.compareTrendFilter === 'down' ? 'selected' : ''}>Menurun Saja</option>
               </select>
-              <button onclick="AdmisiModules.pmb.exportComparisonCSV()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-file-csv mr-1"></i>Ekspor Perbandingan CSV
+              <button onclick="AdmisiModules.pmb.exportComparisonExcel()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-excel mr-1"></i>Ekspor Excel (.xlsx)
+              </button>
+              <button onclick="AdmisiModules.pmb.exportComparisonCSV()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-csv mr-1"></i>CSV
+              </button>
+              <button onclick="AdmisiModules.pmb.printCompareReport()" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-print mr-1"></i>Cetak
               </button>
             </div>
           </div>
@@ -734,5 +746,271 @@ window.AdmisiModules.pmb = {
     });
     window.AdmisiUtils.exportCSV('Perbandingan_PMB_2026_vs_2027.csv', headers, rows);
     window.AdmisiApp.toast('File Perbandingan_PMB_2026_vs_2027.csv berhasil diunduh.', 'success');
+  },
+
+  exportExcel(year) {
+    if (typeof XLSX === 'undefined') {
+      window.AdmisiApp.toast('Library Excel (SheetJS) belum termuat.', 'error');
+      return;
+    }
+    const q = (this.searchQuery || '').trim().toLowerCase();
+    const rows = this.getYearRows(year).filter((r) =>
+      !q || String(r.id_prodi).toLowerCase().includes(q) || String(r.nama_prodi).toLowerCase().includes(q)
+    );
+    const showSpan = this.jalurFilter === 'all' || this.jalurFilter === 'span';
+    const showUm = this.jalurFilter === 'all' || this.jalurFilter === 'um';
+    const showMandiri = this.jalurFilter === 'all' || this.jalurFilter === 'mandiri';
+
+    const activeJalurs = [];
+    if (showSpan) activeJalurs.push({ key: 'span', label: `SPAN-PTKIN ${year}` });
+    if (showUm) activeJalurs.push({ key: 'um', label: `UM-PTKIN ${year}` });
+    if (showMandiri) activeJalurs.push({ key: 'mandiri', label: `SPMB-MANDIRI ${year}` });
+
+    const rowTitle = [`REKAP PMB TAHUN ${year} - PUSAT ADMISI DAN PROMOSI UIN SIBER SYEKH NURJATI CIREBON`];
+    const h1 = ['No', 'ID.Prodi', 'Program Studi', `Kuota PMB ${year}`];
+    const h2 = ['', '', '', ''];
+    const h3 = ['', '', '', ''];
+    const merges = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 3 + activeJalurs.length * 12 } },
+      { s: { r: 2, c: 0 }, e: { r: 4, c: 0 } },
+      { s: { r: 2, c: 1 }, e: { r: 4, c: 1 } },
+      { s: { r: 2, c: 2 }, e: { r: 4, c: 2 } },
+      { s: { r: 2, c: 3 }, e: { r: 4, c: 3 } }
+    ];
+
+    activeJalurs.forEach((j, idx) => {
+      const base = 4 + idx * 12;
+      h1.push(j.label, ...Array(11).fill(''));
+      h2.push('Kuota', '', '', 'Daftar', '', '', '', 'Lulus', '', '', 'Camaba', '');
+      h3.push('K.Awal', 'K.Baru', 'K.Akhir', 'Pil.1', 'Pil.2', 'Pil.3', 'J.Daftar', 'Lulus', 'Afirm', 'J.Lulus', 'Regist', 'Bayar');
+      merges.push(
+        { s: { r: 2, c: base }, e: { r: 2, c: base + 11 } },
+        { s: { r: 3, c: base }, e: { r: 3, c: base + 2 } },
+        { s: { r: 3, c: base + 3 }, e: { r: 3, c: base + 6 } },
+        { s: { r: 3, c: base + 7 }, e: { r: 3, c: base + 9 } },
+        { s: { r: 3, c: base + 10 }, e: { r: 3, c: base + 11 } }
+      );
+    });
+
+    const fields = ['k_awal', 'k_baru', 'k_akhir', 'pil_1', 'pil_2', 'pil_3', 'j_daftar', 'lulus', 'afirm', 'j_lulus', 'regist', 'bayar'];
+    const dataRows = rows.map((r) => {
+      const line = [Number(r.no_urut) || 0, r.id_prodi, r.nama_prodi, Number(r.kuota_pmb) || 0];
+      activeJalurs.forEach((j) => {
+        const obj = r[j.key] || {};
+        fields.forEach((f) => line.push(Number(obj[f]) || 0));
+      });
+      return line;
+    });
+
+    const totalRow = ['JUMLAH', '', '', rows.reduce((s, r) => s + (Number(r.kuota_pmb) || 0), 0)];
+    activeJalurs.forEach((j) => {
+      fields.forEach((f) => {
+        totalRow.push(rows.reduce((s, r) => s + (Number(r[j.key]?.[f]) || 0), 0));
+      });
+    });
+    const totalIdx = 5 + dataRows.length;
+    merges.push({ s: { r: totalIdx, c: 0 }, e: { r: totalIdx, c: 2 } });
+
+    const aoa = [rowTitle, [], h1, h2, h3, ...dataRows, totalRow];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!merges'] = merges;
+    ws['!cols'] = [
+      { wch: 5 }, { wch: 10 }, { wch: 36 }, { wch: 11 },
+      ...Array(activeJalurs.length * 12).fill({ wch: 8 })
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, `Rekap PMB ${year}`);
+    const suffix = this.jalurFilter === 'all' ? '' : `_${this.jalurFilter.toUpperCase()}`;
+    XLSX.writeFile(wb, `Rekap_PMB_${year}${suffix}_Admisi.xlsx`);
+    window.AdmisiApp.toast(`File Rekap_PMB_${year}${suffix}_Admisi.xlsx berhasil diunduh.`, 'success');
+  },
+
+  printYearReport(year) {
+    const { escapeHtml, formatNumber } = window.AdmisiUtils;
+    const q = (this.searchQuery || '').trim().toLowerCase();
+    const rows = this.getYearRows(year).filter((r) =>
+      !q || String(r.id_prodi).toLowerCase().includes(q) || String(r.nama_prodi).toLowerCase().includes(q)
+    );
+    const showSpan = this.jalurFilter === 'all' || this.jalurFilter === 'span';
+    const showUm = this.jalurFilter === 'all' || this.jalurFilter === 'um';
+    const showMandiri = this.jalurFilter === 'all' || this.jalurFilter === 'mandiri';
+    const activeJalurs = [];
+    if (showSpan) activeJalurs.push({ key: 'span', label: `SPAN-PTKIN ${year}` });
+    if (showUm) activeJalurs.push({ key: 'um', label: `UM-PTKIN ${year}` });
+    if (showMandiri) activeJalurs.push({ key: 'mandiri', label: `SPMB-MANDIRI ${year}` });
+
+    const fields = ['k_awal', 'k_baru', 'k_akhir', 'pil_1', 'pil_2', 'pil_3', 'j_daftar', 'lulus', 'afirm', 'j_lulus', 'regist', 'bayar'];
+    const sumKuota = rows.reduce((s, r) => s + (Number(r.kuota_pmb) || 0), 0);
+
+    const w = window.open('', '_blank', 'width=1200,height=800');
+    if (!w) {
+      window.AdmisiApp.toast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak.', 'warning');
+      return;
+    }
+    w.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Rekap PMB ${year} - Pusat Admisi & Promosi UINSSC</title>
+        <style>
+          @page { size: landscape; margin: 8mm; }
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 8px; }
+          .header { text-align: center; margin-bottom: 10px; }
+          .header h1 { font-size: 14px; margin: 0; font-weight: 800; letter-spacing: 0.3px; }
+          .header p { font-size: 11px; margin: 2px 0 0; font-weight: 600; }
+          table { width: 100%; border-collapse: collapse; font-size: ${activeJalurs.length === 3 ? '7.5px' : '9.5px'}; }
+          th, td { border: 1px solid #334155; padding: 2px 3px; }
+          th { background: #e2e8f0; text-align: center; font-weight: 700; }
+          td.num { text-align: right; }
+          td.ctr { text-align: center; }
+          td.bold { font-weight: 700; }
+          tr.total { background: #cbd5e1; font-weight: 800; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>REKAPITULASI PENERIMAAN MAHASISWA BARU (PMB) TAHUN ${year}</h1>
+          <p>PUSAT ADMISI DAN PROMOSI &bull; UIN SIBER SYEKH NURJATI CIREBON</p>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th rowspan="3">No</th>
+              <th rowspan="3">ID.Prodi</th>
+              <th rowspan="3" style="text-align:left;min-width:130px;">Program Studi</th>
+              <th rowspan="3">Kuota<br/>PMB</th>
+              ${activeJalurs.map((j) => `<th colspan="12">${j.label}</th>`).join('')}
+            </tr>
+            <tr>
+              ${activeJalurs.map(() => `<th colspan="3">Kuota</th><th colspan="4">Daftar</th><th colspan="3">Lulus</th><th colspan="2">Camaba</th>`).join('')}
+            </tr>
+            <tr>
+              ${activeJalurs.map(() => `<th>K.Awl</th><th>K.Bru</th><th>K.Akh</th><th>P.1</th><th>P.2</th><th>P.3</th><th>J.Dft</th><th>Lls</th><th>Afr</th><th>J.Lls</th><th>Reg</th><th>Byr</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r) => `
+              <tr>
+                <td class="ctr">${r.no_urut}</td>
+                <td class="ctr">${escapeHtml(r.id_prodi)}</td>
+                <td>${escapeHtml(r.nama_prodi)}</td>
+                <td class="num bold">${formatNumber(r.kuota_pmb)}</td>
+                ${activeJalurs.map((j) => fields.map((f) => `<td class="num">${formatNumber(r[j.key]?.[f] || 0)}</td>`).join('')).join('')}
+              </tr>
+            `).join('')}
+            <tr class="total">
+              <td colspan="3" class="ctr">JUMLAH</td>
+              <td class="num">${formatNumber(sumKuota)}</td>
+              ${activeJalurs.map((j) => fields.map((f) => `<td class="num">${formatNumber(rows.reduce((s, r) => s + (Number(r[j.key]?.[f]) || 0), 0))}</td>`).join('')).join('')}
+            </tr>
+          </tbody>
+        </table>
+        <script>window.onload = () => { window.print(); };</script>
+      </body>
+      </html>
+    `);
+    w.document.close();
+  },
+
+  exportComparisonExcel() {
+    if (typeof XLSX === 'undefined') {
+      window.AdmisiApp.toast('Library Excel (SheetJS) belum termuat.', 'error');
+      return;
+    }
+    const rows2026 = this.getYearRows(2026);
+    const rows2027 = this.getYearRows(2027);
+    const prodiMap = {};
+    rows2026.forEach((r) => { prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, d26: this.getTotalDaftar(r), d27: 0 }; });
+    rows2027.forEach((r) => {
+      if (prodiMap[r.id_prodi]) prodiMap[r.id_prodi].d27 = this.getTotalDaftar(r);
+      else prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, d26: 0, d27: this.getTotalDaftar(r) };
+    });
+    const list = Object.values(prodiMap);
+    const aoa = [
+      ['PERBANDINGAN PENDAFTAR PMB 2026 VS 2027 - PUSAT ADMISI DAN PROMOSI UINSSC'],
+      [],
+      ['No', 'ID.Prodi', 'Program Studi', 'Pendaftar 2026', 'Pendaftar 2027', 'Selisih', 'Status Tren'],
+      ...list.map((p, i) => {
+        const diff = p.d27 - p.d26;
+        const tren = diff > 0 ? 'Meningkat' : diff < 0 ? 'Menurun' : 'Tetap';
+        return [i + 1, p.id_prodi, p.nama_prodi, p.d26, p.d27, diff, tren];
+      })
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }];
+    ws['!cols'] = [{ wch: 5 }, { wch: 11 }, { wch: 38 }, { wch: 15 }, { wch: 15 }, { wch: 12 }, { wch: 14 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Perbandingan 2026 vs 2027');
+    XLSX.writeFile(wb, 'Perbandingan_PMB_2026_vs_2027.xlsx');
+    window.AdmisiApp.toast('File Perbandingan_PMB_2026_vs_2027.xlsx berhasil diunduh.', 'success');
+  },
+
+  printCompareReport() {
+    const { escapeHtml, formatNumber } = window.AdmisiUtils;
+    const rows2026 = this.getYearRows(2026);
+    const rows2027 = this.getYearRows(2027);
+    const prodiMap = {};
+    rows2026.forEach((r) => { prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, d26: this.getTotalDaftar(r), d27: 0 }; });
+    rows2027.forEach((r) => {
+      if (prodiMap[r.id_prodi]) prodiMap[r.id_prodi].d27 = this.getTotalDaftar(r);
+      else prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, d26: 0, d27: this.getTotalDaftar(r) };
+    });
+    const list = Object.values(prodiMap);
+    const w = window.open('', '_blank', 'width=1000,height=750');
+    if (!w) {
+      window.AdmisiApp.toast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak.', 'warning');
+      return;
+    }
+    w.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Perbandingan PMB 2026 vs 2027</title>
+        <style>
+          @page { size: portrait; margin: 12mm; }
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; }
+          .header { text-align: center; margin-bottom: 14px; }
+          .header h1 { font-size: 14px; margin: 0; font-weight: 800; }
+          .header p { font-size: 11px; margin: 3px 0 0; font-weight: 600; }
+          table { width: 100%; border-collapse: collapse; font-size: 10px; }
+          th, td { border: 1px solid #334155; padding: 4px 6px; }
+          th { background: #e2e8f0; text-align: center; }
+          td.num { text-align: right; }
+          td.ctr { text-align: center; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>PERBANDINGAN PENDAFTAR PMB 2026 VS 2027</h1>
+          <p>PUSAT ADMISI DAN PROMOSI &bull; UIN SIBER SYEKH NURJATI CIREBON</p>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>No</th><th>ID.Prodi</th><th style="text-align:left;">Program Studi</th><th>Pendaftar 2026</th><th>Pendaftar 2027</th><th>Selisih</th><th>Status Tren</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map((p, i) => {
+              const diff = p.d27 - p.d26;
+              const tren = diff > 0 ? 'Meningkat' : diff < 0 ? 'Menurun' : 'Tetap';
+              return `<tr>
+                <td class="ctr">${i + 1}</td>
+                <td class="ctr">${escapeHtml(p.id_prodi)}</td>
+                <td>${escapeHtml(p.nama_prodi)}</td>
+                <td class="num">${formatNumber(p.d26)}</td>
+                <td class="num">${formatNumber(p.d27)}</td>
+                <td class="num">${diff > 0 ? '+' : ''}${formatNumber(diff)}</td>
+                <td class="ctr">${tren}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+        <script>window.onload = () => { window.print(); };</script>
+      </body>
+      </html>
+    `);
+    w.document.close();
   }
 };

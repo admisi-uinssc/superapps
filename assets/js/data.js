@@ -683,7 +683,7 @@ window.AdmisiUtils = {
       headers.map(csvCell).join(','),
       ...rows.map((r) => r.map(csvCell).join(','))
     ];
-    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['sep=,\r\n' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
