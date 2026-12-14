@@ -663,10 +663,24 @@ window.AdmisiApp = (function () {
     const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
     const isIOS = /iPhone|iPad|iPod/i.test(ua) || isIPadOS;
     const isAndroid = /Android/i.test(ua);
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true ||
+      document.referrer.startsWith('android-app://');
+    const isInstalled = isStandalone || localStorage.getItem('admisi_pwa_installed') === '1';
     const type = isIOS ? 'ios' : isAndroid ? 'android' : 'desktop';
     const label = isIOS ? 'iPhone / iPad (iOS)' : isAndroid ? 'Android' : 'Laptop / Desktop';
-    return { type, label, isIOS, isAndroid, isDesktop: !isIOS && !isAndroid, isStandalone };
+    return { type, label, isIOS, isAndroid, isDesktop: !isIOS && !isAndroid, isStandalone, isInstalled };
+  }
+
+  function markPwaInstalled(showToast = false) {
+    localStorage.setItem('admisi_pwa_installed', '1');
+    deferredInstallPrompt = null;
+    updateInstallUi();
+    const banner = document.getElementById('pwa-install-banner');
+    if (banner) banner.classList.add('hidden');
+    if (showToast) {
+      toast('Admisi Superapps sudah terinstal. Popup tidak akan muncul lagi di perangkat ini.', 'success');
+    }
   }
 
   function updateInstallUi() {
@@ -678,7 +692,7 @@ window.AdmisiApp = (function () {
     const bannerDesc = document.getElementById('pwa-banner-desc');
     const bannerCta = document.getElementById('pwa-banner-cta');
 
-    if (info.isStandalone) {
+    if (info.isInstalled) {
       if (headerBtn) headerBtn.classList.add('hidden');
       if (loginBtn) loginBtn.classList.add('hidden');
       if (banner) banner.classList.add('hidden');
@@ -704,7 +718,7 @@ window.AdmisiApp = (function () {
     }
   }
 
-  function initPwaInstaller() {
+  async function initPwaInstaller() {
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
@@ -712,23 +726,29 @@ window.AdmisiApp = (function () {
     });
 
     window.addEventListener('appinstalled', () => {
-      deferredInstallPrompt = null;
-      updateInstallUi();
-      const banner = document.getElementById('pwa-install-banner');
-      if (banner) banner.classList.add('hidden');
-      toast('Admisi Superapps berhasil diinstal ke perangkat Anda!', 'success');
+      markPwaInstalled(true);
     });
+
+    if (typeof navigator.getInstalledRelatedApps === 'function') {
+      try {
+        const apps = await navigator.getInstalledRelatedApps();
+        if (apps && apps.length > 0) {
+          markPwaInstalled(false);
+          return;
+        }
+      } catch (_) {}
+    }
 
     updateInstallUi();
 
     const info = detectDeviceInfo();
-    if (!info.isStandalone) {
+    if (!info.isInstalled) {
       const dismissedAt = Number(localStorage.getItem('admisi_pwa_dismissed_at') || 0);
       const threeDays = 3 * 24 * 60 * 60 * 1000;
       if (!dismissedAt || Date.now() - dismissedAt > threeDays) {
         setTimeout(() => {
           const banner = document.getElementById('pwa-install-banner');
-          if (banner && !detectDeviceInfo().isStandalone) {
+          if (banner && !detectDeviceInfo().isInstalled) {
             updateInstallUi();
             banner.classList.remove('hidden');
           }
@@ -749,8 +769,7 @@ window.AdmisiApp = (function () {
         deferredInstallPrompt.prompt();
         const choice = await deferredInstallPrompt.userChoice;
         if (choice && choice.outcome === 'accepted') {
-          const banner = document.getElementById('pwa-install-banner');
-          if (banner) banner.classList.add('hidden');
+          markPwaInstalled(false);
         }
         deferredInstallPrompt = null;
         updateInstallUi();
@@ -826,6 +845,12 @@ window.AdmisiApp = (function () {
             </ol>
           </div>
         </div>
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+          <span class="text-[11px] text-slate-500">Sudah install aplikasi di perangkat ini?</span>
+          <button type="button" onclick="AdmisiApp.markPwaInstalled(true); AdmisiApp.closeModal();" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">
+            Sudah Terinstal (Jangan Tampilkan Lagi)
+          </button>
+        </div>
       </div>
       `
     );
@@ -867,6 +892,7 @@ window.AdmisiApp = (function () {
     submitMyProfile,
     triggerPwaInstall,
     openInstallModal,
-    dismissInstallBanner
+    dismissInstallBanner,
+    markPwaInstalled
   };
 })();
