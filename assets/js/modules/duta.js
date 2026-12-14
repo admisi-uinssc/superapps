@@ -13,7 +13,7 @@ window.AdmisiModules.duta = {
   // Titik Koordinat Gedung Siber UIN Siber Syekh Nurjati Cirebon
   TARGET_LAT: -6.737112045288086,
   TARGET_LNG: 108.53284454345703,
-  MAX_RADIUS_M: 250,
+  MAX_RADIUS_M: 500,
   _camStream: null,
   _gpsState: null,
   _capturedPhoto: '',
@@ -603,6 +603,66 @@ window.AdmisiModules.duta = {
     `);
   },
 
+  hasLaporanOnDate(dutaId, tanggal) {
+    const laporan = window.AdmisiStore.getDB().duta_laporan || [];
+    return laporan.some((l) => l.duta_id === dutaId && l.tanggal === tanggal);
+  },
+
+  refreshCheckoutReportBox() {
+    const box = document.getElementById('duta-checkout-report-box');
+    if (!box) return;
+    const tipe = document.getElementById('duta-abs-tipe')?.value || 'masuk';
+    const dutaId = document.getElementById('duta-abs-select')?.value || '';
+    if (tipe !== 'pulang') {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    box.classList.remove('hidden');
+    const sudahIsi = this.hasLaporanOnDate(dutaId, this.absensiDate);
+    if (sudahIsi) {
+      box.innerHTML = `
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center gap-2">
+          <i class="fa-solid fa-circle-check text-emerald-600 text-sm"></i>
+          <span>Laporan harian tanggal ${this.absensiDate} sudah tercatat. Anda dapat langsung mengirim Absen Pulang.</span>
+        </div>
+      `;
+    } else {
+      box.innerHTML = `
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 space-y-2.5">
+          <div class="text-[11px] font-extrabold text-amber-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+            <span>Belum ada laporan hari ini! Silakan isi laporan harian untuk dapat Absen Pulang:</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Lokasi / Pos Tugas *</label>
+              <input name="lokasi_tugas" value="Ruang Layanan Admisi Gedung Siber" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Jam Mulai Tugas</label>
+              <input name="jam_mulai" type="time" value="08:00" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-700 mb-1">Uraian Kegiatan Harian *</label>
+            <textarea id="duta-checkout-uraian" name="uraian_kegiatan" rows="2" placeholder="Wajib diisi: detail kegiatan hari ini..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"></textarea>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Output / Capaian</label>
+              <input name="output_capaian" placeholder="Contoh: Melayani tamu & konten" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Foto Dokumentasi (Opsional)</label>
+              <input name="laporan_file" type="file" accept="image/*,.pdf" class="w-full text-[10px] text-slate-600 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-amber-100 file:text-amber-800 file:font-semibold" />
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  },
+
   openDigitalAbsenModal(defaultTipe = 'masuk') {
     const dutas = window.AdmisiStore.getDB().duta_kampus || [];
     const { escapeHtml } = window.AdmisiUtils;
@@ -614,13 +674,13 @@ window.AdmisiModules.duta = {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Nama Duta Kampus *</label>
-            <select id="duta-abs-select" name="duta_id" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+            <select id="duta-abs-select" name="duta_id" onchange="AdmisiModules.duta.refreshCheckoutReportBox()" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
               ${dutas.map((d) => `<option value="${d.id}">${escapeHtml(d.nama_lengkap)} (${escapeHtml(d.gelar)})</option>`).join('')}
             </select>
           </div>
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Jenis Absensi *</label>
-            <select id="duta-abs-tipe" name="tipe" required class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+            <select id="duta-abs-tipe" name="tipe" onchange="AdmisiModules.duta.refreshCheckoutReportBox()" required class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
               <option value="masuk" ${defaultTipe === 'masuk' ? 'selected' : ''}>Absen Masuk</option>
               <option value="pulang" ${defaultTipe === 'pulang' ? 'selected' : ''}>Absen Pulang</option>
             </select>
@@ -665,6 +725,9 @@ window.AdmisiModules.duta = {
           <input name="keterangan" placeholder="Contoh: Piket Ruang Admisi Gedung Siber" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
         </div>
 
+        <!-- Inline Laporan Harian Wajib saat Absen Pulang -->
+        <div id="duta-checkout-report-box" class="hidden"></div>
+
         <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
           <button type="button" onclick="AdmisiModules.duta.stopCameraStream(); AdmisiApp.closeModal();" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 cursor-pointer">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">
@@ -676,6 +739,7 @@ window.AdmisiModules.duta = {
     window.AdmisiApp.openModal('Absensi Digital Duta Kampus (GPS + Rekam Wajah)', body);
 
     setTimeout(() => {
+      this.refreshCheckoutReportBox();
       this.detectLocation();
       this.startCamera();
     }, 80);
@@ -771,8 +835,22 @@ window.AdmisiModules.duta = {
     window.AdmisiApp.toast('Foto wajah berhasil direkam!', 'success');
   },
 
-  submitDigitalAbsen(e) {
+  async submitDigitalAbsen(e) {
     e.preventDefault();
+    const fd = new FormData(e.target);
+    const dutaId = fd.get('duta_id');
+    const tipe = fd.get('tipe');
+
+    if (tipe === 'pulang') {
+      const alreadyHasReport = this.hasLaporanOnDate(dutaId, this.absensiDate);
+      const uraian = (fd.get('uraian_kegiatan') || '').trim();
+      if (!alreadyHasReport && !uraian) {
+        window.AdmisiApp.toast('Silakan isi laporan harian terlebih dahulu sebelum absen pulang!', 'warning');
+        document.getElementById('duta-checkout-uraian')?.focus();
+        return;
+      }
+    }
+
     if (!this._gpsState) {
       window.AdmisiApp.toast('Koordinat GPS belum terdeteksi. Klik Refresh GPS dan izinkan lokasi.', 'error');
       return;
@@ -785,11 +863,32 @@ window.AdmisiModules.duta = {
       window.AdmisiApp.toast('Silakan klik Ambil Foto Wajah terlebih dahulu.', 'error');
       return;
     }
-    const fd = new FormData(e.target);
+
+    if (tipe === 'pulang' && !this.hasLaporanOnDate(dutaId, this.absensiDate)) {
+      const fileInput = e.target.querySelector('input[name="laporan_file"]');
+      const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+      const attach = await window.AdmisiStore.uploadAttachment(file, 'duta_kampus');
+      if (!attach.ok) {
+        window.AdmisiApp.toast(attach.message, 'error');
+        return;
+      }
+      window.AdmisiStore.addDutaLaporan({
+        duta_id: dutaId,
+        tanggal: this.absensiDate,
+        jam_mulai: fd.get('jam_mulai') || '08:00',
+        jam_selesai: new Date().toTimeString().slice(0, 5),
+        lokasi_tugas: fd.get('lokasi_tugas') || 'Ruang Layanan Admisi Gedung Siber',
+        uraian_kegiatan: fd.get('uraian_kegiatan'),
+        output_capaian: fd.get('output_capaian') || '',
+        berkas_nama: attach.nama,
+        berkas_data: attach.data
+      });
+    }
+
     const res = window.AdmisiStore.recordDutaFaceAbsensi({
-      duta_id: fd.get('duta_id'),
+      duta_id: dutaId,
       tanggal: this.absensiDate,
-      tipe: fd.get('tipe'),
+      tipe,
       lat: this._gpsState.lat,
       lng: this._gpsState.lng,
       jarak_m: this._gpsState.dist,
@@ -802,7 +901,7 @@ window.AdmisiModules.duta = {
     }
     this.stopCameraStream();
     window.AdmisiApp.closeModal();
-    window.AdmisiApp.toast(`Absen ${fd.get('tipe') === 'pulang' ? 'Pulang' : 'Masuk'} berhasil direkam!`, 'success');
+    window.AdmisiApp.toast(`Absen ${tipe === 'pulang' ? 'Pulang & Laporan Harian' : 'Masuk'} berhasil direkam!`, 'success');
     this.render();
   },
 
