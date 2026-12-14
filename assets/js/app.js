@@ -58,15 +58,19 @@ window.AdmisiApp = (function () {
   };
 
   const ADMIN_ALLOWED_ROUTES = ['persuratan', 'promosi', 'sosmed', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
+  const DUTA_ALLOWED_ROUTES = ['duta'];
 
   function isRouteAllowed(route) {
     if (window.AdmisiStore.isSuperAdmin()) return true;
+    if (window.AdmisiStore.getDutaSessionId()) return DUTA_ALLOWED_ROUTES.includes(route);
     return ADMIN_ALLOWED_ROUTES.includes(route);
   }
 
   function navigate(route) {
     if (!ROUTE_META[route]) route = 'dashboard';
-    if (!isRouteAllowed(route)) route = 'persuratan';
+    if (!isRouteAllowed(route)) {
+      route = window.AdmisiStore.getDutaSessionId() ? 'duta' : 'persuratan';
+    }
     currentRoute = route;
 
     // Update header titles
@@ -298,22 +302,19 @@ window.AdmisiApp = (function () {
     updateRoleUI();
     renderNotifications();
     if (!isRouteAllowed(currentRoute)) {
-      currentRoute = 'persuratan';
+      currentRoute = window.AdmisiStore.getDutaSessionId() ? 'duta' : 'persuratan';
     }
     navigate(currentRoute);
   }
 
   function updateSidebarVisibility() {
-    const isSuper = window.AdmisiStore.isSuperAdmin();
     document.querySelectorAll('.nav-item').forEach((btn) => {
       const nav = btn.dataset.nav;
-      const allowed = isSuper || ADMIN_ALLOWED_ROUTES.includes(nav);
-      btn.classList.toggle('hidden', !allowed);
+      btn.classList.toggle('hidden', !isRouteAllowed(nav));
     });
     document.querySelectorAll('.mnav-item').forEach((btn) => {
       const nav = btn.dataset.mnav;
-      const allowed = isSuper || ADMIN_ALLOWED_ROUTES.includes(nav);
-      btn.classList.toggle('hidden', !allowed);
+      btn.classList.toggle('hidden', !isRouteAllowed(nav));
     });
     const sysHeader = document.getElementById('sidebar-sys-header');
     if (sysHeader) sysHeader.classList.toggle('hidden', !isSuper);

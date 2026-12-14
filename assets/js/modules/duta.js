@@ -194,8 +194,10 @@ window.AdmisiModules.duta = {
   renderDaftarTab() {
     const db = window.AdmisiStore.getDB();
     const roleCfg = window.AdmisiStore.getRoleConfig();
+    const isSuper = window.AdmisiStore.isSuperAdmin();
+    const dutaSessionId = window.AdmisiStore.getDutaSessionId();
     const allDutas = db.duta_kampus || [];
-    const list = this.getFilteredDutas();
+    const list = this.getFilteredDutas().filter((d) => !dutaSessionId || d.id === dutaSessionId);
     const countries = ['Semua', ...new Set(allDutas.map((d) => d.kewarganegaraan || 'Indonesia'))];
     const faculties = ['Semua', ...new Set(allDutas.map((d) => d.fakultas).filter(Boolean))];
     const { escapeHtml, formatWaLink } = window.AdmisiUtils;
@@ -218,13 +220,15 @@ window.AdmisiModules.duta = {
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button onclick="AdmisiModules.duta.openDutaModal(null)" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
-              <i class="fa-solid fa-plus mr-1"></i>Tambah Duta
-            </button>
-            <button onclick="AdmisiModules.duta.exportDaftarExcel()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+            ${!dutaSessionId ? `
+              <button onclick="AdmisiModules.duta.openDutaModal(null)" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-plus mr-1"></i>Tambah Duta
+              </button>
+            ` : ''}
+            <button onclick="AdmisiModules.duta.exportDaftarExcel('${dutaSessionId || 'all'}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-excel mr-1"></i>Excel (.xlsx + TTD)
             </button>
-            <button onclick="AdmisiModules.duta.exportDaftarCSV()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+            <button onclick="AdmisiModules.duta.exportDaftarCSV('${dutaSessionId || 'all'}')" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-csv mr-1"></i>CSV
             </button>
             <button onclick="AdmisiModules.duta.openPrintOptionModal('daftar')" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
@@ -258,6 +262,17 @@ window.AdmisiModules.duta = {
                       <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">${escapeHtml(d.fakultas)}</span>
                     </div>
                     <div class="text-xs text-slate-600 mt-2"><i class="fa-solid fa-book-open text-slate-400 mr-1.5"></i>${escapeHtml(d.jurusan)}</div>
+                    ${isSuper ? `
+                      <div class="mt-2.5 p-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="text-[10px] font-bold uppercase text-slate-400">Akun Login Duta</div>
+                          <div class="font-mono text-slate-700 truncate">Pass: <strong>${escapeHtml(d.password_plain || d.nim)}</strong></div>
+                        </div>
+                        <button type="button" onclick="AdmisiModules.duta.openResetPassModal('${d.id}')" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-[10px] shrink-0 cursor-pointer" title="Reset Password Login Duta">
+                          <i class="fa-solid fa-key mr-1"></i>Reset
+                        </button>
+                      </div>
+                    ` : ''}
                   </div>
                   <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
                     <div class="flex items-center gap-2 min-w-0">
@@ -292,6 +307,7 @@ window.AdmisiModules.duta = {
                   <th class="pb-2.5 pr-3">Fakultas / Prodi</th>
                   <th class="pb-2.5 pr-3">Asal / Bendera</th>
                   <th class="pb-2.5 pr-3">No. WA &amp; Email</th>
+                  ${isSuper ? '<th class="pb-2.5 pr-3">Password Login</th>' : ''}
                   <th class="pb-2.5 text-right">Aksi</th>
                 </tr>
               </thead>
@@ -308,6 +324,14 @@ window.AdmisiModules.duta = {
                       <div>${escapeHtml(d.no_hp)}</div>
                       <div class="text-[10px] text-slate-400">${escapeHtml(d.email)}</div>
                     </td>
+                    ${isSuper ? `
+                      <td class="py-2.5 pr-3">
+                        <div class="inline-flex items-center gap-1.5">
+                          <span class="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">${escapeHtml(d.password_plain || d.nim)}</span>
+                          <button type="button" onclick="AdmisiModules.duta.openResetPassModal('${d.id}')" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-[10px] cursor-pointer" title="Reset Password"><i class="fa-solid fa-key"></i></button>
+                        </div>
+                      </td>
+                    ` : ''}
                     <td class="py-2.5 text-right">
                       ${roleCfg.canEdit ? `<button onclick="AdmisiModules.duta.openDutaModal('${d.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
                       ${roleCfg.canDelete ? `<button onclick="AdmisiModules.duta.deleteDuta('${d.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : ''}
@@ -325,7 +349,8 @@ window.AdmisiModules.duta = {
   renderAbsensiTab() {
     const db = window.AdmisiStore.getDB();
     const roleCfg = window.AdmisiStore.getRoleConfig();
-    const dutas = db.duta_kampus || [];
+    const dutaSessionId = window.AdmisiStore.getDutaSessionId();
+    const dutas = (db.duta_kampus || []).filter((d) => !dutaSessionId || d.id === dutaSessionId);
     const absensiAll = db.duta_absensi || [];
     const dayRecords = absensiAll.filter((a) => a.tanggal === this.absensiDate);
     const { escapeHtml } = window.AdmisiUtils;
@@ -342,18 +367,22 @@ window.AdmisiModules.duta = {
             <button type="button" onclick="AdmisiModules.duta.openDigitalAbsenModal('pulang')" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer">
               <i class="fa-solid fa-right-from-bracket mr-1"></i>Absen Pulang (Wajah + GPS)
             </button>
-            <button type="button" onclick="AdmisiModules.duta.markAllHadir()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer">
-              <i class="fa-solid fa-check-double mr-1"></i>Tandai Semua Hadir
-            </button>
+            ${!dutaSessionId ? `
+              <button type="button" onclick="AdmisiModules.duta.markAllHadir()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer">
+                <i class="fa-solid fa-check-double mr-1"></i>Tandai Semua Hadir
+              </button>
+            ` : ''}
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button onclick="AdmisiModules.duta.syncAbsensiDrive()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
-              <i class="fa-brands fa-google-drive mr-1"></i>Sinkron Drive
-            </button>
-            <button onclick="AdmisiModules.duta.exportAbsensiExcel()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+            ${!dutaSessionId ? `
+              <button onclick="AdmisiModules.duta.syncAbsensiDrive()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-brands fa-google-drive mr-1"></i>Sinkron Drive
+              </button>
+            ` : ''}
+            <button onclick="AdmisiModules.duta.exportAbsensiExcel('${dutaSessionId || 'all'}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-excel mr-1"></i>Excel (.xlsx + TTD)
             </button>
-            <button onclick="AdmisiModules.duta.exportAbsensiCSV()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+            <button onclick="AdmisiModules.duta.exportAbsensiCSV('${dutaSessionId || 'all'}')" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-csv mr-1"></i>CSV
             </button>
             <button onclick="AdmisiModules.duta.openPrintOptionModal('absensi')" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
@@ -451,11 +480,13 @@ window.AdmisiModules.duta = {
               </tbody>
             </table>
           </div>
-          <div class="flex justify-end pt-2 border-t border-slate-100">
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold shadow-sm cursor-pointer">
-              <i class="fa-solid fa-floppy-disk mr-1.5"></i>Simpan Perubahan Absensi (${this.absensiDate})
-            </button>
-          </div>
+          ${!dutaSessionId ? `
+            <div class="flex justify-end pt-2 border-t border-slate-100">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold shadow-sm cursor-pointer">
+                <i class="fa-solid fa-floppy-disk mr-1.5"></i>Simpan Perubahan Absensi (${this.absensiDate})
+              </button>
+            </div>
+          ` : ''}
         </form>
       </div>
     `;
@@ -464,13 +495,15 @@ window.AdmisiModules.duta = {
   renderLaporanTab() {
     const db = window.AdmisiStore.getDB();
     const roleCfg = window.AdmisiStore.getRoleConfig();
-    const dutas = db.duta_kampus || [];
+    const dutaSessionId = window.AdmisiStore.getDutaSessionId();
+    const dutas = (db.duta_kampus || []).filter((d) => !dutaSessionId || d.id === dutaSessionId);
     const laporan = (db.duta_laporan || []).filter((l) => {
+      if (dutaSessionId && l.duta_id !== dutaSessionId) return false;
       const d = l.tanggal || '';
       if (this.laporanFilterDate && !this.laporanFilterDateTo && d !== this.laporanFilterDate) return false;
       if (this.laporanFilterDate && this.laporanFilterDateTo && (d < this.laporanFilterDate || d > this.laporanFilterDateTo)) return false;
       if (!this.laporanFilterDate && this.laporanFilterDateTo && d > this.laporanFilterDateTo) return false;
-      if (this.laporanFilterDuta !== 'Semua' && l.duta_id !== this.laporanFilterDuta) return false;
+      if (!dutaSessionId && this.laporanFilterDuta !== 'Semua' && l.duta_id !== this.laporanFilterDuta) return false;
       return true;
     });
     const { escapeHtml } = window.AdmisiUtils;
@@ -532,10 +565,10 @@ window.AdmisiModules.duta = {
               <p class="text-xs text-slate-500">Menampilkan ${laporan.length} laporan kegiatan harian</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="AdmisiModules.duta.exportLaporanExcel()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+              <button onclick="AdmisiModules.duta.exportLaporanExcel('${dutaSessionId || 'all'}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-file-excel mr-1"></i>Excel (.xlsx + TTD)
               </button>
-              <button onclick="AdmisiModules.duta.exportLaporanCSV()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+              <button onclick="AdmisiModules.duta.exportLaporanCSV('${dutaSessionId || 'all'}')" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-file-csv mr-1"></i>CSV
               </button>
               <button onclick="AdmisiModules.duta.openPrintOptionModal('laporan')" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
@@ -782,7 +815,8 @@ window.AdmisiModules.duta = {
   },
 
   openDigitalAbsenModal(defaultTipe = 'masuk') {
-    const dutas = window.AdmisiStore.getDB().duta_kampus || [];
+    const dutaSessionId = window.AdmisiStore.getDutaSessionId();
+    const dutas = (window.AdmisiStore.getDB().duta_kampus || []).filter((d) => !dutaSessionId || d.id === dutaSessionId);
     const { escapeHtml } = window.AdmisiUtils;
     this._capturedPhoto = '';
     this._gpsState = null;
@@ -1203,9 +1237,47 @@ window.AdmisiModules.duta = {
     this.render();
   },
 
+  openResetPassModal(dutaId) {
+    const duta = (window.AdmisiStore.getDB().duta_kampus || []).find((d) => d.id === dutaId);
+    if (!duta) return;
+    const { escapeHtml } = window.AdmisiUtils;
+    const body = `
+      <form onsubmit="AdmisiModules.duta.submitResetPass(event, '${duta.id}')" class="space-y-3 text-xs">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+          <div class="font-extrabold text-slate-900">${escapeHtml(duta.nama_lengkap)}</div>
+          <div>Username: <code class="font-bold text-indigo-700">${escapeHtml(duta.nama_lengkap)}</code></div>
+          <div>Password Saat Ini: <code class="font-bold text-emerald-700">${escapeHtml(duta.password_plain || duta.nim)}</code></div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Password Baru (Kosongkan untuk reset ke NIM: ${escapeHtml(duta.nim)})</label>
+          <input name="new_password" placeholder="Minimal 4 karakter atau kosongkan = NIM" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer">Simpan / Reset Password</button>
+        </div>
+      </form>
+    `;
+    window.AdmisiApp.openModal('Password Login Duta Kampus', body);
+  },
+
+  submitResetPass(e, dutaId) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = window.AdmisiStore.resetDutaPassword(dutaId, fd.get('new_password'));
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast(`Password login berhasil diperbarui menjadi: ${res.password}`, 'success');
+    this.render();
+  },
+
   // === EXPORTS (WITH DIGITAL SIGNATURE) & PRINTS ===
   openPrintOptionModal(section) {
-    const dutas = window.AdmisiStore.getDB().duta_kampus || [];
+    const dutaSessionId = window.AdmisiStore.getDutaSessionId();
+    const dutas = (window.AdmisiStore.getDB().duta_kampus || []).filter((d) => !dutaSessionId || d.id === dutaSessionId);
     const { escapeHtml } = window.AdmisiUtils;
     const today = new Date().toISOString().slice(0, 10);
     const titleMap = {
@@ -1216,25 +1288,32 @@ window.AdmisiModules.duta = {
     const showDateFilter = section === 'laporan' || section === 'absensi';
     const body = `
       <div class="space-y-4 text-xs">
-        <div>
-          <label class="block font-bold text-slate-700 mb-2">1. Pilih Cakupan Nama Duta</label>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
-              <input type="radio" name="duta_print_scope" value="all" checked onchange="document.getElementById('duta-print-name-wrap').classList.add('hidden')" class="accent-emerald-600" />
-              <span class="font-bold text-slate-800">Semua Duta (${dutas.length})</span>
-            </label>
-            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
-              <input type="radio" name="duta_print_scope" value="single" onchange="document.getElementById('duta-print-name-wrap').classList.remove('hidden')" class="accent-emerald-600" />
-              <span class="font-bold text-slate-800">Berdasarkan Nama Duta</span>
-            </label>
+        ${dutaSessionId ? `
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+            Akun Duta: ${escapeHtml(dutas[0]?.nama_lengkap || '')}
           </div>
-        </div>
-        <div id="duta-print-name-wrap" class="hidden">
-          <label class="block font-semibold text-slate-700 mb-1">Pilih Nama Duta Kampus</label>
-          <select id="duta-print-select" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-            ${dutas.map((d) => `<option value="${d.id}">${escapeHtml(d.nama_lengkap)} (${escapeHtml(d.gelar)})</option>`).join('')}
-          </select>
-        </div>
+          <input type="hidden" id="duta-print-select" value="${dutaSessionId}" />
+        ` : `
+          <div>
+            <label class="block font-bold text-slate-700 mb-2">1. Pilih Cakupan Nama Duta</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                <input type="radio" name="duta_print_scope" value="all" checked onchange="document.getElementById('duta-print-name-wrap').classList.add('hidden')" class="accent-emerald-600" />
+                <span class="font-bold text-slate-800">Semua Duta (${dutas.length})</span>
+              </label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                <input type="radio" name="duta_print_scope" value="single" onchange="document.getElementById('duta-print-name-wrap').classList.remove('hidden')" class="accent-emerald-600" />
+                <span class="font-bold text-slate-800">Berdasarkan Nama Duta</span>
+              </label>
+            </div>
+          </div>
+          <div id="duta-print-name-wrap" class="hidden">
+            <label class="block font-semibold text-slate-700 mb-1">Pilih Nama Duta Kampus</label>
+            <select id="duta-print-select" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+              ${dutas.map((d) => `<option value="${d.id}">${escapeHtml(d.nama_lengkap)} (${escapeHtml(d.gelar)})</option>`).join('')}
+            </select>
+          </div>
+        `}
 
         ${showDateFilter ? `
           <div class="pt-2 border-t border-slate-100 space-y-2">
@@ -1296,8 +1375,9 @@ window.AdmisiModules.duta = {
   },
 
   runPrintOrExport(section, action) {
+    const dutaSessionId = window.AdmisiStore.getDutaSessionId();
     const scope = document.querySelector('input[name="duta_print_scope"]:checked')?.value || 'all';
-    const dutaId = scope === 'single' ? (document.getElementById('duta-print-select')?.value || 'all') : 'all';
+    const dutaId = dutaSessionId || (scope === 'single' ? (document.getElementById('duta-print-select')?.value || 'all') : 'all');
     const dateMode = document.querySelector('input[name="duta_print_datemode"]:checked')?.value || 'all_dates';
     const dateOpts = {
       mode: dateMode,

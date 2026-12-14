@@ -255,24 +255,45 @@ window.AdmisiStore = (function () {
       (acc) => acc.portal === portal && acc.username.toLowerCase() === u
     );
     const valid = await verifyPassword(p, candidate);
-    if (!candidate || !valid) {
-      return { ok: false, message: 'Username atau password tidak sesuai untuk portal ini.' };
+    if (candidate && valid) {
+      if (candidate.password && !candidate.password_hash) {
+        candidate.password_hash = await hashPassword(p);
+        delete candidate.password;
+        save();
+      }
+      currentSession = {
+        id: candidate.id || '',
+        username: candidate.username,
+        name: candidate.name,
+        role: candidate.role,
+        portal: candidate.portal,
+        loginAt: new Date().toISOString()
+      };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
+      return { ok: true, session: currentSession };
     }
-    if (candidate.password && !candidate.password_hash) {
-      candidate.password_hash = await hashPassword(p);
-      delete candidate.password;
-      save();
+
+    // Login Duta Kampus pada portal Admin Biasa (Username = Nama Duta, Password = NIM / password_plain)
+    if (portal === 'admin') {
+      const dutas = db.duta_kampus || [];
+      const duta = dutas.find((d) => String(d.nama_lengkap || '').trim().toLowerCase() === u);
+      const expectedPass = String(duta ? (duta.password_plain || duta.nim || '') : '').trim();
+      if (duta && expectedPass && p === expectedPass) {
+        currentSession = {
+          id: duta.id,
+          duta_id: duta.id,
+          username: duta.nama_lengkap,
+          name: `${duta.nama_lengkap} (${duta.gelar})`,
+          role: 'Admin Biasa',
+          portal: 'admin',
+          loginAt: new Date().toISOString()
+        };
+        localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
+        return { ok: true, session: currentSession };
+      }
     }
-    currentSession = {
-      id: candidate.id || '',
-      username: candidate.username,
-      name: candidate.name,
-      role: candidate.role,
-      portal: candidate.portal,
-      loginAt: new Date().toISOString()
-    };
-    localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
-    return { ok: true, session: currentSession };
+
+    return { ok: false, message: 'Username atau password tidak sesuai untuk portal ini.' };
   }
 
   async function addAuthUser(payload) {
@@ -419,6 +440,26 @@ window.AdmisiStore = (function () {
 
   function isSuperAdmin() {
     return getRole() === 'Super Admin';
+  }
+
+  function getDutaSessionId() {
+    return currentSession && currentSession.duta_id ? currentSession.duta_id : null;
+  }
+
+  function resetDutaPassword(dutaId, newPassword = '') {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat mereset password Duta Kampus.' };
+    }
+    const duta = (db.duta_kampus || []).find((d) => d.id === dutaId);
+    if (!duta) return { ok: false, message: 'Duta Kampus tidak ditemukan.' };
+    const nextPass = String(newPassword || '').trim() || String(duta.nim || '').trim();
+    if (nextPass.length < 4) {
+      return { ok: false, message: 'Password minimal 4 karakter.' };
+    }
+    duta.password_plain = nextPass;
+    pushNotification('Password Duta Direset', `Password login ${duta.nama_lengkap} diperbarui.`, 'duta');
+    save();
+    return { ok: true, password: nextPass };
   }
 
   function resetSimulation() {
@@ -1591,6 +1632,8 @@ window.AdmisiStore = (function () {
     getRole,
     getRoleConfig,
     isSuperAdmin,
+    getDutaSessionId,
+    resetDutaPassword,
     resetSimulation,
     markAllNotificationsRead,
     getRkklMetrics,
