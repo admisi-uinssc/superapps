@@ -226,7 +226,7 @@ window.AdmisiModules.duta = {
             <button onclick="AdmisiModules.duta.exportDaftarCSV()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-csv mr-1"></i>CSV
             </button>
-            <button onclick="AdmisiModules.duta.printDaftar()" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+            <button onclick="AdmisiModules.duta.openPrintOptionModal('daftar')" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-print mr-1"></i>Cetak (+ TTD)
             </button>
           </div>
@@ -351,7 +351,7 @@ window.AdmisiModules.duta = {
             <button onclick="AdmisiModules.duta.exportAbsensiCSV()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-csv mr-1"></i>CSV
             </button>
-            <button onclick="AdmisiModules.duta.printAbsensi()" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+            <button onclick="AdmisiModules.duta.openPrintOptionModal('absensi')" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-print mr-1"></i>Cetak (+ TTD)
             </button>
           </div>
@@ -512,7 +512,7 @@ window.AdmisiModules.duta = {
               <button onclick="AdmisiModules.duta.exportLaporanCSV()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-file-csv mr-1"></i>CSV
               </button>
-              <button onclick="AdmisiModules.duta.printLaporan()" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+              <button onclick="AdmisiModules.duta.openPrintOptionModal('laporan')" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-print mr-1"></i>Cetak (+ TTD)
               </button>
             </div>
@@ -1086,15 +1086,80 @@ window.AdmisiModules.duta = {
   },
 
   // === EXPORTS (WITH DIGITAL SIGNATURE) & PRINTS ===
-  exportDaftarCSV() {
-    const list = this.getFilteredDutas();
+  openPrintOptionModal(section) {
+    const dutas = window.AdmisiStore.getDB().duta_kampus || [];
+    const { escapeHtml } = window.AdmisiUtils;
+    const titleMap = {
+      daftar: 'Cetak & Ekspor Daftar Duta Kampus',
+      absensi: `Cetak & Ekspor Absensi (${this.absensiDate})`,
+      laporan: 'Cetak & Ekspor Laporan Harian Duta'
+    };
+    const body = `
+      <div class="space-y-4 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-2">Pilih Cakupan Data</label>
+          <div class="space-y-2">
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+              <input type="radio" name="duta_print_scope" value="all" checked onchange="document.getElementById('duta-print-name-wrap').classList.add('hidden')" class="accent-emerald-600" />
+              <span class="font-bold text-slate-800">Semua Duta Kampus (${dutas.length} Orang)</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+              <input type="radio" name="duta_print_scope" value="single" onchange="document.getElementById('duta-print-name-wrap').classList.remove('hidden')" class="accent-emerald-600" />
+              <span class="font-bold text-slate-800">Berdasarkan Nama Duta Tertentu</span>
+            </label>
+          </div>
+        </div>
+        <div id="duta-print-name-wrap" class="hidden">
+          <label class="block font-semibold text-slate-700 mb-1">Pilih Nama Duta Kampus</label>
+          <select id="duta-print-select" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+            ${dutas.map((d) => `<option value="${d.id}">${escapeHtml(d.nama_lengkap)} (${escapeHtml(d.gelar)})</option>`).join('')}
+          </select>
+        </div>
+        <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 cursor-pointer">Batal</button>
+          <button type="button" onclick="AdmisiModules.duta.runPrintOrExport('${section}', 'csv')" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold cursor-pointer">
+            <i class="fa-solid fa-file-csv mr-1"></i>CSV
+          </button>
+          <button type="button" onclick="AdmisiModules.duta.runPrintOrExport('${section}', 'excel')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
+            <i class="fa-solid fa-file-excel mr-1"></i>Excel (.xlsx + TTD)
+          </button>
+          <button type="button" onclick="AdmisiModules.duta.runPrintOrExport('${section}', 'print')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold cursor-pointer">
+            <i class="fa-solid fa-print mr-1"></i>Cetak (+ TTD)
+          </button>
+        </div>
+      </div>
+    `;
+    window.AdmisiApp.openModal(titleMap[section] || 'Opsi Cetak & Ekspor', body);
+  },
+
+  runPrintOrExport(section, action) {
+    const scope = document.querySelector('input[name="duta_print_scope"]:checked')?.value || 'all';
+    const dutaId = scope === 'single' ? (document.getElementById('duta-print-select')?.value || 'all') : 'all';
+    window.AdmisiApp.closeModal();
+    if (section === 'daftar') {
+      if (action === 'print') this.printDaftar(dutaId);
+      else if (action === 'excel') this.exportDaftarExcel(dutaId);
+      else this.exportDaftarCSV(dutaId);
+    } else if (section === 'absensi') {
+      if (action === 'print') this.printAbsensi(dutaId);
+      else if (action === 'excel') this.exportAbsensiExcel(dutaId);
+      else this.exportAbsensiCSV(dutaId);
+    } else {
+      if (action === 'print') this.printLaporan(dutaId);
+      else if (action === 'excel') this.exportLaporanExcel(dutaId);
+      else this.exportLaporanCSV(dutaId);
+    }
+  },
+
+  exportDaftarCSV(dutaId = 'all') {
+    const list = this.getFilteredDutas().filter((d) => dutaId === 'all' || d.id === dutaId);
     const headers = ['No', 'Nama Lengkap', 'Gelar Duta', 'NIM', 'Fakultas', 'Jurusan/Prodi', 'Semester', 'Jenis Kelamin', 'Kewarganegaraan', 'No. HP/WA', 'Email'];
     const rows = list.map((d, i) => [i + 1, d.nama_lengkap, d.gelar, d.nim, d.fakultas, d.jurusan, d.semester, d.jenis_kelamin, d.kewarganegaraan, d.no_hp, d.email]);
     window.AdmisiUtils.exportCSV('Daftar_Duta_Kampus_UINSSC.csv', headers, rows);
   },
 
-  async exportDaftarExcel() {
-    const list = this.getFilteredDutas();
+  async exportDaftarExcel(dutaId = 'all') {
+    const list = this.getFilteredDutas().filter((d) => dutaId === 'all' || d.id === dutaId);
     const headers = ['No', 'Nama Lengkap', 'Gelar Duta', 'NIM', 'Fakultas', 'Jurusan / Prodi', 'Sem', 'L/P', 'Kewarganegaraan', 'No. HP / WA', 'Email'];
     const rows = list.map((d, i) => [i + 1, d.nama_lengkap, d.gelar, d.nim, d.fakultas, d.jurusan, d.semester, d.jenis_kelamin, d.kewarganegaraan, d.no_hp, d.email]);
     await window.AdmisiUtils.exportStyledExcel({
@@ -1107,8 +1172,8 @@ window.AdmisiModules.duta = {
     window.AdmisiApp.toast('File Daftar_Duta_Kampus_UINSSC_TTD.xlsx (dengan TTD Digital) diunduh.', 'success');
   },
 
-  printDaftar() {
-    const list = this.getFilteredDutas();
+  printDaftar(dutaId = 'all') {
+    const list = this.getFilteredDutas().filter((d) => dutaId === 'all' || d.id === dutaId);
     const { escapeHtml } = window.AdmisiUtils;
     this.openPrintWindow('Database Duta Kampus UINSSC 2026', 'DATABASE DUTA KAMPUS TAHUN 2026', `
       <table>
@@ -1123,7 +1188,7 @@ window.AdmisiModules.duta = {
               <td>${escapeHtml(d.gelar)}</td>
               <td class="ctr">${escapeHtml(d.nim)}</td>
               <td>${escapeHtml(d.fakultas)} - ${escapeHtml(d.jurusan)} (Sem ${escapeHtml(d.semester)})</td>
-              <td>${this.getCountryFlagHtml(d.kewarganegaraan, 'w-4 h-3')} ${escapeHtml(d.kewarganegaraan)}</td>
+              <td>${escapeHtml(d.kewarganegaraan)}</td>
               <td>${escapeHtml(d.no_hp)}</td>
             </tr>
           `).join('')}
@@ -1132,9 +1197,9 @@ window.AdmisiModules.duta = {
     `);
   },
 
-  exportAbsensiCSV() {
+  exportAbsensiCSV(dutaId = 'all') {
     const db = window.AdmisiStore.getDB();
-    const dutas = db.duta_kampus || [];
+    const dutas = (db.duta_kampus || []).filter((d) => dutaId === 'all' || d.id === dutaId);
     const recs = (db.duta_absensi || []).filter((a) => a.tanggal === this.absensiDate);
     const headers = ['No', 'Tanggal', 'Nama Duta', 'NIM', 'Gelar', 'Asal', 'Status', 'Jam Masuk', 'Jarak Masuk', 'Jam Pulang', 'Jarak Pulang', 'Keterangan'];
     const rows = dutas.map((d, i) => {
@@ -1149,9 +1214,9 @@ window.AdmisiModules.duta = {
     window.AdmisiUtils.exportCSV(`Absensi_Duta_Kampus_${this.absensiDate}.csv`, headers, rows);
   },
 
-  async exportAbsensiExcel() {
+  async exportAbsensiExcel(dutaId = 'all') {
     const db = window.AdmisiStore.getDB();
-    const dutas = db.duta_kampus || [];
+    const dutas = (db.duta_kampus || []).filter((d) => dutaId === 'all' || d.id === dutaId);
     const recs = (db.duta_absensi || []).filter((a) => a.tanggal === this.absensiDate);
     const headers = ['No', 'Tanggal', 'Nama Duta', 'NIM', 'Gelar Duta', 'Asal', 'Status', 'Jam Masuk', 'GPS Masuk', 'Jam Pulang', 'GPS Pulang', 'Keterangan'];
     const rows = dutas.map((d, i) => {
@@ -1173,9 +1238,9 @@ window.AdmisiModules.duta = {
     window.AdmisiApp.toast(`File Absensi_Duta_Kampus_${this.absensiDate}_TTD.xlsx diunduh.`, 'success');
   },
 
-  printAbsensi() {
+  printAbsensi(dutaId = 'all') {
     const db = window.AdmisiStore.getDB();
-    const dutas = db.duta_kampus || [];
+    const dutas = (db.duta_kampus || []).filter((d) => dutaId === 'all' || d.id === dutaId);
     const recs = (db.duta_absensi || []).filter((a) => a.tanggal === this.absensiDate);
     const { escapeHtml } = window.AdmisiUtils;
     this.openPrintWindow(`Absensi Duta Kampus ${this.absensiDate}`, `DAFTAR HADIR DIGITAL DUTA KAMPUS TANGGAL ${this.absensiDate}`, `
@@ -1191,7 +1256,7 @@ window.AdmisiModules.duta = {
                 <td class="ctr">${i + 1}</td>
                 <td><strong>${escapeHtml(d.nama_lengkap)}</strong><br/><span style="font-size:9px;color:#475569;">${escapeHtml(d.nim)}</span></td>
                 <td>${escapeHtml(d.gelar)}</td>
-                <td>${this.getCountryFlagHtml(d.kewarganegaraan, 'w-4 h-3')} ${escapeHtml(d.kewarganegaraan)}</td>
+                <td>${escapeHtml(d.kewarganegaraan)}</td>
                 <td class="ctr"><strong>${escapeHtml(r.status)}</strong></td>
                 <td class="ctr">
                   ${r.foto_masuk ? `<img src="${r.foto_masuk}" style="width:42px;height:32px;object-fit:cover;border-radius:4px;display:block;margin:0 auto 2px;" />` : ''}
@@ -1212,15 +1277,23 @@ window.AdmisiModules.duta = {
     `);
   },
 
-  exportLaporanCSV() {
-    const laporan = window.AdmisiStore.getDB().duta_laporan || [];
+  getFilteredLaporanForExport(dutaId = 'all') {
+    const scopeId = dutaId !== 'all' ? dutaId : (this.laporanFilterDuta !== 'Semua' ? this.laporanFilterDuta : 'all');
+    return (window.AdmisiStore.getDB().duta_laporan || []).filter((l) =>
+      (!this.laporanFilterDate || l.tanggal === this.laporanFilterDate) &&
+      (scopeId === 'all' || l.duta_id === scopeId)
+    );
+  },
+
+  exportLaporanCSV(dutaId = 'all') {
+    const laporan = this.getFilteredLaporanForExport(dutaId);
     const headers = ['No', 'Tanggal', 'Nama Duta', 'Asal', 'Jam', 'Lokasi Tugas', 'Uraian Kegiatan', 'Output'];
     const rows = laporan.map((l, i) => [i + 1, l.tanggal, l.nama_duta, l.kewarganegaraan, `${l.jam_mulai}-${l.jam_selesai}`, l.lokasi_tugas, l.uraian_kegiatan, l.output_capaian || '-']);
     window.AdmisiUtils.exportCSV('Laporan_Harian_Duta_Kampus.csv', headers, rows);
   },
 
-  async exportLaporanExcel() {
-    const laporan = window.AdmisiStore.getDB().duta_laporan || [];
+  async exportLaporanExcel(dutaId = 'all') {
+    const laporan = this.getFilteredLaporanForExport(dutaId);
     const headers = ['No', 'Tanggal', 'Nama Duta', 'Asal', 'Jam Tugas', 'Lokasi Tugas', 'Uraian Kegiatan', 'Output / Capaian'];
     const rows = laporan.map((l, i) => [i + 1, l.tanggal, l.nama_duta, l.kewarganegaraan, `${l.jam_mulai}-${l.jam_selesai}`, l.lokasi_tugas, l.uraian_kegiatan, l.output_capaian || '-']);
     await window.AdmisiUtils.exportStyledExcel({
@@ -1233,20 +1306,21 @@ window.AdmisiModules.duta = {
     window.AdmisiApp.toast('File Laporan_Harian_Duta_Kampus_TTD.xlsx diunduh.', 'success');
   },
 
-  printLaporan() {
-    const laporan = window.AdmisiStore.getDB().duta_laporan || [];
+  printLaporan(dutaId = 'all') {
+    const laporan = this.getFilteredLaporanForExport(dutaId);
     const { escapeHtml } = window.AdmisiUtils;
     this.openPrintWindow('Laporan Harian Duta Kampus', 'LAPORAN KEGIATAN HARIAN DUTA KAMPUS', `
       <table>
         <thead>
-          <tr><th>No</th><th>Tanggal &amp; Jam</th><th>Nama Duta</th><th>Lokasi Tugas</th><th>Uraian Kegiatan</th><th>Output / Capaian</th></tr>
+          <tr><th>No</th><th>Tanggal &amp; Jam</th><th>Nama Duta</th><th>Asal</th><th>Lokasi Tugas</th><th>Uraian Kegiatan</th><th>Output / Capaian</th></tr>
         </thead>
         <tbody>
           ${laporan.map((l, i) => `
             <tr>
               <td class="ctr">${i + 1}</td>
               <td class="ctr">${escapeHtml(l.tanggal)}<br/>${escapeHtml(l.jam_mulai)}-${escapeHtml(l.jam_selesai)}</td>
-              <td>${this.getCountryFlagHtml(l.kewarganegaraan, 'w-4 h-3')} <strong>${escapeHtml(l.nama_duta)}</strong></td>
+              <td><strong>${escapeHtml(l.nama_duta)}</strong></td>
+              <td>${escapeHtml(l.kewarganegaraan || 'Indonesia')}</td>
               <td>${escapeHtml(l.lokasi_tugas)}</td>
               <td>${escapeHtml(l.uraian_kegiatan)}</td>
               <td>${escapeHtml(l.output_capaian || '-')}</td>
