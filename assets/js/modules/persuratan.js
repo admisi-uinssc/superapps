@@ -2,9 +2,15 @@ window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.persuratan = {
   activeTab: 'masuk',
+  laporanMode: 'masuk', // 'masuk' | 'keluar' | 'semua'
 
   setTab(tab) {
     this.activeTab = tab;
+    this.render();
+  },
+
+  setLaporanMode(mode) {
+    this.laporanMode = mode;
     this.render();
   },
 
@@ -308,17 +314,75 @@ window.AdmisiModules.persuratan = {
     `;
   },
 
+  buildOfficialTableHtml(mode) {
+    const db = window.AdmisiStore.getDB();
+    const unit = db.unit_settings || {};
+    const namaUnit = (unit.nama_unit || 'PUSAT ADMISI DAN PROMOSI').toUpperCase();
+    const instansi = (unit.instansi || 'UIN SIBER SYEKH NURJATI CIREBON').toUpperCase();
+    const { escapeHtml } = window.AdmisiUtils;
+
+    const isMasuk = mode === 'masuk';
+    const title = isMasuk ? 'LAPORAN SURAT MASUK' : 'LAPORAN SURAT KELUAR';
+    const col3Header = isMasuk ? 'INSTANSI/PENGIRIM' : 'TUJUAN';
+    const list = isMasuk ? db.surat_masuk : db.surat_keluar;
+
+    return `
+      <div class="bg-white p-4 sm:p-6 border border-slate-200 rounded-2xl">
+        <div class="text-center mb-4 leading-snug">
+          <div class="text-sm font-extrabold text-slate-900 tracking-wide uppercase">${title}</div>
+          <div class="text-xs font-bold text-slate-800 uppercase">${escapeHtml(namaUnit)}</div>
+          <div class="text-xs font-bold text-slate-800 uppercase">${escapeHtml(instansi)}</div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-800 text-xs">
+            <thead>
+              <tr class="bg-slate-50 text-slate-900 font-bold text-center">
+                <th class="border border-slate-800 px-2.5 py-2 w-12">NO</th>
+                <th class="border border-slate-800 px-3 py-2">NOMOR SURAT</th>
+                <th class="border border-slate-800 px-3 py-2">${col3Header}</th>
+                <th class="border border-slate-800 px-3 py-2">PERIHAL</th>
+                <th class="border border-slate-800 px-3 py-2">KETERANGAN</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.length === 0 ? `
+                <tr>
+                  <td colspan="5" class="border border-slate-800 px-3 py-6 text-center text-slate-400 italic">Belum ada data ${isMasuk ? 'surat masuk' : 'surat keluar'}.</td>
+                </tr>
+              ` : list.map((item, idx) => {
+                const nomor = isMasuk ? (item.no_surat_asal || item.no_agenda) : item.nomor_surat;
+                const pihak = isMasuk ? item.pengirim : item.tujuan;
+                const ket = isMasuk
+                  ? `${item.tanggal_terima} • ${item.disposisi_status}${item.disposisi_catatan ? ` (${item.disposisi_catatan})` : ''}`
+                  : `${item.tanggal_surat} • ${item.status_kirim} (${item.penandatangan})`;
+                return `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="border border-slate-800 px-2.5 py-2 text-center font-medium text-slate-800">${idx + 1}</td>
+                    <td class="border border-slate-800 px-3 py-2 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(nomor)}</td>
+                    <td class="border border-slate-800 px-3 py-2 text-slate-800">${escapeHtml(pihak)}</td>
+                    <td class="border border-slate-800 px-3 py-2 text-slate-800">${escapeHtml(item.perihal)}</td>
+                    <td class="border border-slate-800 px-3 py-2 text-slate-700">${escapeHtml(ket)}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  },
+
   renderLaporanTab() {
     const db = window.AdmisiStore.getDB();
-    const { escapeHtml } = window.AdmisiUtils;
     const masukCount = db.surat_masuk.length;
     const keluarCount = db.surat_keluar.length;
     const selesaiDisposisi = db.surat_masuk.filter((s) => s.disposisi_status === 'Selesai').length;
     const rasio = masukCount > 0 ? Math.round((selesaiDisposisi / masukCount) * 100) : 0;
+    const mode = this.laporanMode || 'masuk';
 
     return `
       <div class="space-y-6">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 print:hidden">
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
             <div class="text-xs font-semibold text-slate-500">Total Surat Masuk</div>
             <div class="text-2xl font-extrabold text-indigo-600 mt-1">${masukCount}</div>
@@ -333,68 +397,43 @@ window.AdmisiModules.persuratan = {
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs print:hidden">
           <h3 class="text-sm font-bold text-slate-900 mb-1">Tren Surat Masuk vs Surat Keluar Bulanan</h3>
           <p class="text-xs text-slate-500 mb-4">Volume korespondensi resmi Admisi semester berjalan (Jul - Des 2026)</p>
-          <div class="h-72">
+          <div class="h-64">
             <canvas id="persuratan-monthly-chart"></canvas>
           </div>
         </div>
 
-        <!-- Rekap Lengkap Persuratan -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div>
-              <h3 class="text-sm font-bold text-slate-900">Rekap Semua Laporan Persuratan</h3>
-              <p class="text-xs text-slate-500">Gabungan agenda surat masuk dan surat keluar beserta status &amp; lampiran berkas</p>
+        <!-- Template Resmi Laporan Surat Masuk / Keluar -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 print:hidden">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold text-slate-600 mr-1">Pilih Laporan:</span>
+              <button onclick="AdmisiModules.persuratan.setLaporanMode('masuk')" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${
+                mode === 'masuk' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }">Surat Masuk Saja</button>
+              <button onclick="AdmisiModules.persuratan.setLaporanMode('keluar')" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${
+                mode === 'keluar' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }">Surat Keluar Saja</button>
+              <button onclick="AdmisiModules.persuratan.setLaporanMode('semua')" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${
+                mode === 'semua' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }">Keduanya (Masuk &amp; Keluar)</button>
             </div>
-            <div class="flex items-center gap-2 print:hidden">
-              <button onclick="window.print()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-print mr-1"></i>Cetak
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="AdmisiModules.persuratan.printOfficialReport('${mode}')" class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-print mr-1.5"></i>Cetak ${mode === 'masuk' ? 'Surat Masuk' : mode === 'keluar' ? 'Surat Keluar' : 'Semua'}
               </button>
-              <button onclick="AdmisiModules.persuratan.exportCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-file-csv mr-1"></i>Ekspor CSV
+              <button onclick="AdmisiModules.persuratan.exportCSV('${mode}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-csv mr-1.5"></i>Ekspor CSV ${mode === 'masuk' ? 'Surat Masuk' : mode === 'keluar' ? 'Surat Keluar' : 'Semua'}
               </button>
             </div>
           </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
-                  <th class="pb-2.5 pr-3">Jenis</th>
-                  <th class="pb-2.5 pr-3">Nomor Agenda / Surat</th>
-                  <th class="pb-2.5 pr-3">Tanggal</th>
-                  <th class="pb-2.5 pr-3">Pengirim / Tujuan</th>
-                  <th class="pb-2.5 pr-3">Perihal</th>
-                  <th class="pb-2.5 pr-3">Status</th>
-                  <th class="pb-2.5 text-right">Berkas</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${db.surat_masuk.map((s) => `
-                  <tr>
-                    <td class="py-2.5 pr-3"><span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">Masuk</span></td>
-                    <td class="py-2.5 pr-3 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(s.no_agenda)}</td>
-                    <td class="py-2.5 pr-3 text-slate-500 whitespace-nowrap">${escapeHtml(s.tanggal_terima)}</td>
-                    <td class="py-2.5 pr-3 font-medium text-slate-800">${escapeHtml(s.pengirim)}</td>
-                    <td class="py-2.5 pr-3 text-slate-600">${escapeHtml(s.perihal)}</td>
-                    <td class="py-2.5 pr-3 font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(s.disposisi_status)}</td>
-                    <td class="py-2.5 text-right whitespace-nowrap">${s.berkas_nama ? escapeHtml(s.berkas_nama) : '-'}</td>
-                  </tr>
-                `).join('')}
-                ${db.surat_keluar.map((s) => `
-                  <tr>
-                    <td class="py-2.5 pr-3"><span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-bold">Keluar</span></td>
-                    <td class="py-2.5 pr-3 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(s.nomor_surat)}</td>
-                    <td class="py-2.5 pr-3 text-slate-500 whitespace-nowrap">${escapeHtml(s.tanggal_surat)}</td>
-                    <td class="py-2.5 pr-3 font-medium text-slate-800">${escapeHtml(s.tujuan)}</td>
-                    <td class="py-2.5 pr-3 text-slate-600">${escapeHtml(s.perihal)}</td>
-                    <td class="py-2.5 pr-3 font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(s.status_kirim)}</td>
-                    <td class="py-2.5 text-right whitespace-nowrap">${s.berkas_nama ? escapeHtml(s.berkas_nama) : '-'}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
+
+          <div class="space-y-6">
+            ${(mode === 'masuk' || mode === 'semua') ? this.buildOfficialTableHtml('masuk') : ''}
+            ${(mode === 'keluar' || mode === 'semua') ? this.buildOfficialTableHtml('keluar') : ''}
           </div>
         </div>
       </div>
@@ -613,12 +652,77 @@ window.AdmisiModules.persuratan = {
     window.AdmisiApp.refreshAll();
   },
 
-  exportCSV() {
+  printOfficialReport(mode) {
+    const content = (mode === 'semua')
+      ? `${this.buildOfficialTableHtml('masuk')}<div style="page-break-before: always;"></div>${this.buildOfficialTableHtml('keluar')}`
+      : this.buildOfficialTableHtml(mode === 'keluar' ? 'keluar' : 'masuk');
+
+    const w = window.open('', '_blank', 'width=960,height=720');
+    if (!w) {
+      window.print();
+      return;
+    }
+    w.document.write(`
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Cetak Laporan Persuratan</title>
+        <style>
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 24px; }
+          .text-center { text-align: center; }
+          .mb-4 { margin-bottom: 16px; }
+          .uppercase { text-transform: uppercase; }
+          .font-extrabold { font-weight: 800; font-size: 15px; }
+          .font-bold { font-weight: 700; font-size: 13px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
+          th, td { border: 1px solid #1e293b; padding: 6px 8px; text-align: left; }
+          th { background: #f8fafc; text-align: center; font-weight: 700; }
+          td:first-child { text-align: center; width: 36px; }
+          @media print { body { margin: 12px; } }
+        </style>
+      </head>
+      <body>${content}</body>
+      </html>
+    `);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 250);
+  },
+
+  exportCSV(mode = 'semua') {
     const db = window.AdmisiStore.getDB();
-    const headers = ['Jenis', 'Nomor Agenda / Surat', 'Tanggal', 'Pengirim / Tujuan', 'Perihal', 'PIC / Penandatangan', 'Status'];
+    if (mode === 'masuk') {
+      const headers = ['NO', 'NOMOR SURAT', 'INSTANSI/PENGIRIM', 'PERIHAL', 'KETERANGAN'];
+      const rows = db.surat_masuk.map((s, i) => [
+        i + 1,
+        s.no_surat_asal || s.no_agenda,
+        s.pengirim,
+        s.perihal,
+        `${s.tanggal_terima} • ${s.disposisi_status}${s.disposisi_catatan ? ` (${s.disposisi_catatan})` : ''}`
+      ]);
+      window.AdmisiUtils.exportCSV('Laporan_Surat_Masuk_Admisi.csv', headers, rows);
+      window.AdmisiApp.toast('File Laporan_Surat_Masuk_Admisi.csv berhasil diunduh.', 'success');
+      return;
+    }
+    if (mode === 'keluar') {
+      const headers = ['NO', 'NOMOR SURAT', 'TUJUAN', 'PERIHAL', 'KETERANGAN'];
+      const rows = db.surat_keluar.map((s, i) => [
+        i + 1,
+        s.nomor_surat,
+        s.tujuan,
+        s.perihal,
+        `${s.tanggal_surat} • ${s.status_kirim} (${s.penandatangan})`
+      ]);
+      window.AdmisiUtils.exportCSV('Laporan_Surat_Keluar_Admisi.csv', headers, rows);
+      window.AdmisiApp.toast('File Laporan_Surat_Keluar_Admisi.csv berhasil diunduh.', 'success');
+      return;
+    }
+
+    const headers = ['Jenis', 'NO', 'NOMOR SURAT', 'INSTANSI/TUJUAN', 'PERIHAL', 'KETERANGAN'];
     const rows = [
-      ...db.surat_masuk.map((s) => ['Surat Masuk', s.no_agenda, s.tanggal_terima, s.pengirim, s.perihal, s.disposisi_pic, s.disposisi_status]),
-      ...db.surat_keluar.map((s) => ['Surat Keluar', s.nomor_surat, s.tanggal_surat, s.tujuan, s.perihal, s.penandatangan, s.status_kirim])
+      ...db.surat_masuk.map((s, i) => ['Surat Masuk', i + 1, s.no_surat_asal || s.no_agenda, s.pengirim, s.perihal, `${s.tanggal_terima} • ${s.disposisi_status}`]),
+      ...db.surat_keluar.map((s, i) => ['Surat Keluar', i + 1, s.nomor_surat, s.tujuan, s.perihal, `${s.tanggal_surat} • ${s.status_kirim}`])
     ];
     window.AdmisiUtils.exportCSV('Agenda_Persuratan_Admisi.csv', headers, rows);
     window.AdmisiApp.toast('File Agenda_Persuratan_Admisi.csv berhasil diunduh.', 'success');
