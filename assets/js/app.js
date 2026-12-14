@@ -308,6 +308,7 @@ window.AdmisiApp = (function () {
   }
 
   function updateSidebarVisibility() {
+    const isSuper = window.AdmisiStore.isSuperAdmin();
     document.querySelectorAll('.nav-item').forEach((btn) => {
       const nav = btn.dataset.nav;
       btn.classList.toggle('hidden', !isRouteAllowed(nav));
