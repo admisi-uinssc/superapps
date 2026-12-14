@@ -13,7 +13,7 @@ window.AdmisiModules.duta = {
   // Titik Koordinat Gedung Siber UIN Siber Syekh Nurjati Cirebon
   TARGET_LAT: -6.737112045288086,
   TARGET_LNG: 108.53284454345703,
-  MAX_RADIUS_M: 500,
+  MAX_RADIUS_M: 1000,
   _camStream: null,
   _gpsState: null,
   _capturedPhoto: '',
