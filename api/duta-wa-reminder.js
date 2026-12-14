@@ -65,10 +65,11 @@ async function fetchDutaNumbersFromFirestore() {
   return Array.from(new Set(numbers));
 }
 
-async function sendViaGateway(numbers, message) {
-  const provider = (process.env.WA_GATEWAY_PROVIDER || 'fonnte').toLowerCase();
-  const token = process.env.WA_GATEWAY_TOKEN || process.env.FONNTE_TOKEN || '';
-  const webhookUrl = process.env.WA_GATEWAY_WEBHOOK_URL || '';
+async function sendViaGateway(numbers, message, override = {}) {
+  const provider = (override.provider || process.env.WA_GATEWAY_PROVIDER || 'fonnte').toLowerCase();
+  const rawToken = (override.token || process.env.WA_GATEWAY_TOKEN || process.env.FONNTE_TOKEN || '').trim();
+  const token = provider === 'webhook' ? '' : rawToken;
+  const webhookUrl = provider === 'webhook' ? rawToken || process.env.WA_GATEWAY_WEBHOOK_URL || '' : process.env.WA_GATEWAY_WEBHOOK_URL || '';
 
   if (!token && !webhookUrl) {
     return {
@@ -119,17 +120,29 @@ async function sendViaGateway(numbers, message) {
     body: form,
   });
   const data = await res.json().catch(() => ({}));
-  return { ok: res.ok && data?.status !== false, status: res.status, provider: 'fonnte', data };
+  const ok = res.ok && data?.status !== false;
+  return {
+    ok,
+    status: res.status,
+    provider: 'fonnte',
+    error: ok ? undefined : data?.reason || data?.detail || 'Fonnte menolak permintaan.',
+    data,
+  };
 }
 
 module.exports = async function handler(req, res) {
   const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && req.headers.authorization !== `Bearer ${cronSecret}`) {
+  if (req.method !== 'POST' && cronSecret && req.headers.authorization !== `Bearer ${cronSecret}`) {
     return res.status(401).json({ ok: false, error: 'Unauthorized' });
   }
 
+  let body = {};
+  if (req.method === 'POST') {
+    body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+  }
+
   const info = getJakartaTimeInfo();
-  const force = req.query?.force === '1' || req.query?.force === 'true';
+  const force = req.query?.force === '1' || req.query?.force === 'true' || body?.force === true;
 
   if (info.isWeekend && !force) {
     return res.status(200).json({
@@ -140,7 +153,7 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const slotParam = (req.query?.slot || '').toLowerCase();
+  const slotParam = (req.query?.slot || body?.slot || '').toLowerCase();
   const slot = slotParam === 'pagi' || slotParam === 'sore' ? slotParam : info.hour < 12 ? 'pagi' : 'sore';
 
   const msgPagi =
@@ -151,9 +164,14 @@ module.exports = async function handler(req, res) {
     process.env.WA_MSG_SORE ||
     "Assalamu'alaikum Wr. Wb.\nPengingat Absen Pulang Duta Kampus UIN Siber Syekh Nurjati Cirebon (16:00 WIB).\nJangan lupa mengisi Laporan Harian terlebih dahulu sebelum melakukan Absen Pulang di Admisi Superapps. Terima kasih.";
 
-  const message = slot === 'pagi' ? msgPagi : msgSore;
+  const message = (body?.message || '').trim() || (slot === 'pagi' ? msgPagi : msgSore);
 
-  let numbers = await fetchDutaNumbersFromFirestore();
+  let numbers = Array.isArray(body?.targets)
+    ? body.targets.map(normalizeWa).filter(Boolean)
+    : [];
+  if (numbers.length === 0) {
+    numbers = await fetchDutaNumbersFromFirestore();
+  }
   if (numbers.length === 0 && process.env.DUTA_WA_NUMBERS) {
     numbers = process.env.DUTA_WA_NUMBERS.split(',').map(normalizeWa).filter(Boolean);
   }
@@ -166,8 +184,11 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const result = await sendViaGateway(numbers, message);
-  return res.status(result.ok ? 200 : 500).json({
+  const result = await sendViaGateway(numbers, message, {
+    provider: body?.provider,
+    token: body?.token,
+  });
+  return res.status(result.ok ? 200 : 400).json({
     ...result,
     slot,
     date: info.dateStr,

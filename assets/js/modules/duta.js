@@ -907,52 +907,35 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
       return;
     }
     const message = slot === 'sore' ? cfg.msgSore : cfg.msgPagi;
-    if (!cfg.token) {
-      if (isTest) {
-        window.AdmisiApp.toast('Token WA Gateway (Fonnte/Wablas/Webhook) belum diisi. Isi token untuk kirim otomatis tanpa klik manual.', 'warning');
-      }
-      return;
-    }
+    const liveToken = (document.getElementById('duta-auto-token')?.value || cfg.token || '').trim();
+    const liveProvider = document.getElementById('duta-auto-provider')?.value || cfg.provider || 'fonnte';
+    const liveMsg = slot === 'sore'
+      ? (document.getElementById('duta-auto-msg-sore')?.value || cfg.msgSore)
+      : (document.getElementById('duta-auto-msg-pagi')?.value || cfg.msgPagi);
 
     try {
-      let ok = false;
-      if (cfg.provider === 'webhook') {
-        const res = await fetch(cfg.token, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ slot, targets: nums, message }),
-        });
-        ok = res.ok;
-      } else if (cfg.provider === 'wablas') {
-        for (const phone of nums) {
-          await fetch('https://pati.wablas.com/api/send-message', {
-            method: 'POST',
-            headers: { Authorization: cfg.token, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ phone, message }),
-          });
-        }
-        ok = true;
-      } else {
-        const form = new URLSearchParams();
-        form.append('target', nums.join(','));
-        form.append('message', message);
-        form.append('countryCode', '62');
-        const res = await fetch('https://api.fonnte.com/send', {
-          method: 'POST',
-          headers: { Authorization: cfg.token },
-          body: form,
-        });
-        const json = await res.json().catch(() => ({}));
-        ok = res.ok && json?.status !== false;
-      }
+      const res = await fetch('/api/duta-wa-reminder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slot,
+          force: true,
+          targets: nums,
+          message: liveMsg || message,
+          provider: liveProvider,
+          token: liveToken,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      const ok = res.ok && json?.ok === true;
       window.AdmisiApp.toast(
         ok
-          ? `Pengingat WA (${slot === 'pagi' ? '07:30 Masuk' : '16:00 Pulang'}) terkirim ke ${nums.length} Duta!`
-          : 'Gagal mengirim lewat WA Gateway. Periksa Token atau CORS provider.',
+          ? `Pengingat WA (${slot === 'pagi' ? '07:30 Masuk' : '16:00 Pulang'}) terkirim ke ${json.recipientCount || nums.length} Duta!`
+          : `Gagal mengirim: ${json?.error || json?.data?.reason || 'Periksa Token Fonnte / status Device Connect.'}`,
         ok ? 'success' : 'error'
       );
     } catch (err) {
-      window.AdmisiApp.toast(`Gagal koneksi WA Gateway: ${err.message}`, 'error');
+      window.AdmisiApp.toast(`Gagal koneksi ke server /api/duta-wa-reminder: ${err.message}`, 'error');
     }
   },
 
