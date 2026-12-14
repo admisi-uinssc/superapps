@@ -36,18 +36,19 @@
 
 /* Active & Default Nav Item */
 .nav-item {
-  color: #cbd5e1;
+  color: #d1fae5;
 }
 
 .nav-item:hover {
-  background-color: rgba(30, 41, 59, 0.85);
+  background-color: rgba(11, 61, 40, 0.9);
   color: #ffffff;
 }
 
 .nav-item.active {
-  background: linear-gradient(90deg, rgba(79, 70, 229, 0.95), rgba(79, 70, 229, 0.75));
+  background: linear-gradient(90deg, #00873E 0%, #B8862D 100%);
   color: #ffffff;
-  box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.45);
+  font-weight: 700;
+  box-shadow: 0 6px 16px -4px rgba(0, 135, 62, 0.45);
 }
 
 /* Subtle Custom Scrollbar */

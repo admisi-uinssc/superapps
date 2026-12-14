@@ -29,14 +29,14 @@ window.AdmisiCharts = (function () {
           {
             label: 'Pagu Awal (Juta Rp)',
             data: paguData,
-            backgroundColor: 'rgba(79, 70, 229, 0.85)',
+            backgroundColor: '#00873E',
             borderRadius: 6,
             barPercentage: 0.65
           },
           {
             label: 'Realisasi LPJ (Juta Rp)',
             data: realisasiData,
-            backgroundColor: 'rgba(16, 185, 129, 0.85)',
+            backgroundColor: '#B8862D',
             borderRadius: 6,
             barPercentage: 0.65
           }
@@ -88,7 +88,7 @@ window.AdmisiCharts = (function () {
 
     const labels = Object.keys(counts);
     const data = Object.values(counts);
-    const palette = ['#4f46e5', '#10b981', '#0ea5e9', '#f59e0b', '#ec4899', '#8b5cf6'];
+    const palette = ['#00873E', '#B8862D', '#059669', '#d97706', '#042417', '#65a30d'];
 
     instances[canvasId] = new Chart(canvas.getContext('2d'), {
       type: 'doughnut',
@@ -142,14 +142,14 @@ window.AdmisiCharts = (function () {
           {
             label: 'Surat Masuk',
             data: masukCounts,
-            backgroundColor: '#4f46e5',
+            backgroundColor: '#00873E',
             borderRadius: 6,
             barPercentage: 0.6
           },
           {
             label: 'Surat Keluar',
             data: keluarCounts,
-            backgroundColor: '#10b981',
+            backgroundColor: '#B8862D',
             borderRadius: 6,
             barPercentage: 0.6
           }
@@ -207,8 +207,8 @@ window.AdmisiCharts = (function () {
           {
             label: 'Pengajuan (Jt Rp)',
             data: pengajuanPerMonth,
-            borderColor: '#3b82f6',
-            backgroundColor: 'rgba(59, 130, 246, 0.08)',
+            borderColor: '#00873E',
+            backgroundColor: 'rgba(0, 135, 62, 0.08)',
             borderWidth: 2,
             tension: 0.4,
             fill: true,
@@ -217,8 +217,8 @@ window.AdmisiCharts = (function () {
           {
             label: 'Anggaran Dicairkan (Jt Rp)',
             data: cairPerMonth,
-            borderColor: '#10b981',
-            backgroundColor: 'rgba(16, 185, 129, 0.08)',
+            borderColor: '#B8862D',
+            backgroundColor: 'rgba(184, 134, 45, 0.1)',
             borderWidth: 2,
             tension: 0.4,
             fill: true,

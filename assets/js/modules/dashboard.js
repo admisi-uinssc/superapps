@@ -24,20 +24,20 @@ window.AdmisiModules.dashboard = {
     const html = `
       <div class="space-y-6">
         <!-- Welcome Banner -->
-        <div class="bg-gradient-to-r from-[#0f172a] via-indigo-950 to-indigo-900 rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4 print:hidden">
+        <div class="bg-gradient-to-r from-[#042417] via-[#065232] to-[#8f661c] rounded-2xl p-6 text-white shadow-lg border border-[#B8862D]/30 flex flex-col md:flex-row md:items-center justify-between gap-4 print:hidden">
           <div>
-            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 text-indigo-200 text-[11px] font-semibold mb-2">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/15 text-[#f7dfa4] text-[11px] font-semibold mb-2">
+              <span class="w-2 h-2 rounded-full bg-[#e6c478] animate-pulse"></span>
               Control Tower &bull; Tahun Anggaran 2027 — Pusat Admisi &amp; Promosi
             </div>
-            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">Ringkasan Eksekutif Admisi &amp; Promosi</h2>
-            <p class="text-xs sm:text-sm text-slate-300 mt-1">Pantau serapan pagu RKKL, arus persuratan, performa kampanye digital, dan konversi pendaftar secara real-time.</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Ringkasan Eksekutif Admisi &amp; Promosi</h2>
+            <p class="text-xs sm:text-sm text-emerald-50/90 mt-1">Pantau serapan pagu RKKL, arus persuratan, performa kampanye digital, dan konversi pendaftar secara real-time.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button onclick="AdmisiApp.navigate('keuangan')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition cursor-pointer">
+            <button onclick="AdmisiApp.navigate('keuangan')" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition cursor-pointer">
               <i class="fa-solid fa-plus mr-1.5"></i>Ajukan RAB
             </button>
-            <button onclick="AdmisiApp.navigate('pengunjung')" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold shadow-md shadow-emerald-500/20 transition cursor-pointer">
+            <button onclick="AdmisiApp.navigate('pengunjung')" class="px-3.5 py-2 rounded-xl bg-[#B8862D] hover:bg-[#9e7122] text-white text-xs font-bold shadow-md transition cursor-pointer">
               <i class="fa-solid fa-user-plus mr-1.5"></i>Check-in Pengunjung
             </button>
           </div>
