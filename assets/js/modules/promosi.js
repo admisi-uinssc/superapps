@@ -1,9 +1,14 @@
 window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.promosi = {
-  activeTab: 'jadwal', // 'jadwal' | 'links'
+  activeTab: 'jadwal', // 'jadwal' | 'links' | 'laporan'
   searchQuery: '',
   filterPlatform: 'Semua',
+  filterKategori: 'Semua',
+  reportPlatform: 'Semua',
+  reportKategori: 'Semua',
+  reportDateFrom: '',
+  reportDateTo: '',
   jadwalSearch: '',
   jadwalFilterStatus: 'Semua',
   preselectedSuratId: '',
@@ -281,6 +286,113 @@ window.AdmisiModules.promosi = {
     `;
   },
 
+  setReportFilter(field, val) {
+    this[field] = val;
+    this.render();
+  },
+
+  getFilteredReportLinks() {
+    const db = window.AdmisiStore.getDB();
+    return (db.rekap_link_promosi || []).filter((p) => {
+      const matchPlat = this.reportPlatform === 'Semua' || p.platform === this.reportPlatform;
+      const kat = p.kategori || 'Promosi';
+      const matchKat = this.reportKategori === 'Semua' || kat === this.reportKategori;
+      const d = p.tanggal_upload || '';
+      if (this.reportDateFrom && d < this.reportDateFrom) return false;
+      if (this.reportDateTo && d > this.reportDateTo) return false;
+      return matchPlat && matchKat;
+    });
+  },
+
+  buildOfficialLinksTableHtml() {
+    const db = window.AdmisiStore.getDB();
+    const unit = db.unit_settings || {};
+    const namaUnit = (unit.nama_unit || 'PUSAT ADMISI DAN PROMOSI').toUpperCase();
+    const instansi = (unit.instansi || 'UIN SIBER SYEKH NURJATI CIREBON').toUpperCase();
+    const list = this.getFilteredReportLinks();
+    const { escapeHtml, formatNumber } = window.AdmisiUtils;
+
+    return `
+      <div class="bg-white p-4 sm:p-6 border border-slate-200 rounded-2xl">
+        <div class="text-center mb-4 leading-snug">
+          <div class="text-sm font-extrabold text-slate-900 tracking-wide uppercase">REKAP LINK SOSIALISASI DAN PROMOSI</div>
+          <div class="text-xs font-bold text-slate-800 uppercase">${escapeHtml(namaUnit)}</div>
+          <div class="text-xs font-bold text-slate-800 uppercase">${escapeHtml(instansi)}</div>
+          ${this.reportPlatform !== 'Semua' ? `<div class="text-[11px] font-semibold text-indigo-700 mt-1">Platform: ${escapeHtml(this.reportPlatform)}</div>` : ''}
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-800 text-xs">
+            <thead>
+              <tr class="bg-slate-50 text-slate-900 font-bold text-center">
+                <th class="border border-slate-800 px-2 py-2 w-10">NO</th>
+                <th class="border border-slate-800 px-2.5 py-2">TANGGAL</th>
+                <th class="border border-slate-800 px-3 py-2">JUDUL KONTEN</th>
+                <th class="border border-slate-800 px-2.5 py-2">SOSIALISASI/PROMOSI</th>
+                <th class="border border-slate-800 px-2.5 py-2">PLATFORM</th>
+                <th class="border border-slate-800 px-2.5 py-2">TANGGAL UPLOAD</th>
+                <th class="border border-slate-800 px-2.5 py-2">PIC</th>
+                <th class="border border-slate-800 px-3 py-2">KETERANGAN</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.length === 0 ? `
+                <tr>
+                  <td colspan="8" class="border border-slate-800 px-3 py-6 text-center text-slate-400 italic">Tidak ada data link sesuai filter.</td>
+                </tr>
+              ` : list.map((p, idx) => `
+                <tr class="hover:bg-slate-50/70">
+                  <td class="border border-slate-800 px-2 py-2 text-center font-medium text-slate-800">${idx + 1}</td>
+                  <td class="border border-slate-800 px-2.5 py-2 text-slate-800 whitespace-nowrap">${escapeHtml(p.tanggal_upload)}</td>
+                  <td class="border border-slate-800 px-3 py-2 font-semibold text-slate-900">${escapeHtml(p.judul)}</td>
+                  <td class="border border-slate-800 px-2.5 py-2 text-center text-slate-800">${escapeHtml(p.kategori || 'Promosi')}</td>
+                  <td class="border border-slate-800 px-2.5 py-2 text-slate-800 whitespace-nowrap">${escapeHtml(p.platform)}</td>
+                  <td class="border border-slate-800 px-2.5 py-2 text-slate-800 whitespace-nowrap">${escapeHtml(p.tanggal_upload)}</td>
+                  <td class="border border-slate-800 px-2.5 py-2 text-slate-800 whitespace-nowrap">${escapeHtml(p.pic)}</td>
+                  <td class="border border-slate-800 px-3 py-2 text-slate-700">${formatNumber(p.views_reach)} views &bull; ${escapeHtml(p.url)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  },
+
+  printOfficialReport() {
+    const content = this.buildOfficialLinksTableHtml();
+    const w = window.open('', '_blank', 'width=1080,height=720');
+    if (!w) {
+      window.print();
+      return;
+    }
+    w.document.write(`
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Cetak Rekap Link Sosialisasi dan Promosi</title>
+        <style>
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 20px; }
+          .text-center { text-align: center; }
+          .mb-4 { margin-bottom: 14px; }
+          .uppercase { text-transform: uppercase; }
+          .font-extrabold { font-weight: 800; font-size: 15px; }
+          .font-bold { font-weight: 700; font-size: 13px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }
+          th, td { border: 1px solid #1e293b; padding: 5px 7px; text-align: left; word-break: break-word; }
+          th { background: #f8fafc; text-align: center; font-weight: 700; }
+          td:first-child { text-align: center; width: 32px; }
+          @media print { body { margin: 10px; } }
+        </style>
+      </head>
+      <body>${content}</body>
+      </html>
+    `);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 250);
+  },
+
   renderLaporanTab() {
     const db = window.AdmisiStore.getDB();
     const { formatNumber, escapeHtml } = window.AdmisiUtils;
@@ -290,7 +402,7 @@ window.AdmisiModules.promosi = {
 
     return `
       <div class="space-y-6">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 print:hidden">
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
             <div class="text-xs font-semibold text-slate-500">Total Konten Terarsip</div>
             <div class="text-2xl font-extrabold text-indigo-600 mt-1">${links.length}</div>
@@ -305,58 +417,34 @@ window.AdmisiModules.promosi = {
           </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-sm font-bold text-slate-900">Rekap Konten per Platform</h3>
-              <button onclick="AdmisiModules.promosi.exportCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer print:hidden">Ekspor Link CSV</button>
+        <!-- Template Resmi Rekap Link Sosialisasi dan Promosi -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 print:hidden">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select onchange="AdmisiModules.promosi.setReportFilter('reportPlatform', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
+                <option value="Semua" ${this.reportPlatform === 'Semua' ? 'selected' : ''}>Semua Platform</option>
+                ${this.PLATFORMS.map((p) => `<option value="${p.name}" ${this.reportPlatform === p.name ? 'selected' : ''}>${p.name}</option>`).join('')}
+              </select>
+              <select onchange="AdmisiModules.promosi.setReportFilter('reportKategori', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
+                <option value="Semua" ${this.reportKategori === 'Semua' ? 'selected' : ''}>Semua Kategori</option>
+                <option value="Sosialisasi" ${this.reportKategori === 'Sosialisasi' ? 'selected' : ''}>Sosialisasi</option>
+                <option value="Promosi" ${this.reportKategori === 'Promosi' ? 'selected' : ''}>Promosi</option>
+              </select>
+              <input type="date" value="${this.reportDateFrom}" onchange="AdmisiModules.promosi.setReportFilter('reportDateFrom', this.value)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white" />
+              <span class="text-slate-400">s/d</span>
+              <input type="date" value="${this.reportDateTo}" onchange="AdmisiModules.promosi.setReportFilter('reportDateTo', this.value)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white" />
             </div>
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
-                  <th class="pb-2">Platform</th>
-                  <th class="pb-2 text-right">Jumlah Konten</th>
-                  <th class="pb-2 text-right">Total Views / Reach</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${this.PLATFORMS.map((p) => {
-                  const items = links.filter((x) => x.platform === p.name);
-                  const views = items.reduce((s, x) => s + (Number(x.views_reach) || 0), 0);
-                  return `
-                    <tr>
-                      <td class="py-2.5 font-semibold text-slate-800">${escapeHtml(p.name)}</td>
-                      <td class="py-2.5 text-right text-slate-600">${items.length}</td>
-                      <td class="py-2.5 text-right font-bold text-indigo-700">${formatNumber(views)}</td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="AdmisiModules.promosi.printOfficialReport()" class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-print mr-1.5"></i>Cetak ${this.reportPlatform === 'Semua' ? 'Semua' : escapeHtml(this.reportPlatform)}
+              </button>
+              <button onclick="AdmisiModules.promosi.exportCSV()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-csv mr-1.5"></i>Ekspor CSV ${this.reportPlatform === 'Semua' ? 'Semua' : escapeHtml(this.reportPlatform)}
+              </button>
+            </div>
           </div>
 
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-sm font-bold text-slate-900">Rekap Jadwal Sosialisasi</h3>
-              <button onclick="AdmisiModules.promosi.exportJadwalCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer print:hidden">Ekspor Jadwal CSV</button>
-            </div>
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
-                  <th class="pb-2">Status</th>
-                  <th class="pb-2 text-right">Jumlah Kegiatan</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${this.STATUS_JADWAL.map((st) => `
-                  <tr>
-                    <td class="py-2.5 font-semibold text-slate-800">${escapeHtml(st)}</td>
-                    <td class="py-2.5 text-right font-bold text-slate-900">${jadwal.filter((j) => j.status === st).length}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
+          ${this.buildOfficialLinksTableHtml()}
         </div>
       </div>
     `;
@@ -369,9 +457,11 @@ window.AdmisiModules.promosi = {
 
     const filtered = db.rekap_link_promosi.filter((item) => {
       const matchPlatform = this.filterPlatform === 'Semua' || item.platform === this.filterPlatform;
+      const kat = item.kategori || 'Promosi';
+      const matchKat = this.filterKategori === 'Semua' || kat === this.filterKategori;
       const q = this.searchQuery.toLowerCase();
       const matchSearch = !q || item.judul.toLowerCase().includes(q) || item.pic.toLowerCase().includes(q);
-      return matchPlatform && matchSearch;
+      return matchPlatform && matchKat && matchSearch;
     });
 
     return `
@@ -403,6 +493,13 @@ window.AdmisiModules.promosi = {
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Judul Konten / Kampanye</label>
                 <input name="judul" required placeholder="Contoh: Reels Highlight Campus Tour" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+                <select name="kategori" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="Sosialisasi">Sosialisasi</option>
+                  <option value="Promosi">Promosi</option>
+                </select>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">URL / Tautan</label>
@@ -451,6 +548,11 @@ window.AdmisiModules.promosi = {
               <h3 class="text-sm font-bold text-slate-900">Repositori Tautan Kampanye</h3>
               <div class="flex flex-wrap items-center gap-2 print:hidden">
                 <input type="text" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.promosi.setSearch(this.value)" placeholder="Cari judul / PIC..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <select onchange="AdmisiModules.promosi.setKategori(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+                  <option value="Semua" ${this.filterKategori === 'Semua' ? 'selected' : ''}>Semua Kategori</option>
+                  <option value="Sosialisasi" ${this.filterKategori === 'Sosialisasi' ? 'selected' : ''}>Sosialisasi</option>
+                  <option value="Promosi" ${this.filterKategori === 'Promosi' ? 'selected' : ''}>Promosi</option>
+                </select>
                 <select onchange="AdmisiModules.promosi.setPlatform(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
                   <option value="Semua" ${this.filterPlatform === 'Semua' ? 'selected' : ''}>Semua Platform</option>
                   ${this.PLATFORMS.map((p) => `<option value="${p.name}" ${this.filterPlatform === p.name ? 'selected' : ''}>${p.name}</option>`).join('')}
@@ -483,7 +585,10 @@ window.AdmisiModules.promosi = {
                             <span>${escapeHtml(item.judul)}</span>
                             <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
                           </a>
-                          <div class="text-[11px] text-slate-500 mt-0.5">PIC: ${escapeHtml(item.pic)} &bull; ${escapeHtml(item.tanggal_upload)}</div>
+                          <div class="text-[11px] text-slate-500 mt-0.5">
+                            <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10px] mr-1">${escapeHtml(item.kategori || 'Promosi')}</span>
+                            PIC: ${escapeHtml(item.pic)} &bull; ${escapeHtml(item.tanggal_upload)}
+                          </div>
                           ${keg ? `<div class="text-[11px] text-emerald-600 mt-0.5"><i class="fa-solid fa-link mr-1"></i>${escapeHtml(keg.nama_kegiatan)}</div>` : ''}
                         </td>
                         <td class="py-3 pr-3 whitespace-nowrap">
@@ -583,6 +688,11 @@ window.AdmisiModules.promosi = {
     this.render();
   },
 
+  setKategori(val) {
+    this.filterKategori = val;
+    this.render();
+  },
+
   submit(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -598,13 +708,27 @@ window.AdmisiModules.promosi = {
   },
 
   exportCSV() {
-    const db = window.AdmisiStore.getDB();
-    const headers = ['Judul Konten', 'Platform', 'URL', 'Tanggal Upload', 'PIC', 'Views / Reach', 'Kegiatan RKKL'];
-    const rows = db.rekap_link_promosi.map((p) => {
-      const keg = db.kegiatan_rab.find((k) => k.id === p.kegiatan_id);
-      return [p.judul, p.platform, p.url, p.tanggal_upload, p.pic, p.views_reach, keg ? keg.nama_kegiatan : '-'];
-    });
-    window.AdmisiUtils.exportCSV('Rekap_Link_Sosialisasi_Promosi.csv', headers, rows);
-    window.AdmisiApp.toast('File Rekap_Link_Sosialisasi_Promosi.csv berhasil diunduh.', 'success');
+    const list = this.activeTab === 'laporan'
+      ? this.getFilteredReportLinks()
+      : window.AdmisiStore.getDB().rekap_link_promosi.filter((p) =>
+          (this.filterPlatform === 'Semua' || p.platform === this.filterPlatform) &&
+          (this.filterKategori === 'Semua' || (p.kategori || 'Promosi') === this.filterKategori)
+        );
+    const platSuffix = (this.activeTab === 'laporan' ? this.reportPlatform : this.filterPlatform);
+    const safeName = platSuffix === 'Semua' ? 'Semua' : platSuffix.replace(/[^a-zA-Z0-9]/g, '_');
+
+    const headers = ['NO', 'TANGGAL', 'JUDUL KONTEN', 'SOSIALISASI/PROMOSI', 'PLATFORM', 'TANGGAL UPLOAD', 'PIC', 'KETERANGAN'];
+    const rows = list.map((p, idx) => [
+      idx + 1,
+      p.tanggal_upload,
+      p.judul,
+      p.kategori || 'Promosi',
+      p.platform,
+      p.tanggal_upload,
+      p.pic,
+      `${p.views_reach} views | ${p.url}`
+    ]);
+    window.AdmisiUtils.exportCSV(`Rekap_Link_${safeName}_Admisi.csv`, headers, rows);
+    window.AdmisiApp.toast(`File Rekap_Link_${safeName}_Admisi.csv berhasil diunduh.`, 'success');
   }
 };

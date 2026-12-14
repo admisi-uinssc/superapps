@@ -835,6 +835,7 @@ window.AdmisiStore = (function () {
     const item = {
       id: 'prm-' + Date.now(),
       judul: payload.judul.trim(),
+      kategori: payload.kategori || 'Promosi',
       url: payload.url.trim(),
       platform: payload.platform,
       tanggal_upload: payload.tanggal_upload,

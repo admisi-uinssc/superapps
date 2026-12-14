@@ -285,6 +285,7 @@ window.AdmisiData = {
       {
         id: 'prm-1',
         judul: 'Reels Recap Keseruan Roadshow Cirebon',
+        kategori: 'Sosialisasi',
         url: 'https://www.instagram.com/reel/example-roadshow-2026',
         platform: 'Instagram',
         tanggal_upload: '2026-11-20',
@@ -295,6 +296,7 @@ window.AdmisiData = {
       {
         id: 'prm-2',
         judul: 'POV Kunjungan Kampus & Tour Lab AI',
+        kategori: 'Promosi',
         url: 'https://www.tiktok.com/@admisi/video/740123456',
         platform: 'TikTok',
         tanggal_upload: '2026-12-03',
@@ -305,6 +307,7 @@ window.AdmisiData = {
       {
         id: 'prm-3',
         judul: 'Profil Kampus & Testimoni Penerima Beasiswa 2026',
+        kategori: 'Promosi',
         url: 'https://www.youtube.com/watch?v=admisi2026',
         platform: 'YouTube',
         tanggal_upload: '2026-11-28',
@@ -315,6 +318,7 @@ window.AdmisiData = {
       {
         id: 'prm-4',
         judul: 'Liputan Media: Antusiasme Siswa Cirebon di Edufair PMB',
+        kategori: 'Sosialisasi',
         url: 'https://portalberita.id/edufair-pmb-cirebon-2026',
         platform: 'Portal Berita',
         tanggal_upload: '2026-11-21',
@@ -325,6 +329,7 @@ window.AdmisiData = {
       {
         id: 'prm-5',
         judul: 'Landing Page Pendaftaran Beasiswa Jalur Rapor',
+        kategori: 'Promosi',
         url: 'https://pmb.kampus.ac.id/beasiswa-rapor',
         platform: 'Website / Landing Page',
         tanggal_upload: '2026-11-06',
@@ -335,6 +340,7 @@ window.AdmisiData = {
       {
         id: 'prm-6',
         judul: 'Arsip Foto & Video Raw Roadshow Cirebon (GDrive)',
+        kategori: 'Sosialisasi',
         url: 'https://drive.google.com/drive/folders/roadshow-cirebon-2026',
         platform: 'Dokumentasi GDrive',
         tanggal_upload: '2026-11-19',
