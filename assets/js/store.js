@@ -417,8 +417,59 @@ window.AdmisiStore = (function () {
     if (db.audit_logs.length > 200) db.audit_logs.length = 200;
   }
 
+  function syncFileToGoogleDrive(file, folder = 'umum') {
+    const webhookUrl = (db.unit_settings && db.unit_settings.gdrive_webhook_url || '').trim();
+    if (!webhookUrl || !file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const resultStr = String(reader.result || '');
+        const base64 = resultStr.includes(',') ? resultStr.split(',')[1] : resultStr;
+        fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            folder,
+            fileName: `${new Date().toISOString().slice(0, 10)}_${file.name}`,
+            mimeType: file.type || 'application/octet-stream',
+            base64
+          })
+        }).catch((err) => console.warn('Google Drive sync warning:', err));
+      } catch (e) {
+        console.warn('Google Drive sync encode warning:', e);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function backupJsonToGoogleDrive() {
+    const webhookUrl = (db.unit_settings && db.unit_settings.gdrive_webhook_url || '').trim();
+    if (!webhookUrl) {
+      return { ok: false, message: 'URL Google Apps Script belum diisi di Pengaturan.' };
+    }
+    try {
+      const payload = JSON.stringify({ exported_at: new Date().toISOString(), app: 'Admisi Superapps UINSSC', ...db }, null, 2);
+      const base64 = btoa(unescape(encodeURIComponent(payload)));
+      const dateStr = new Date().toISOString().slice(0, 10);
+      await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          folder: 'backup_database',
+          fileName: `Backup_Admisi_Superapps_${dateStr}.json`,
+          mimeType: 'application/json',
+          base64
+        })
+      });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, message: 'Gagal mengirim backup ke Google Drive: ' + err.message };
+    }
+  }
+
   async function uploadAttachment(file, folder = 'umum') {
     if (!file) return { ok: true, nama: '', data: '' };
+    syncFileToGoogleDrive(file, folder);
     if (isFirebaseConfigured() && typeof firebase.storage === 'function') {
       if (file.size > 10 * 1024 * 1024) {
         return { ok: false, message: 'Ukuran berkas maksimal 10 MB untuk Firebase Storage.' };
@@ -1033,7 +1084,8 @@ window.AdmisiStore = (function () {
       ppk: Array.isArray(payload.ppk) ? payload.ppk : db.unit_settings.ppk,
       spi: Array.isArray(payload.spi) ? payload.spi : db.unit_settings.spi,
       operator: Array.isArray(payload.operator) ? payload.operator : db.unit_settings.operator,
-      penanggung_jawab: Array.isArray(payload.penanggung_jawab) ? payload.penanggung_jawab : db.unit_settings.penanggung_jawab
+      penanggung_jawab: Array.isArray(payload.penanggung_jawab) ? payload.penanggung_jawab : db.unit_settings.penanggung_jawab,
+      gdrive_webhook_url: (payload.gdrive_webhook_url !== undefined ? String(payload.gdrive_webhook_url) : (db.unit_settings.gdrive_webhook_url || '')).trim()
     };
     pushNotification('Pengaturan Unit Disimpan', `Profil & personel ${db.unit_settings.nama_unit} diperbarui.`, 'pengaturan');
     save();
@@ -1234,6 +1286,7 @@ window.AdmisiStore = (function () {
     deletePmbRow,
     importPmbBatch,
     copyPmbProdiToYear,
-    restoreDatabaseJSON
+    restoreDatabaseJSON,
+    backupJsonToGoogleDrive
   };
 })();

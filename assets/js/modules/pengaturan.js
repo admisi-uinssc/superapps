@@ -82,6 +82,11 @@ window.AdmisiModules.pengaturan = {
                     <input type="text" value="${escapeHtml(s.pimpinan_unit)}" oninput="AdmisiModules.pengaturan.updateField('pimpinan_unit', this.value)" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
                   </div>
                 </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">URL Google Drive Auto-Sync (Apps Script)</label>
+                  <input type="url" value="${escapeHtml(s.gdrive_webhook_url || '')}" oninput="AdmisiModules.pengaturan.updateField('gdrive_webhook_url', this.value)" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-mono" />
+                  <p class="text-[10px] text-slate-400 mt-1">Setiap berkas yang di-upload otomatis tersimpan ke Google Drive jika URL ini diisi &amp; disimpan.</p>
+                </div>
               </div>
             ` : `
               <div class="mt-5 p-3 rounded-xl bg-slate-50 border border-slate-100 text-[11px] text-slate-400 text-left">
@@ -237,6 +242,9 @@ window.AdmisiModules.pengaturan = {
               <p class="text-xs text-slate-500 mt-0.5">Unduh cadangan seluruh data aplikasi (RKKL, RAB, Persuratan, Promosi, Pengunjung, PMB, User) atau pulihkan dari file backup.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="AdmisiModules.pengaturan.backupToGoogleDrive()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-brands fa-google-drive mr-1.5"></i>Backup ke Google Drive
+              </button>
               <button type="button" onclick="AdmisiModules.pengaturan.downloadBackupJSON()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-download mr-1.5"></i>Download Backup (.json)
               </button>
@@ -308,6 +316,15 @@ window.AdmisiModules.pengaturan = {
     this.initDraft();
     window.AdmisiApp.toast('Pengaturan Unit Kerja & Pejabat berhasil disimpan.', 'success');
     window.AdmisiApp.refreshAll();
+  },
+
+  async backupToGoogleDrive() {
+    const res = await window.AdmisiStore.backupJsonToGoogleDrive();
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Backup JSON berhasil dikirim ke Google Drive!', 'success');
   },
 
   downloadBackupJSON() {
