@@ -678,9 +678,14 @@ window.AdmisiModules.keuangan = {
                       </td>
                       <td class="py-3.5 text-right whitespace-nowrap print:hidden">
                         <div class="inline-flex items-center gap-1.5">
-                          <button onclick="AdmisiModules.keuangan.openKegiatanDetailModal('${k.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer">
+                          <button onclick="AdmisiModules.keuangan.openKegiatanDetailModal('${k.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer">
                             <i class="fa-regular fa-eye mr-1"></i>Detail
                           </button>
+                          ${roleCfg.canEdit ? `
+                            <button onclick="AdmisiModules.keuangan.openEditKegiatanModal('${k.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold cursor-pointer" title="Edit Kegiatan &amp; RAB">
+                              <i class="fa-solid fa-pen-to-square mr-1"></i>Edit
+                            </button>
+                          ` : ''}
                           ${roleCfg.canDelete ? `
                             <button onclick="AdmisiModules.keuangan.deleteKegiatan('${k.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-semibold cursor-pointer" title="Hapus Kegiatan">
                               <i class="fa-solid fa-trash-can mr-1"></i>Hapus
@@ -841,6 +846,11 @@ window.AdmisiModules.keuangan = {
                 <i class="fa-solid fa-receipt mr-1"></i>Catat / Update LPJ
               </button>
             ` : ''}
+            ${roleCfg.canEdit ? `
+              <button onclick="AdmisiApp.closeModal(); AdmisiModules.keuangan.openEditKegiatanModal('${k.id}');" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-pen-to-square mr-1"></i>Edit
+              </button>
+            ` : ''}
             ${roleCfg.canDelete ? `
               <button onclick="AdmisiApp.closeModal(); AdmisiModules.keuangan.deleteKegiatan('${k.id}');" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-trash-can mr-1"></i>Hapus
@@ -973,6 +983,113 @@ window.AdmisiModules.keuangan = {
     }
     window.AdmisiApp.closeModal();
     window.AdmisiApp.toast('Pengajuan kegiatan & RAB berhasil dikirim.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  openEditKegiatanModal(id) {
+    const db = window.AdmisiStore.getDB();
+    const k = db.kegiatan_rab.find((x) => x.id === id);
+    if (!k) return;
+    const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+    const unit = db.unit_settings || {};
+    const picSuggestions = [...(unit.operator || []), ...(unit.penanggung_jawab || [])];
+
+    const body = `
+      <form onsubmit="AdmisiModules.keuangan.submitEditKegiatan(event, '${k.id}')" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Pengajuan</label>
+            <input name="nomor_pengajuan" value="${escapeHtml(k.nomor_pengajuan || k.id)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-indigo-700" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Fase Kegiatan</label>
+            <select name="fase" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              ${['Pra-Kegiatan', 'Pelaksanaan', 'Pencairan / LPJ', 'Selesai', 'Dibatalkan'].map((opt) =>
+                `<option value="${opt}" ${(k.fase || 'Pra-Kegiatan') === opt ? 'selected' : ''}>${opt}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Pos Anggaran RKKL</label>
+          <select name="rkkl_id" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+            ${db.master_rkkl.map((r) => {
+              const m = window.AdmisiStore.getRkklMetrics(r.id);
+              return `<option value="${r.id}" ${k.rkkl_id === r.id ? 'selected' : ''}>${escapeHtml(r.kode_akun)} - ${escapeHtml(r.nama_akun)} (Sisa: ${formatRupiah(m.sisaPagu)})</option>`;
+            }).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kegiatan</label>
+          <input name="nama_kegiatan" value="${escapeHtml(k.nama_kegiatan)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tgl Pelaksanaan / Pengajuan</label>
+            <input name="tanggal_pelaksanaan" type="date" value="${escapeHtml(k.tanggal_pelaksanaan)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">PIC Kegiatan</label>
+            <input name="pic" list="edit-pic-suggestions" value="${escapeHtml(k.pic)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <datalist id="edit-pic-suggestions">
+              ${picSuggestions.map((p) => `<option value="${escapeHtml(p)}">`).join('')}
+            </datalist>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Rincian RAB</label>
+          <textarea name="rincian_rab" rows="2" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">${escapeHtml(k.rincian_rab)}</textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nominal RAB (Rp)</label>
+            <input name="nominal_rab" type="number" min="10000" value="${Number(k.nominal_rab) || 0}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Status Approval</label>
+            <select name="status_approval" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              ${['Menunggu Persetujuan', 'Disetujui', 'Revisi / Ditolak'].map((st) =>
+                `<option value="${st}" ${k.status_approval === st ? 'selected' : ''}>${st}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Ganti / Upload Berkas Pengajuan (Opsional, maks 400 KB)</label>
+          <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700" />
+          ${k.berkas_pengajuan_nama ? `<div class="text-[11px] text-emerald-600 mt-1">Berkas saat ini: ${escapeHtml(k.berkas_pengajuan_nama)}</div>` : ''}
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Simpan Perubahan</button>
+        </div>
+      </form>
+    `;
+    window.AdmisiApp.openModal(`Edit Kegiatan ${k.nomor_pengajuan || ''}`, body);
+  },
+
+  async submitEditKegiatan(e, id) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const fileInput = e.target.querySelector('input[name="berkas_file"]');
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+    const attach = await window.AdmisiUtils.readFileForAttachment(file);
+    if (!attach.ok) {
+      window.AdmisiApp.toast(attach.message, 'error');
+      return;
+    }
+    const payload = Object.fromEntries(fd.entries());
+    if (attach.nama) {
+      payload.berkas_pengajuan_nama = attach.nama;
+      payload.berkas_pengajuan_data = attach.data;
+    }
+    const res = window.AdmisiStore.updateKegiatanRAB(id, payload);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Kegiatan & RAB berhasil diperbarui.', 'success');
     window.AdmisiApp.refreshAll();
   },
 

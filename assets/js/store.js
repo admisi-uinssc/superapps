@@ -532,6 +532,50 @@ window.AdmisiStore = (function () {
     return { ok: true };
   }
 
+  function updateKegiatanRAB(id, payload) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit kegiatan & RAB.' };
+    }
+    const keg = db.kegiatan_rab.find((k) => k.id === id);
+    if (!keg) return { ok: false, message: 'Kegiatan tidak ditemukan.' };
+
+    const nominal = Number(payload.nominal_rab) || 0;
+    if (nominal <= 0) {
+      return { ok: false, message: 'Nominal RAB harus lebih besar dari Rp 0.' };
+    }
+
+    const oldContrib = (keg.status_approval === 'Disetujui' && keg.rkkl_id === payload.rkkl_id)
+      ? (Number(keg.nominal_realisasi) > 0 ? Number(keg.nominal_realisasi) : Number(keg.nominal_rab))
+      : 0;
+    const metrics = getRkklMetrics(payload.rkkl_id);
+    const availablePagu = metrics.sisaPagu + oldContrib;
+
+    if (nominal > availablePagu) {
+      return {
+        ok: false,
+        message: `Gagal menyimpan! Nominal RAB (${window.AdmisiUtils.formatRupiah(nominal)}) melebihi Sisa Pagu (${window.AdmisiUtils.formatRupiah(availablePagu)}).`
+      };
+    }
+
+    keg.nomor_pengajuan = (payload.nomor_pengajuan || keg.nomor_pengajuan).trim();
+    keg.rkkl_id = payload.rkkl_id;
+    keg.nama_kegiatan = (payload.nama_kegiatan || '').trim();
+    keg.tanggal_pelaksanaan = payload.tanggal_pelaksanaan || keg.tanggal_pelaksanaan;
+    keg.pic = (payload.pic || '').trim();
+    keg.rincian_rab = (payload.rincian_rab || '').trim();
+    keg.nominal_rab = nominal;
+    if (payload.status_approval) keg.status_approval = payload.status_approval;
+    if (payload.fase) keg.fase = payload.fase;
+    if (payload.berkas_pengajuan_nama) {
+      keg.berkas_pengajuan_nama = payload.berkas_pengajuan_nama;
+      keg.berkas_pengajuan_data = payload.berkas_pengajuan_data || '';
+    }
+
+    pushNotification('Kegiatan Diperbarui', `${keg.nomor_pengajuan} - ${keg.nama_kegiatan}`, 'keuangan');
+    save();
+    return { ok: true, data: keg };
+  }
+
   function deleteKegiatanRAB(id) {
     if (!isSuperAdmin()) {
       return { ok: false, message: 'Hanya Super Admin yang dapat menghapus kegiatan.' };
@@ -774,6 +818,7 @@ window.AdmisiStore = (function () {
     saveRkklComponents,
     deleteMasterRkkl,
     addKegiatanRAB,
+    updateKegiatanRAB,
     updateKegiatanStatus,
     recordLPJ,
     deleteKegiatanRAB,
