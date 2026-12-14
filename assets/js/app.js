@@ -28,8 +28,8 @@ window.AdmisiApp = (function () {
       subtitle: 'Kumpulan Nomor WhatsApp Pengunjung Terdaftar untuk Share Informasi Bersamaan'
     },
     pmb: {
-      title: 'Rekap PMB 2026 & Perbandingan 2027',
-      subtitle: 'SPAN-PTKIN, UM-PTKIN & SPMB Mandiri per Prodi beserta Impor Excel'
+      title: 'Rekap PMB',
+      subtitle: 'Rekap SPAN-PTKIN, UM-PTKIN & SPMB Mandiri per Prodi, Kategori Tahun & Perbandingan'
     },
     kalender: {
       title: 'Kalender Kegiatan Terintegrasi',

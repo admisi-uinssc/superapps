@@ -1,13 +1,19 @@
 window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.pmb = {
-  activeTab: '2026', // '2026' | '2027' | 'compare'
+  activeTab: 'data', // 'data' | 'compare'
+  selectedYear: 2026,
   jalurFilter: 'all', // 'all' | 'span' | 'um' | 'mandiri'
   searchQuery: '',
   compareTrendFilter: 'all', // 'all' | 'up' | 'down'
 
   setTab(tab) {
     this.activeTab = tab;
+    this.render();
+  },
+
+  setYear(yr) {
+    this.selectedYear = Number(yr) || 2026;
     this.render();
   },
 
@@ -51,8 +57,7 @@ window.AdmisiModules.pmb = {
 
   render() {
     const tabs = [
-      { id: '2026', label: 'Rekap PMB 2026', icon: 'fa-table' },
-      { id: '2027', label: 'Rekap PMB 2027', icon: 'fa-calendar-plus' },
+      { id: 'data', label: 'Data Rekap PMB', icon: 'fa-table' },
       { id: 'compare', label: 'Perbandingan 2026 vs 2027', icon: 'fa-chart-line' }
     ];
 
@@ -60,7 +65,7 @@ window.AdmisiModules.pmb = {
       <div class="space-y-5">
         <!-- Sub-tabs Navigation -->
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 print:hidden">
-          <div class="flex flex-wrap gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             ${tabs.map((t) => `
               <button onclick="AdmisiModules.pmb.setTab('${t.id}')" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
                 this.activeTab === t.id
@@ -71,6 +76,14 @@ window.AdmisiModules.pmb = {
                 <span>${t.label}</span>
               </button>
             `).join('')}
+            ${this.activeTab === 'data' ? `
+              <div class="flex items-center gap-1.5 ml-1 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
+                <span class="text-[11px] font-bold text-slate-500">Kategori Tahun:</span>
+                <select onchange="AdmisiModules.pmb.setYear(this.value)" class="text-xs font-extrabold text-indigo-700 bg-transparent focus:outline-none cursor-pointer">
+                  ${[2026, 2027, 2028].map((yr) => `<option value="${yr}" ${this.selectedYear === yr ? 'selected' : ''}>PMB ${yr}</option>`).join('')}
+                </select>
+              </div>
+            ` : ''}
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button onclick="AdmisiModules.pmb.downloadExcelTemplate()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
@@ -84,7 +97,7 @@ window.AdmisiModules.pmb = {
         </div>
 
         <div>
-          ${this.activeTab === 'compare' ? this.renderCompareTab() : this.renderYearTab(Number(this.activeTab))}
+          ${this.activeTab === 'compare' ? this.renderCompareTab() : this.renderYearTab(this.selectedYear)}
         </div>
       </div>
     `;
@@ -606,7 +619,7 @@ window.AdmisiModules.pmb = {
   },
 
   downloadExcelTemplate() {
-    const targetYear = this.activeTab === '2027' ? 2027 : 2026;
+    const targetYear = this.selectedYear || 2026;
     const rows = this.getYearRows(targetYear);
     const headers = [
       'No', 'ID.Prodi', 'Prodi', 'Kuota PMB',
@@ -639,7 +652,7 @@ window.AdmisiModules.pmb = {
       window.AdmisiApp.toast('Library Excel (SheetJS) belum termuat.', 'error');
       return;
     }
-    const targetYear = this.activeTab === '2027' ? 2027 : 2026;
+    const targetYear = this.selectedYear || 2026;
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
