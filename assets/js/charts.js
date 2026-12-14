@@ -45,6 +45,10 @@ window.AdmisiCharts = (function () {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false
+        },
         plugins: {
           legend: {
             position: 'top',
@@ -52,7 +56,16 @@ window.AdmisiCharts = (function () {
           },
           tooltip: {
             callbacks: {
-              label: (ctx) => `${ctx.dataset.label}: Rp ${ctx.raw} Jt`
+              title: (items) => {
+                const idx = items && items[0] ? items[0].dataIndex : -1;
+                const r = db.master_rkkl[idx];
+                return r ? `${r.kode_akun} — ${r.nama_akun}` : '';
+              },
+              label: (ctx) => {
+                const rp = Math.round((Number(ctx.raw) || 0) * 1000000);
+                const cleanLabel = ctx.dataset.label.replace(' (Juta Rp)', '');
+                return `${cleanLabel}: ${window.AdmisiUtils.formatRupiah(rp)}`;
+              }
             }
           }
         },
@@ -305,7 +318,11 @@ window.AdmisiCharts = (function () {
           },
           tooltip: {
             callbacks: {
-              label: (ctx) => `${ctx.label}: ${window.AdmisiUtils.formatRupiah(ctx.raw)}`
+              label: (ctx) => {
+                const r = db.master_rkkl[ctx.dataIndex];
+                const title = r ? `${r.kode_akun} — ${r.nama_akun}` : ctx.label;
+                return `${title}: ${window.AdmisiUtils.formatRupiah(ctx.raw)}`;
+              }
             }
           }
         }
@@ -345,7 +362,11 @@ window.AdmisiCharts = (function () {
           },
           tooltip: {
             callbacks: {
-              label: (ctx) => `${ctx.label}: ${window.AdmisiUtils.formatRupiah(ctx.raw)}`
+              label: (ctx) => {
+                const r = db.master_rkkl[ctx.dataIndex];
+                const title = r ? `${r.kode_akun} — ${r.nama_akun}` : ctx.label;
+                return `${title}: ${window.AdmisiUtils.formatRupiah(ctx.raw)}`;
+              }
             }
           }
         }
