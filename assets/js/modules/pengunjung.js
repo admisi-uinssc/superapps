@@ -299,6 +299,7 @@ window.AdmisiModules.pengunjung = {
             <thead>
               <tr class="bg-slate-50 text-slate-900 font-bold text-center">
                 <th class="border border-slate-800 px-2.5 py-2 w-12">NO</th>
+                <th class="border border-slate-800 px-3 py-2">TANGGAL</th>
                 <th class="border border-slate-800 px-3 py-2">NAMA</th>
                 <th class="border border-slate-800 px-3 py-2">ALAMAT/ASAL</th>
                 <th class="border border-slate-800 px-3 py-2">KEPERLUAN/SUMBER</th>
@@ -309,11 +310,12 @@ window.AdmisiModules.pengunjung = {
             <tbody>
               ${visitors.length === 0 ? `
                 <tr>
-                  <td colspan="6" class="border border-slate-800 px-3 py-6 text-center text-slate-400 italic">Belum ada data pengunjung.</td>
+                  <td colspan="7" class="border border-slate-800 px-3 py-6 text-center text-slate-400 italic">Belum ada data pengunjung.</td>
                 </tr>
               ` : visitors.map((v, idx) => `
                 <tr class="hover:bg-slate-50/70">
                   <td class="border border-slate-800 px-2.5 py-2 text-center font-medium text-slate-800">${idx + 1}</td>
+                  <td class="border border-slate-800 px-3 py-2 text-slate-800 whitespace-nowrap">${escapeHtml(v.tanggal_kunjungan)}</td>
                   <td class="border border-slate-800 px-3 py-2 font-semibold text-slate-900">${escapeHtml(v.nama_lengkap)}</td>
                   <td class="border border-slate-800 px-3 py-2 text-slate-800">${escapeHtml(v.asal_sekolah)}${v.kota ? `, ${escapeHtml(v.kota)}` : ''}</td>
                   <td class="border border-slate-800 px-3 py-2 text-slate-800">${escapeHtml(v.keperluan)} / ${escapeHtml(v.sumber_informasi)}</td>
@@ -365,9 +367,10 @@ window.AdmisiModules.pengunjung = {
 
   exportCSV() {
     const db = window.AdmisiStore.getDB();
-    const headers = ['NO', 'NAMA', 'ALAMAT/ASAL', 'KEPERLUAN/SUMBER', 'STATUS/PROSPEK', 'NO.WA'];
+    const headers = ['NO', 'TANGGAL', 'NAMA', 'ALAMAT/ASAL', 'KEPERLUAN/SUMBER', 'STATUS/PROSPEK', 'NO.WA'];
     const rows = db.pengunjung_admisi.map((v, idx) => [
       idx + 1,
+      v.tanggal_kunjungan,
       v.nama_lengkap,
       `${v.asal_sekolah}${v.kota ? ', ' + v.kota : ''}`,
       `${v.keperluan} / ${v.sumber_informasi}`,
