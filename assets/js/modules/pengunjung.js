@@ -212,15 +212,15 @@ window.AdmisiModules.pengunjung = {
               <p class="text-xs text-slate-500">Ringkasan distribusi sumber informasi, keperluan kunjungan, dan status prospek</p>
             </div>
             <div class="flex items-center gap-2 print:hidden">
-              <button onclick="window.print()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-print mr-1"></i>Cetak
+              <button onclick="AdmisiModules.pengunjung.printOfficialReport()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-print mr-1"></i>Cetak Buku Tamu
               </button>
               <button onclick="AdmisiModules.pengunjung.exportCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-file-csv mr-1"></i>Ekspor CSV
               </button>
             </div>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs mb-6 print:hidden">
             <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
               <div class="font-bold text-slate-800 mb-2">Berdasarkan Status Prospek</div>
               <div class="space-y-1.5">
@@ -255,6 +255,9 @@ window.AdmisiModules.pengunjung = {
               </div>
             </div>
           </div>
+
+          <!-- Template Resmi Buku Tamu / Daftar Pengunjung -->
+          ${this.buildOfficialTableHtml()}
         </div>
       </div>
     `;
@@ -276,11 +279,100 @@ window.AdmisiModules.pengunjung = {
     window.AdmisiApp.refreshAll();
   },
 
+  buildOfficialTableHtml() {
+    const db = window.AdmisiStore.getDB();
+    const unit = db.unit_settings || {};
+    const namaUnit = (unit.nama_unit || 'PUSAT ADMISI DAN PROMOSI').toUpperCase();
+    const instansi = (unit.instansi || 'UIN SIBER SYEKH NURJATI CIREBON').toUpperCase();
+    const visitors = db.pengunjung_admisi || [];
+    const { escapeHtml } = window.AdmisiUtils;
+
+    return `
+      <div class="bg-white p-4 sm:p-6 border border-slate-200 rounded-2xl">
+        <div class="text-center mb-4 leading-snug">
+          <div class="text-sm font-extrabold text-slate-900 tracking-wide uppercase">BUKU TAMU/DAFTAR PENGUNJUNG</div>
+          <div class="text-xs font-bold text-slate-800 uppercase">${escapeHtml(namaUnit)}</div>
+          <div class="text-xs font-bold text-slate-800 uppercase">${escapeHtml(instansi)}</div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-800 text-xs">
+            <thead>
+              <tr class="bg-slate-50 text-slate-900 font-bold text-center">
+                <th class="border border-slate-800 px-2.5 py-2 w-12">NO</th>
+                <th class="border border-slate-800 px-3 py-2">NAMA</th>
+                <th class="border border-slate-800 px-3 py-2">ALAMAT/ASAL</th>
+                <th class="border border-slate-800 px-3 py-2">KEPERLUAN/SUMBER</th>
+                <th class="border border-slate-800 px-3 py-2">STATUS/PROSPEK</th>
+                <th class="border border-slate-800 px-3 py-2">NO.WA</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${visitors.length === 0 ? `
+                <tr>
+                  <td colspan="6" class="border border-slate-800 px-3 py-6 text-center text-slate-400 italic">Belum ada data pengunjung.</td>
+                </tr>
+              ` : visitors.map((v, idx) => `
+                <tr class="hover:bg-slate-50/70">
+                  <td class="border border-slate-800 px-2.5 py-2 text-center font-medium text-slate-800">${idx + 1}</td>
+                  <td class="border border-slate-800 px-3 py-2 font-semibold text-slate-900">${escapeHtml(v.nama_lengkap)}</td>
+                  <td class="border border-slate-800 px-3 py-2 text-slate-800">${escapeHtml(v.asal_sekolah)}${v.kota ? `, ${escapeHtml(v.kota)}` : ''}</td>
+                  <td class="border border-slate-800 px-3 py-2 text-slate-800">${escapeHtml(v.keperluan)} / ${escapeHtml(v.sumber_informasi)}</td>
+                  <td class="border border-slate-800 px-3 py-2 text-slate-800">${escapeHtml(v.status_prospek)}</td>
+                  <td class="border border-slate-800 px-3 py-2 text-slate-800 whitespace-nowrap">${escapeHtml(v.nomor_wa)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  },
+
+  printOfficialReport() {
+    const content = this.buildOfficialTableHtml();
+    const w = window.open('', '_blank', 'width=960,height=720');
+    if (!w) {
+      window.print();
+      return;
+    }
+    w.document.write(`
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Cetak Buku Tamu / Daftar Pengunjung</title>
+        <style>
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 24px; }
+          .text-center { text-align: center; }
+          .mb-4 { margin-bottom: 16px; }
+          .uppercase { text-transform: uppercase; }
+          .font-extrabold { font-weight: 800; font-size: 15px; }
+          .font-bold { font-weight: 700; font-size: 13px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
+          th, td { border: 1px solid #1e293b; padding: 6px 8px; text-align: left; }
+          th { background: #f8fafc; text-align: center; font-weight: 700; }
+          td:first-child { text-align: center; width: 36px; }
+          @media print { body { margin: 12px; } }
+        </style>
+      </head>
+      <body>${content}</body>
+      </html>
+    `);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 250);
+  },
+
   exportCSV() {
     const db = window.AdmisiStore.getDB();
-    const headers = ['Tanggal', 'Nama Lengkap', 'No WA', 'Kategori', 'Asal Sekolah', 'Kota', 'Keperluan', 'Sumber Info', 'PIC', 'Status Prospek', 'Catatan'];
-    const rows = db.pengunjung_admisi.map((v) => [
-      v.tanggal_kunjungan, v.nama_lengkap, v.nomor_wa, v.kategori, v.asal_sekolah, v.kota, v.keperluan, v.sumber_informasi, v.petugas_pic, v.status_prospek, v.catatan_konsultasi
+    const headers = ['NO', 'NAMA', 'ALAMAT/ASAL', 'KEPERLUAN/SUMBER', 'STATUS/PROSPEK', 'NO.WA'];
+    const rows = db.pengunjung_admisi.map((v, idx) => [
+      idx + 1,
+      v.nama_lengkap,
+      `${v.asal_sekolah}${v.kota ? ', ' + v.kota : ''}`,
+      `${v.keperluan} / ${v.sumber_informasi}`,
+      v.status_prospek,
+      v.nomor_wa
     ]);
     window.AdmisiUtils.exportCSV('Laporan_Pengunjung_Admisi.csv', headers, rows);
     window.AdmisiApp.toast('File Laporan_Pengunjung_Admisi.csv berhasil diunduh.', 'success');
