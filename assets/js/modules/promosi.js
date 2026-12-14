@@ -177,13 +177,15 @@ window.AdmisiModules.promosi = {
                   <input name="pic" value="Andi Pratama" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
                 </div>
               </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Tautkan Kegiatan RKKL (Opsional)</label>
-                <select name="kegiatan_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
-                  <option value="">-- Non-RKKL / Umum --</option>
-                  ${db.kegiatan_rab.map((k) => `<option value="${k.id}">${escapeHtml(k.nama_kegiatan)}</option>`).join('')}
-                </select>
-              </div>
+              ${window.AdmisiStore.isSuperAdmin() ? `
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tautkan Kegiatan RKKL (Opsional)</label>
+                  <select name="kegiatan_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                    <option value="">-- Non-RKKL / Umum --</option>
+                    ${db.kegiatan_rab.map((k) => `<option value="${k.id}">${escapeHtml(k.nama_kegiatan)}</option>`).join('')}
+                  </select>
+                </div>
+              ` : ''}
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Persiapan</label>
                 <textarea id="jadwal-catatan" name="catatan" rows="2" placeholder="Kebutuhan brosur, tim presenter, konsumsi..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"></textarea>
@@ -428,13 +430,15 @@ window.AdmisiModules.promosi = {
                   <input name="views_reach" type="number" min="0" value="0" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
               </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Tautkan Kegiatan RKKL</label>
-                <select name="kegiatan_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                  <option value="">-- Umum / Non-RKKL --</option>
-                  ${db.kegiatan_rab.map((k) => `<option value="${k.id}">${escapeHtml(k.nama_kegiatan)}</option>`).join('')}
-                </select>
-              </div>
+              ${window.AdmisiStore.isSuperAdmin() ? `
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tautkan Kegiatan RKKL</label>
+                  <select name="kegiatan_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="">-- Umum / Non-RKKL --</option>
+                    ${db.kegiatan_rab.map((k) => `<option value="${k.id}">${escapeHtml(k.nama_kegiatan)}</option>`).join('')}
+                  </select>
+                </div>
+              ` : ''}
               <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
                 <i class="fa-solid fa-bookmark mr-1.5"></i>Arsipkan Link Promosi
               </button>

@@ -37,8 +37,16 @@ window.AdmisiApp = (function () {
     }
   };
 
+  const ADMIN_ALLOWED_ROUTES = ['persuratan', 'promosi', 'pengunjung'];
+
+  function isRouteAllowed(route) {
+    if (window.AdmisiStore.isSuperAdmin()) return true;
+    return ADMIN_ALLOWED_ROUTES.includes(route);
+  }
+
   function navigate(route) {
     if (!ROUTE_META[route]) route = 'dashboard';
+    if (!isRouteAllowed(route)) route = 'persuratan';
     currentRoute = route;
 
     // Update header titles
@@ -153,10 +161,25 @@ window.AdmisiApp = (function () {
   }
 
   function refreshAll() {
+    updateSidebarVisibility();
     updateSidebarBadges();
     updateRoleUI();
     renderNotifications();
+    if (!isRouteAllowed(currentRoute)) {
+      currentRoute = 'persuratan';
+    }
     navigate(currentRoute);
+  }
+
+  function updateSidebarVisibility() {
+    const isSuper = window.AdmisiStore.isSuperAdmin();
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      const nav = btn.dataset.nav;
+      const allowed = isSuper || ADMIN_ALLOWED_ROUTES.includes(nav);
+      btn.classList.toggle('hidden', !allowed);
+    });
+    const sysHeader = document.getElementById('sidebar-sys-header');
+    if (sysHeader) sysHeader.classList.toggle('hidden', !isSuper);
   }
 
   function updateSidebarBadges() {
@@ -249,7 +272,11 @@ window.AdmisiApp = (function () {
 
   function renderNotifications() {
     const db = window.AdmisiStore.getDB();
-    const unread = db.notifications.filter((n) => !n.read).length;
+    const isSuper = window.AdmisiStore.isSuperAdmin();
+    const visibleNotifs = (db.notifications || []).filter(
+      (n) => isSuper || ADMIN_ALLOWED_ROUTES.includes(n.target)
+    );
+    const unread = visibleNotifs.filter((n) => !n.read).length;
     const dot = document.getElementById('notif-dot');
     const list = document.getElementById('notif-list');
 
@@ -260,11 +287,11 @@ window.AdmisiApp = (function () {
     }
 
     if (list) {
-      if (db.notifications.length === 0) {
+      if (visibleNotifs.length === 0) {
         list.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Belum ada notifikasi.</div>`;
         return;
       }
-      list.innerHTML = db.notifications.map((n) => `
+      list.innerHTML = visibleNotifs.map((n) => `
         <div onclick="AdmisiApp.navigate('${n.target}'); AdmisiApp.toggleNotifications();" class="px-4 py-3 hover:bg-slate-50 cursor-pointer flex items-start gap-2.5 ${n.read ? 'opacity-70' : 'bg-indigo-50/30'}">
           <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${n.read ? 'bg-slate-300' : 'bg-indigo-600'}"></span>
           <div class="min-w-0">

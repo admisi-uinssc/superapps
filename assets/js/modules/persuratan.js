@@ -216,13 +216,15 @@ window.AdmisiModules.persuratan = {
               <label class="block text-xs font-semibold text-slate-700 mb-1">Penandatangan</label>
               <input name="penandatangan" value="Kepala Biro Admisi" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Tautkan ke Kegiatan RKKL (Opsional)</label>
-              <select name="kegiatan_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <option value="">-- Tidak Ditautkan --</option>
-                ${db.kegiatan_rab.map((k) => `<option value="${k.id}">${escapeHtml(k.nama_kegiatan)}</option>`).join('')}
-              </select>
-            </div>
+            ${window.AdmisiStore.isSuperAdmin() ? `
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Tautkan ke Kegiatan RKKL (Opsional)</label>
+                <select name="kegiatan_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="">-- Tidak Ditautkan --</option>
+                  ${db.kegiatan_rab.map((k) => `<option value="${k.id}">${escapeHtml(k.nama_kegiatan)}</option>`).join('')}
+                </select>
+              </div>
+            ` : ''}
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Surat (PDF/Gambar, maks 400 KB)</label>
               <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
