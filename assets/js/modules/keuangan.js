@@ -552,6 +552,7 @@ window.AdmisiModules.keuangan = {
 
   renderRabTab() {
     const db = window.AdmisiStore.getDB();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
     const { formatRupiah, escapeHtml } = window.AdmisiUtils;
     const f = this.rabFilters;
 
@@ -676,9 +677,16 @@ window.AdmisiModules.keuangan = {
                         </span>
                       </td>
                       <td class="py-3.5 text-right whitespace-nowrap print:hidden">
-                        <button onclick="AdmisiModules.keuangan.openKegiatanDetailModal('${k.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer">
-                          <i class="fa-regular fa-eye mr-1"></i>Detail
-                        </button>
+                        <div class="inline-flex items-center gap-1.5">
+                          <button onclick="AdmisiModules.keuangan.openKegiatanDetailModal('${k.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer">
+                            <i class="fa-regular fa-eye mr-1"></i>Detail
+                          </button>
+                          ${roleCfg.canDelete ? `
+                            <button onclick="AdmisiModules.keuangan.deleteKegiatan('${k.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-semibold cursor-pointer" title="Hapus Kegiatan">
+                              <i class="fa-solid fa-trash-can mr-1"></i>Hapus
+                            </button>
+                          ` : ''}
+                        </div>
                       </td>
                     </tr>
                   `;
@@ -833,6 +841,11 @@ window.AdmisiModules.keuangan = {
                 <i class="fa-solid fa-receipt mr-1"></i>Catat / Update LPJ
               </button>
             ` : ''}
+            ${roleCfg.canDelete ? `
+              <button onclick="AdmisiApp.closeModal(); AdmisiModules.keuangan.deleteKegiatan('${k.id}');" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-trash-can mr-1"></i>Hapus
+              </button>
+            ` : ''}
           </div>
           <button onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Tutup</button>
         </div>
@@ -960,6 +973,17 @@ window.AdmisiModules.keuangan = {
     }
     window.AdmisiApp.closeModal();
     window.AdmisiApp.toast('Pengajuan kegiatan & RAB berhasil dikirim.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  deleteKegiatan(id) {
+    if (!confirm('Yakin ingin menghapus pengajuan kegiatan ini?')) return;
+    const res = window.AdmisiStore.deleteKegiatanRAB(id);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Kegiatan berhasil dihapus.', 'info');
     window.AdmisiApp.refreshAll();
   },
 

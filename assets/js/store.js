@@ -532,6 +532,18 @@ window.AdmisiStore = (function () {
     return { ok: true };
   }
 
+  function deleteKegiatanRAB(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus kegiatan.' };
+    }
+    const target = db.kegiatan_rab.find((k) => k.id === id);
+    if (!target) return { ok: false, message: 'Kegiatan tidak ditemukan.' };
+    db.kegiatan_rab = db.kegiatan_rab.filter((k) => k.id !== id);
+    pushNotification('Kegiatan Dihapus', `${target.nomor_pengajuan || target.id} - ${target.nama_kegiatan}`, 'keuangan');
+    save();
+    return { ok: true };
+  }
+
   // --- Persuratan ---
   function getNextAgendaNumber() {
     const count = db.surat_masuk.length + 1;
@@ -764,6 +776,7 @@ window.AdmisiStore = (function () {
     addKegiatanRAB,
     updateKegiatanStatus,
     recordLPJ,
+    deleteKegiatanRAB,
     getNextAgendaNumber,
     getNextSuratKeluarNumber,
     addSuratMasuk,
