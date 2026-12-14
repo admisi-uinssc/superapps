@@ -699,22 +699,36 @@ window.AdmisiModules.duta = {
 
         <!-- Camera Face Capture -->
         <div class="space-y-2">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <label class="font-semibold text-slate-700">Rekam Wajah (Kamera Depan) *</label>
-            <button type="button" onclick="AdmisiModules.duta.captureFaceSnapshot()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
-              <i class="fa-solid fa-camera mr-1"></i>Ambil Foto Wajah
-            </button>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="AdmisiModules.duta.startCamera()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold cursor-pointer">
+                <i class="fa-solid fa-rotate-right mr-1"></i>Ulangi Kamera
+              </button>
+              <button type="button" onclick="AdmisiModules.duta.captureFaceSnapshot()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+                <i class="fa-solid fa-camera mr-1"></i>Ambil Foto Wajah
+              </button>
+              <label class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
+                <i class="fa-solid fa-mobile-screen-button mr-1"></i>Kamera HP / Upload Selfie
+                <input type="file" accept="image/*" capture="user" onchange="AdmisiModules.duta.handleFallbackPhoto(event)" class="hidden" />
+              </label>
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div class="rounded-xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center relative">
               <video id="duta-cam-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+              <div id="duta-cam-error" class="hidden absolute inset-0 bg-slate-900/90 text-white p-3 flex flex-col items-center justify-center text-center text-[11px] gap-1.5">
+                <i class="fa-solid fa-video-slash text-amber-400 text-lg"></i>
+                <div class="font-bold">Kamera browser diblokir / tidak ditemukan</div>
+                <div class="text-slate-300">Klik ikon gembok di address bar untuk izinkan Kamera, atau klik <strong>Kamera HP / Upload Selfie</strong>.</div>
+              </div>
               <span class="absolute bottom-1.5 left-2 px-2 py-0.5 rounded bg-black/60 text-white text-[10px]">Live Kamera</span>
             </div>
             <div class="rounded-xl overflow-hidden bg-slate-100 border border-slate-200 aspect-video flex items-center justify-center relative">
               <img id="duta-cam-preview" class="hidden w-full h-full object-cover" />
               <div id="duta-cam-placeholder" class="text-[11px] text-slate-400 text-center px-3">
                 <i class="fa-solid fa-user-check text-xl mb-1 block"></i>
-                Klik <strong>Ambil Foto Wajah</strong> untuk merekam wajah
+                Klik <strong>Ambil Foto Wajah</strong> atau <strong>Kamera HP / Upload Selfie</strong>
               </div>
             </div>
           </div>
@@ -748,8 +762,10 @@ window.AdmisiModules.duta = {
   async startCamera() {
     this.stopCameraStream();
     const video = document.getElementById('duta-cam-video');
+    const errBox = document.getElementById('duta-cam-error');
+    if (errBox) errBox.classList.add('hidden');
     if (!video || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      window.AdmisiApp.toast('Kamera tidak tersedia di browser/perangkat ini.', 'warning');
+      if (errBox) errBox.classList.remove('hidden');
       return;
     }
     try {
@@ -759,7 +775,8 @@ window.AdmisiModules.duta = {
       });
       video.srcObject = this._camStream;
     } catch (err) {
-      window.AdmisiApp.toast('Izin kamera ditolak atau tidak ditemukan: ' + err.message, 'error');
+      if (errBox) errBox.classList.remove('hidden');
+      window.AdmisiApp.toast('Kamera browser diblokir. Gunakan tombol Kamera HP / Upload Selfie atau izinkan kamera.', 'warning');
     }
   },
 
@@ -798,21 +815,15 @@ window.AdmisiModules.duta = {
     );
   },
 
-  captureFaceSnapshot() {
-    const video = document.getElementById('duta-cam-video');
+  drawWatermarkedSnapshot(sourceEl) {
     const preview = document.getElementById('duta-cam-preview');
     const placeholder = document.getElementById('duta-cam-placeholder');
-    if (!video || !video.videoWidth) {
-      window.AdmisiApp.toast('Kamera belum siap. Tunggu sebentar.', 'warning');
-      return;
-    }
     const canvas = document.createElement('canvas');
     canvas.width = 480;
     canvas.height = 360;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(sourceEl, 0, 0, canvas.width, canvas.height);
 
-    // Watermark timestamp & GPS
     ctx.fillStyle = 'rgba(4, 36, 23, 0.72)';
     ctx.fillRect(0, canvas.height - 38, canvas.width, 38);
     ctx.fillStyle = '#ffffff';
@@ -833,6 +844,28 @@ window.AdmisiModules.duta = {
     }
     if (placeholder) placeholder.classList.add('hidden');
     window.AdmisiApp.toast('Foto wajah berhasil direkam!', 'success');
+  },
+
+  captureFaceSnapshot() {
+    const video = document.getElementById('duta-cam-video');
+    if (!video || !video.videoWidth) {
+      window.AdmisiApp.toast('Kamera live belum siap. Gunakan tombol Kamera HP / Upload Selfie.', 'warning');
+      return;
+    }
+    this.drawWatermarkedSnapshot(video);
+  },
+
+  handleFallbackPhoto(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const img = new Image();
+      img.onload = () => this.drawWatermarkedSnapshot(img);
+      img.src = evt.target.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   },
 
   async submitDigitalAbsen(e) {
