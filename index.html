@@ -158,13 +158,13 @@
         <button data-nav="keuangan" onclick="AdmisiApp.navigate('keuangan')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
           <i class="fa-solid fa-wallet w-5 text-center text-base"></i>
           <span class="sidebar-label truncate">Keuangan &amp; RKKL</span>
-          <span id="badge-pending-rab" class="sidebar-label ml-auto px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-300 hidden">0</span>
+          <span id="badge-pending-rab" title="Jumlah pengajuan RAB yang menunggu persetujuan" class="sidebar-label ml-auto px-2 py-0.5 text-[10px] font-bold rounded-full bg-[#042417]/75 text-[#f7dfa4] border border-white/20 hidden">0</span>
         </button>
 
         <button data-nav="persuratan" onclick="AdmisiApp.navigate('persuratan')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
           <i class="fa-solid fa-envelope-open-text w-5 text-center text-base"></i>
           <span class="sidebar-label truncate">Persuratan &amp; Agenda</span>
-          <span id="badge-pending-disposisi" class="sidebar-label ml-auto px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-500/20 text-rose-300 hidden">0</span>
+          <span id="badge-pending-disposisi" title="Jumlah surat masuk yang disposisinya belum selesai" class="sidebar-label ml-auto px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-500/25 text-rose-200 border border-rose-400/30 hidden">0</span>
         </button>
 
         <button data-nav="promosi" onclick="AdmisiApp.navigate('promosi')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
