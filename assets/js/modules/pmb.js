@@ -296,9 +296,11 @@ window.AdmisiModules.pmb = {
                       ${showUm ? renderJalurCells(r.um) : ''}
                       ${showMandiri ? renderJalurCells(r.mandiri) : ''}
                       <td class="border border-slate-200 px-2 py-1.5 text-center print:hidden">
-                        <button onclick="AdmisiModules.pmb.openEditModal(${year}, '${r.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit">
-                          <i class="fa-solid fa-pen-to-square"></i>
-                        </button>
+                        ${roleCfg.canEdit ? `
+                          <button onclick="AdmisiModules.pmb.openEditModal(${year}, '${r.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                          </button>
+                        ` : '<span class="text-[10px] text-slate-400">Read-only</span>'}
                         ${roleCfg.canDelete ? `
                           <button onclick="AdmisiModules.pmb.deleteRow('${r.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus">
                             <i class="fa-solid fa-trash-can"></i>

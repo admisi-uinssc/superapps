@@ -227,6 +227,27 @@ window.AdmisiModules.pengaturan = {
           </div>
         `}
       </div>
+
+      <!-- Backup & Restore Database JSON (Khusus Super Admin) -->
+      ${isAdmin ? `
+        <div class="mt-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Backup &amp; Restore Database (.json)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Unduh cadangan seluruh data aplikasi (RKKL, RAB, Persuratan, Promosi, Pengunjung, PMB, User) atau pulihkan dari file backup.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="AdmisiModules.pengaturan.downloadBackupJSON()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-download mr-1.5"></i>Download Backup (.json)
+              </button>
+              <label class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-upload mr-1.5"></i>Restore Backup (.json)
+                <input type="file" accept=".json,application/json" onchange="AdmisiModules.pengaturan.restoreBackupJSON(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+      ` : ''}
     `;
 
     document.getElementById('main-content').innerHTML = html;
@@ -287,5 +308,51 @@ window.AdmisiModules.pengaturan = {
     this.initDraft();
     window.AdmisiApp.toast('Pengaturan Unit Kerja & Pejabat berhasil disimpan.', 'success');
     window.AdmisiApp.refreshAll();
+  },
+
+  downloadBackupJSON() {
+    const db = window.AdmisiStore.getDB();
+    const payload = {
+      exported_at: new Date().toISOString(),
+      app: 'Admisi Superapps UINSSC',
+      ...db
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateStr = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `Backup_Admisi_Superapps_${dateStr}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    window.AdmisiApp.toast(`Backup_Admisi_Superapps_${dateStr}.json berhasil diunduh.`, 'success');
+  },
+
+  restoreBackupJSON(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!confirm('Restore database akan menimpa data saat ini dengan isi file backup. Lanjutkan?')) {
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const parsed = JSON.parse(evt.target.result);
+        const res = window.AdmisiStore.restoreDatabaseJSON(parsed);
+        if (!res.ok) {
+          window.AdmisiApp.toast(res.message, 'error');
+          return;
+        }
+        window.AdmisiApp.toast('Database berhasil dipulihkan dari file backup!', 'success');
+        window.AdmisiApp.refreshAll();
+      } catch (err) {
+        window.AdmisiApp.toast('File JSON tidak valid: ' + err.message, 'error');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   }
 };

@@ -49,7 +49,7 @@ window.AdmisiApp = (function () {
     }
   };
 
-  const ADMIN_ALLOWED_ROUTES = ['persuratan', 'promosi', 'pengunjung', 'rekapwa'];
+  const ADMIN_ALLOWED_ROUTES = ['persuratan', 'promosi', 'pengunjung', 'rekapwa', 'pmb'];
 
   function isRouteAllowed(route) {
     if (window.AdmisiStore.isSuperAdmin()) return true;
@@ -92,10 +92,115 @@ window.AdmisiApp = (function () {
     }
   }
 
+  function isGuestbookMode() {
+    return new URLSearchParams(window.location.search).get('mode') === 'buku-tamu';
+  }
+
+  function renderGuestbookScreen() {
+    const guestEl = document.getElementById('guestbook-screen');
+    if (!guestEl) return;
+    const today = new Date().toISOString().slice(0, 10);
+    guestEl.innerHTML = `
+      <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-emerald-900/15 overflow-hidden">
+        <div class="bg-gradient-to-r from-[#042417] via-[#065232] to-[#8f661c] p-6 text-white text-center">
+          <img src="assets/img/logo-admisi.png" alt="Logo Admisi" class="w-16 h-16 mx-auto rounded-2xl bg-white p-1.5 shadow-md object-contain mb-3" />
+          <h1 class="text-lg font-extrabold tracking-tight">Buku Tamu Layanan Admisi</h1>
+          <p class="text-xs text-emerald-100 mt-1">Pusat Admisi dan Promosi &bull; UIN Siber Syekh Nurjati Cirebon</p>
+        </div>
+        <form id="guestbook-form" onsubmit="AdmisiApp.submitGuestbook(event)" class="p-6 space-y-3.5 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
+            <input name="nama_lengkap" required placeholder="Contoh: Ahmad Fauzan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Asal Sekolah / Instansi *</label>
+              <input name="asal_sekolah" required placeholder="Contoh: SMAN 1 Cirebon" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Kota / Kabupaten</label>
+              <input name="kota" placeholder="Contoh: Cirebon" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Nomor WhatsApp *</label>
+              <input name="nomor_wa" required placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Tanggal Kunjungan</label>
+              <input name="tanggal_kunjungan" type="date" value="${today}" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Keperluan Kunjungan *</label>
+            <input name="keperluan" required placeholder="Contoh: Konsultasi Jalur PMB / Info UKT / Beasiswa" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Mengetahui Info Dari</label>
+            <select name="sumber_informasi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600">
+              <option value="Instagram">Instagram</option>
+              <option value="TikTok">TikTok</option>
+              <option value="Website Resmi">Website Resmi</option>
+              <option value="Sosialisasi Sekolah">Sosialisasi Sekolah</option>
+              <option value="Teman / Guru BK">Teman / Guru BK</option>
+              <option value="Datang Langsung">Datang Langsung</option>
+            </select>
+          </div>
+          <input type="hidden" name="status_prospek" value="Baru Konsultasi" />
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold text-xs shadow-md transition cursor-pointer">
+            <i class="fa-solid fa-paper-plane mr-1.5"></i>Kirim Data Buku Tamu
+          </button>
+        </form>
+        <div id="guestbook-success" class="hidden p-8 text-center space-y-3">
+          <div class="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl">
+            <i class="fa-solid fa-circle-check"></i>
+          </div>
+          <h2 class="text-base font-extrabold text-slate-900">Terima Kasih! Data Tercatat</h2>
+          <p class="text-xs text-slate-500">Data kunjungan Anda sudah masuk ke sistem Layanan Pusat Admisi &amp; Promosi UINSSC.</p>
+          <button type="button" onclick="AdmisiApp.resetGuestbook()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+            Isi Buku Tamu Lagi
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function submitGuestbook(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    window.AdmisiStore.addPengunjung(Object.fromEntries(fd.entries()));
+    document.getElementById('guestbook-form')?.classList.add('hidden');
+    document.getElementById('guestbook-success')?.classList.remove('hidden');
+  }
+
+  function resetGuestbook() {
+    const form = document.getElementById('guestbook-form');
+    if (form) {
+      form.reset();
+      form.classList.remove('hidden');
+    }
+    document.getElementById('guestbook-success')?.classList.add('hidden');
+  }
+
   function checkAuthAndRender() {
+    const guestScreen = document.getElementById('guestbook-screen');
     const session = window.AdmisiStore.getSession();
     const loginScreen = document.getElementById('login-screen');
     const appShell = document.getElementById('app-shell');
+
+    if (isGuestbookMode()) {
+      if (guestScreen) {
+        guestScreen.classList.remove('hidden');
+        renderGuestbookScreen();
+      }
+      loginScreen.classList.add('hidden');
+      appShell.classList.add('hidden');
+      appShell.classList.remove('flex');
+      return;
+    }
+
+    if (guestScreen) guestScreen.classList.add('hidden');
 
     if (!session) {
       loginScreen.classList.remove('hidden');
@@ -426,6 +531,8 @@ window.AdmisiApp = (function () {
     openModal,
     closeModal,
     toast,
-    resetSimulation
+    resetSimulation,
+    submitGuestbook,
+    resetGuestbook
   };
 })();

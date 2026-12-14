@@ -52,10 +52,16 @@ window.AdmisiModules.persuratan = {
               </button>
             `).join('')}
           </div>
-          <button onclick="AdmisiModules.persuratan.exportCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-2 transition cursor-pointer">
-            <i class="fa-solid fa-file-csv"></i>
-            <span>Ekspor Agenda (CSV)</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="AdmisiModules.persuratan.exportExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-2 transition cursor-pointer">
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Ekspor Excel (.xlsx)</span>
+            </button>
+            <button onclick="AdmisiModules.persuratan.exportCSV()" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold flex items-center gap-2 transition cursor-pointer">
+              <i class="fa-solid fa-file-csv"></i>
+              <span>CSV</span>
+            </button>
+          </div>
         </div>
 
         <div>
@@ -452,8 +458,11 @@ window.AdmisiModules.persuratan = {
               <button onclick="AdmisiModules.persuratan.printOfficialReport('${mode}')" class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-print mr-1.5"></i>Cetak ${mode === 'masuk' ? 'Surat Masuk' : mode === 'keluar' ? 'Surat Keluar' : 'Semua'}
               </button>
-              <button onclick="AdmisiModules.persuratan.exportCSV('${mode}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-file-csv mr-1.5"></i>Ekspor CSV ${mode === 'masuk' ? 'Surat Masuk' : mode === 'keluar' ? 'Surat Keluar' : 'Semua'}
+              <button onclick="AdmisiModules.persuratan.exportExcel('${mode}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-excel mr-1.5"></i>Ekspor Excel ${mode === 'masuk' ? 'Surat Masuk' : mode === 'keluar' ? 'Surat Keluar' : 'Semua'}
+              </button>
+              <button onclick="AdmisiModules.persuratan.exportCSV('${mode}')" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-csv mr-1.5"></i>CSV
               </button>
             </div>
           </div>
@@ -850,5 +859,53 @@ window.AdmisiModules.persuratan = {
     ];
     window.AdmisiUtils.exportCSV('Agenda_Persuratan_Admisi.csv', headers, rows);
     window.AdmisiApp.toast('File Agenda_Persuratan_Admisi.csv berhasil diunduh.', 'success');
+  },
+
+  async exportExcel(mode = 'semua') {
+    const db = window.AdmisiStore.getDB();
+    const masukList = this.filterByDate(db.surat_masuk, 'tanggal_terima');
+    const keluarList = this.filterByDate(db.surat_keluar, 'tanggal_surat');
+    if (mode === 'masuk') {
+      const headers = ['NO', 'NOMOR SURAT', 'INSTANSI/PENGIRIM', 'PERIHAL', 'KETERANGAN'];
+      const rows = masukList.map((s, i) => [
+        i + 1, s.no_surat_asal || s.no_agenda, s.pengirim, s.perihal,
+        `${s.tanggal_terima} • ${s.disposisi_status}${s.disposisi_catatan ? ` (${s.disposisi_catatan})` : ''}`
+      ]);
+      await window.AdmisiUtils.exportStyledExcel({
+        filename: 'Laporan_Surat_Masuk_Admisi.xlsx',
+        sheetName: 'Surat Masuk',
+        title: 'LAPORAN SURAT MASUK',
+        headers, rows, colWidths: [6, 26, 28, 36, 32]
+      });
+      window.AdmisiApp.toast('File Laporan_Surat_Masuk_Admisi.xlsx berhasil diunduh.', 'success');
+      return;
+    }
+    if (mode === 'keluar') {
+      const headers = ['NO', 'NOMOR SURAT', 'TUJUAN', 'PERIHAL', 'KETERANGAN'];
+      const rows = keluarList.map((s, i) => [
+        i + 1, s.nomor_surat, s.tujuan, s.perihal,
+        `${s.tanggal_surat} • ${s.status_kirim} (${s.penandatangan})`
+      ]);
+      await window.AdmisiUtils.exportStyledExcel({
+        filename: 'Laporan_Surat_Keluar_Admisi.xlsx',
+        sheetName: 'Surat Keluar',
+        title: 'LAPORAN SURAT KELUAR',
+        headers, rows, colWidths: [6, 30, 28, 36, 32]
+      });
+      window.AdmisiApp.toast('File Laporan_Surat_Keluar_Admisi.xlsx berhasil diunduh.', 'success');
+      return;
+    }
+    const headers = ['Jenis', 'NO', 'NOMOR SURAT', 'INSTANSI/TUJUAN', 'PERIHAL', 'KETERANGAN'];
+    const rows = [
+      ...masukList.map((s, i) => ['Surat Masuk', i + 1, s.no_surat_asal || s.no_agenda, s.pengirim, s.perihal, `${s.tanggal_terima} • ${s.disposisi_status}`]),
+      ...keluarList.map((s, i) => ['Surat Keluar', i + 1, s.nomor_surat, s.tujuan, s.perihal, `${s.tanggal_surat} • ${s.status_kirim}`])
+    ];
+    await window.AdmisiUtils.exportStyledExcel({
+      filename: 'Agenda_Persuratan_Admisi.xlsx',
+      sheetName: 'Agenda Persuratan',
+      title: 'LAPORAN AGENDA PERSURATAN (SURAT MASUK & KELUAR)',
+      headers, rows, colWidths: [14, 6, 28, 28, 34, 28]
+    });
+    window.AdmisiApp.toast('File Agenda_Persuratan_Admisi.xlsx berhasil diunduh.', 'success');
   }
 };

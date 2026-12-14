@@ -6,6 +6,7 @@ window.AdmisiModules.keuangan = {
     q: '',
     fase: 'Semua',
     status: 'Semua',
+    tracking: 'Semua',
     rkklId: 'Semua',
     limit: 10
   },
@@ -60,9 +61,13 @@ window.AdmisiModules.keuangan = {
               <i class="fa-solid fa-plus"></i>
               <span>Kegiatan Baru</span>
             </button>
-            <button onclick="AdmisiModules.keuangan.exportLRA()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <button onclick="AdmisiModules.keuangan.exportLRAExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Ekspor Excel (.xlsx)</span>
+            </button>
+            <button onclick="AdmisiModules.keuangan.exportLRA()" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
               <i class="fa-solid fa-file-csv"></i>
-              <span>Ekspor CSV</span>
+              <span>CSV</span>
             </button>
           </div>
         </div>
@@ -611,8 +616,10 @@ window.AdmisiModules.keuangan = {
       const matchFase = f.fase === 'Semua' || (k.fase || 'Pra-Kegiatan') === f.fase;
       const stDisplay = this.getStatusDisplay(k).label;
       const matchStatus = f.status === 'Semua' || stDisplay === f.status;
+      const trDisplay = this.getTrackingDisplay(k).label;
+      const matchTracking = !f.tracking || f.tracking === 'Semua' || trDisplay === f.tracking;
       const matchRkkl = f.rkklId === 'Semua' || k.rkkl_id === f.rkklId;
-      return matchQ && matchFase && matchStatus && matchRkkl;
+      return matchQ && matchFase && matchStatus && matchTracking && matchRkkl;
     });
 
     const visibleList = filtered.slice(0, f.limit || 10);
@@ -634,7 +641,7 @@ window.AdmisiModules.keuangan = {
 
         <!-- Filter Bar -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs print:hidden">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <input type="text" value="${escapeHtml(f.q)}" oninput="AdmisiModules.keuangan.setRabFilter('q', this.value)" placeholder="Cari nama / nomor pengajuan..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             <select onchange="AdmisiModules.keuangan.setRabFilter('fase', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
               <option value="Semua" ${f.fase === 'Semua' ? 'selected' : ''}>- Semua Fase -</option>
@@ -646,6 +653,12 @@ window.AdmisiModules.keuangan = {
               <option value="Semua" ${f.status === 'Semua' ? 'selected' : ''}>- Semua Status -</option>
               ${['Menunggu Persetujuan', 'Disetujui untuk Dilaksanakan', 'Disetujui untuk Pencairan', 'Selesai', 'Dibatalkan'].map((opt) =>
                 `<option value="${opt}" ${f.status === opt ? 'selected' : ''}>${opt}</option>`
+              ).join('')}
+            </select>
+            <select onchange="AdmisiModules.keuangan.setRabFilter('tracking', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              <option value="Semua" ${f.tracking === 'Semua' ? 'selected' : ''}>- Semua Tracking Berkas -</option>
+              ${this.TRACKING_STAGES.map((opt) =>
+                `<option value="${opt}" ${f.tracking === opt ? 'selected' : ''}>${opt}</option>`
               ).join('')}
             </select>
             <select onchange="AdmisiModules.keuangan.setRabFilter('rkklId', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
@@ -1590,7 +1603,7 @@ window.AdmisiModules.keuangan = {
   exportLRA() {
     const db = window.AdmisiStore.getDB();
     const list = this.filterByDate(db.kegiatan_rab);
-    const headers = ['Kode Akun', 'Nama Kegiatan', 'PIC', 'Tanggal', 'Status Approval', 'Nominal RAB', 'Realisasi LPJ', 'Varians', 'No Kuitansi LPJ'];
+    const headers = ['Kode Akun', 'Nama Kegiatan', 'PIC', 'Tanggal', 'Status Approval', 'Tracking Berkas', 'Catatan Tracking', 'Nominal RAB', 'Realisasi LPJ', 'Varians', 'No Kuitansi LPJ'];
     const rows = list.map((k) => {
       const rkkl = db.master_rkkl.find((r) => r.id === k.rkkl_id);
       const real = Number(k.nominal_realisasi) || 0;
@@ -1600,13 +1613,56 @@ window.AdmisiModules.keuangan = {
         k.pic,
         k.tanggal_pelaksanaan,
         k.status_approval,
-        k.nominal_rab,
+        this.getTrackingDisplay(k).label,
+        k.catatan_tracking || '-',
+        Number(k.nominal_rab) || 0,
         real,
-        k.nominal_rab - real,
+        (Number(k.nominal_rab) || 0) - real,
         k.nomor_kuitansi_lpj || '-'
       ];
     });
     window.AdmisiUtils.exportCSV('Laporan_Realisasi_Anggaran_RKKL.csv', headers, rows);
     window.AdmisiApp.toast('File Laporan_Realisasi_Anggaran_RKKL.csv berhasil diunduh.', 'success');
+  },
+
+  async exportLRAExcel() {
+    const db = window.AdmisiStore.getDB();
+    const list = this.filterByDate(db.kegiatan_rab);
+    const headers = ['No', 'Kode Akun', 'Nama Kegiatan', 'PIC', 'Tanggal', 'Status Approval', 'Tracking Berkas', 'Catatan Tracking', 'Nominal RAB', 'Realisasi LPJ', 'Varians', 'No Kuitansi LPJ'];
+    let totRab = 0;
+    let totReal = 0;
+    const rows = list.map((k, i) => {
+      const rkkl = db.master_rkkl.find((r) => r.id === k.rkkl_id);
+      const rab = Number(k.nominal_rab) || 0;
+      const real = Number(k.nominal_realisasi) || 0;
+      totRab += rab;
+      totReal += real;
+      return [
+        i + 1,
+        rkkl ? rkkl.kode_akun : '-',
+        k.nama_kegiatan,
+        k.pic,
+        k.tanggal_pelaksanaan,
+        k.status_approval,
+        this.getTrackingDisplay(k).label,
+        k.catatan_tracking || '-',
+        rab,
+        real,
+        rab - real,
+        k.nomor_kuitansi_lpj || '-'
+      ];
+    });
+    const totalRow = ['JUMLAH', '', '', '', '', '', '', '', totRab, totReal, totRab - totReal, ''];
+    await window.AdmisiUtils.exportStyledExcel({
+      filename: 'Laporan_Realisasi_Anggaran_RKKL.xlsx',
+      sheetName: 'Laporan RKKL & RAB',
+      title: 'LAPORAN REALISASI ANGGARAN (RKKL) & TRACKING PENGAJUAN BERKAS',
+      headers,
+      rows,
+      totalRow,
+      numericCols: [8, 9, 10],
+      colWidths: [5, 11, 32, 16, 12, 20, 22, 24, 15, 15, 15, 18]
+    });
+    window.AdmisiApp.toast('File Laporan_Realisasi_Anggaran_RKKL.xlsx (berborder rapi) berhasil diunduh.', 'success');
   }
 };

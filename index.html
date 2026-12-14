@@ -66,11 +66,16 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- ExcelJS (Styled Excel .xlsx Export with Borders) CDN -->
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <!-- QRCode.js CDN (Buku Tamu Mandiri) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 
   <!-- Custom Styles -->
   <link rel="stylesheet" href="assets/css/styles.css" />
 </head>
 <body class="bg-[#f6f8f7] text-slate-800 font-sans antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Guestbook Kiosk Screen (?mode=buku-tamu) -->
+  <div id="guestbook-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#031d13] via-[#063321] to-[#1a2e12]"></div>
 
   <!-- Separated Login Gate (Super Admin vs Admin Biasa) -->
   <div id="login-screen" class="min-h-screen bg-gradient-to-br from-[#031d13] via-[#063321] to-[#1a2e12] flex items-center justify-center p-4 print:hidden relative overflow-hidden">

@@ -21,6 +21,17 @@ window.AdmisiModules.dashboard = {
     const pendingRabs = db.kegiatan_rab.filter((k) => k.status_approval === 'Menunggu Persetujuan');
     const recentVisitors = db.pengunjung_admisi.slice(0, 5);
 
+    const pmbAll = db.pmb_data || [];
+    const pmb26 = pmbAll.filter((r) => Number(r.tahun) === 2026);
+    const pmb27 = pmbAll.filter((r) => Number(r.tahun) === 2027);
+    const sumJalurDaftar = (arr, key) => arr.reduce((s, r) => s + (Number(r[key]?.j_daftar) || 0), 0);
+    const pmb26Kuota = pmb26.reduce((s, r) => s + (Number(r.kuota_pmb) || 0), 0);
+    const pmb26Span = sumJalurDaftar(pmb26, 'span');
+    const pmb26Um = sumJalurDaftar(pmb26, 'um');
+    const pmb26Man = sumJalurDaftar(pmb26, 'mandiri');
+    const pmb26Total = pmb26Span + pmb26Um + pmb26Man;
+    const pmb27Total = sumJalurDaftar(pmb27, 'span') + sumJalurDaftar(pmb27, 'um') + sumJalurDaftar(pmb27, 'mandiri');
+
     const html = `
       <div class="space-y-6">
         <!-- Welcome Banner -->
@@ -235,6 +246,41 @@ window.AdmisiModules.dashboard = {
                   `).join('')}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ringkasan Rekap PMB (2026 vs 2027) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Ringkasan Penerimaan Mahasiswa Baru (PMB)</h3>
+              <p class="text-xs text-slate-500">Rekapitulasi pendaftar SPAN-PTKIN, UM-PTKIN, &amp; SPMB Mandiri (${pmb26.length} Prodi)</p>
+            </div>
+            <button onclick="AdmisiApp.navigate('pmb')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer">
+              Detail Rekap PMB &rarr;
+            </button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-bold uppercase text-slate-400">Kuota PMB 2026</div>
+              <div class="text-lg font-extrabold text-slate-900 mt-1">${formatNumber(pmb26Kuota)}</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-sky-50/70 border border-sky-200">
+              <div class="text-[10px] font-bold uppercase text-sky-700">SPAN-PTKIN 2026</div>
+              <div class="text-lg font-extrabold text-sky-900 mt-1">${formatNumber(pmb26Span)}</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+              <div class="text-[10px] font-bold uppercase text-emerald-700">UM-PTKIN 2026</div>
+              <div class="text-lg font-extrabold text-emerald-900 mt-1">${formatNumber(pmb26Um)}</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+              <div class="text-[10px] font-bold uppercase text-amber-700">SPMB Mandiri 2026</div>
+              <div class="text-lg font-extrabold text-amber-900 mt-1">${formatNumber(pmb26Man)}</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 col-span-2 sm:col-span-1">
+              <div class="text-[10px] font-bold uppercase text-indigo-700">Total 2026 vs 2027</div>
+              <div class="text-lg font-extrabold text-indigo-900 mt-1">${formatNumber(pmb26Total)} <span class="text-xs font-semibold text-slate-500">/ ${formatNumber(pmb27Total)}</span></div>
             </div>
           </div>
         </div>

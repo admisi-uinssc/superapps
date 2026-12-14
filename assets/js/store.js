@@ -1160,6 +1160,26 @@ window.AdmisiStore = (function () {
     return { ok: true, added };
   }
 
+  function restoreDatabaseJSON(parsed) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat melakukan restore database.' };
+    }
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.master_rkkl)) {
+      return { ok: false, message: 'Format file backup JSON tidak valid.' };
+    }
+    const base = cloneInitial();
+    COLLECTION_KEYS.forEach((key) => {
+      if (parsed[key] !== undefined) {
+        db[key] = parsed[key];
+      } else if (db[key] === undefined) {
+        db[key] = base[key];
+      }
+    });
+    pushNotification('Restore Database Berhasil', 'Seluruh data aplikasi berhasil dipulihkan dari file backup.', 'pengaturan');
+    save();
+    return { ok: true };
+  }
+
   return {
     getDB,
     initCloudSync,
@@ -1213,6 +1233,7 @@ window.AdmisiStore = (function () {
     upsertPmbRow,
     deletePmbRow,
     importPmbBatch,
-    copyPmbProdiToYear
+    copyPmbProdiToYear,
+    restoreDatabaseJSON
   };
 })();

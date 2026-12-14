@@ -692,5 +692,115 @@ window.AdmisiUtils = {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  },
+
+  async exportStyledExcel({ filename, sheetName = 'Laporan', title, subtitle = 'PUSAT ADMISI DAN PROMOSI • UIN SIBER SYEKH NURJATI CIREBON', headers, rows, colWidths, totalRow, numericCols = [] }) {
+    if (typeof ExcelJS === 'undefined') {
+      const csvName = filename.replace(/\.xlsx$/i, '.csv');
+      this.exportCSV(csvName, headers, rows);
+      return;
+    }
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet(sheetName, {
+      pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+    });
+    const totalCols = headers.length;
+    const thinBorder = {
+      top: { style: 'thin', color: { argb: 'FF334155' } },
+      left: { style: 'thin', color: { argb: 'FF334155' } },
+      bottom: { style: 'thin', color: { argb: 'FF334155' } },
+      right: { style: 'thin', color: { argb: 'FF334155' } }
+    };
+
+    let startRow = 1;
+    if (title) {
+      ws.addRow([title]);
+      ws.mergeCells(1, 1, 1, totalCols);
+      ws.getCell(1, 1).font = { name: 'Arial', size: 13, bold: true, color: { argb: 'FF0F172A' } };
+      ws.getCell(1, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+      startRow = 2;
+    }
+    if (subtitle) {
+      ws.addRow([subtitle]);
+      ws.mergeCells(startRow, 1, startRow, totalCols);
+      ws.getCell(startRow, 1).font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF334155' } };
+      ws.getCell(startRow, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+      startRow++;
+    }
+    if (title || subtitle) {
+      ws.addRow([]);
+    }
+
+    const headerRow = ws.addRow(headers);
+    headerRow.height = 22;
+    for (let c = 1; c <= totalCols; c++) {
+      const cell = headerRow.getCell(c);
+      cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF0F172A' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      cell.border = thinBorder;
+    }
+
+    rows.forEach((r) => {
+      const rowObj = ws.addRow(r);
+      rowObj.height = 19;
+      for (let c = 1; c <= totalCols; c++) {
+        const cell = rowObj.getCell(c);
+        const val = r[c - 1];
+        const isNum = numericCols.includes(c - 1) || typeof val === 'number';
+        cell.font = { name: 'Arial', size: 9 };
+        cell.border = thinBorder;
+        if (isNum) {
+          cell.alignment = { horizontal: 'right', vertical: 'middle' };
+          if (typeof val === 'number') cell.numFmt = '#,##0';
+        } else if (c === 1 && (String(headers[0]).toLowerCase() === 'no' || String(val).length <= 4)) {
+          cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        } else {
+          cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+        }
+      }
+    });
+
+    if (Array.isArray(totalRow) && totalRow.length > 0) {
+      const tRowObj = ws.addRow(totalRow);
+      tRowObj.height = 21;
+      for (let c = 1; c <= totalCols; c++) {
+        const cell = tRowObj.getCell(c);
+        const val = totalRow[c - 1];
+        cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF0F172A' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCBD5E1' } };
+        cell.border = thinBorder;
+        if (typeof val === 'number') {
+          cell.alignment = { horizontal: 'right', vertical: 'middle' };
+          cell.numFmt = '#,##0';
+        } else {
+          cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        }
+      }
+    }
+
+    for (let c = 1; c <= totalCols; c++) {
+      if (colWidths && colWidths[c - 1]) {
+        ws.getColumn(c).width = colWidths[c - 1];
+      } else {
+        let maxLen = String(headers[c - 1] || '').length;
+        rows.forEach((r) => {
+          const len = String(r[c - 1] ?? '').length;
+          if (len > maxLen) maxLen = len;
+        });
+        ws.getColumn(c).width = Math.min(Math.max(maxLen + 4, 10), 42);
+      }
+    }
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   }
 };

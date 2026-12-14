@@ -171,10 +171,20 @@ window.AdmisiModules.pengunjung = {
           <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
             <div class="flex items-center justify-between gap-3 mb-4">
               <h3 class="text-sm font-bold text-slate-900">Daftar Pengunjung &amp; Mini-CRM Prospek</h3>
-              <button onclick="AdmisiModules.pengunjung.exportCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer print:hidden">
-                <i class="fa-solid fa-file-csv"></i>
-                <span>Ekspor CSV</span>
-              </button>
+              <div class="flex flex-wrap items-center gap-2 print:hidden">
+                <button onclick="AdmisiModules.pengunjung.openQrModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                  <i class="fa-solid fa-qrcode"></i>
+                  <span>QR Buku Tamu</span>
+                </button>
+                <button onclick="AdmisiModules.pengunjung.exportExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                  <i class="fa-solid fa-file-excel"></i>
+                  <span>Ekspor Excel (.xlsx)</span>
+                </button>
+                <button onclick="AdmisiModules.pengunjung.exportCSV()" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                  <i class="fa-solid fa-file-csv"></i>
+                  <span>CSV</span>
+                </button>
+              </div>
             </div>
 
             <div class="overflow-x-auto">
@@ -244,8 +254,11 @@ window.AdmisiModules.pengunjung = {
               <button onclick="AdmisiModules.pengunjung.printOfficialReport()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-print mr-1"></i>Cetak Buku Tamu
               </button>
-              <button onclick="AdmisiModules.pengunjung.exportCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-file-csv mr-1"></i>Ekspor CSV
+              <button onclick="AdmisiModules.pengunjung.exportExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-excel mr-1"></i>Ekspor Excel (.xlsx)
+              </button>
+              <button onclick="AdmisiModules.pengunjung.exportCSV()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-csv mr-1"></i>CSV
               </button>
             </div>
           </div>
@@ -526,5 +539,94 @@ window.AdmisiModules.pengunjung = {
     ]);
     window.AdmisiUtils.exportCSV('Laporan_Pengunjung_Admisi.csv', headers, rows);
     window.AdmisiApp.toast('File Laporan_Pengunjung_Admisi.csv berhasil diunduh.', 'success');
+  },
+
+  async exportExcel() {
+    const visitors = this.getFilteredByDate();
+    const headers = ['NO', 'TANGGAL', 'NAMA', 'ALAMAT/ASAL', 'KEPERLUAN/SUMBER', 'STATUS/PROSPEK', 'NO.WA'];
+    const rows = visitors.map((v, idx) => [
+      idx + 1,
+      v.tanggal_kunjungan,
+      v.nama_lengkap,
+      `${v.asal_sekolah}${v.kota ? ', ' + v.kota : ''}`,
+      `${v.keperluan} / ${v.sumber_informasi}`,
+      v.status_prospek,
+      v.nomor_wa
+    ]);
+    await window.AdmisiUtils.exportStyledExcel({
+      filename: 'Laporan_Pengunjung_Admisi.xlsx',
+      sheetName: 'Daftar Pengunjung',
+      title: 'BUKU TAMU / DAFTAR PENGUNJUNG',
+      headers, rows, colWidths: [5, 13, 24, 28, 30, 18, 16]
+    });
+    window.AdmisiApp.toast('File Laporan_Pengunjung_Admisi.xlsx (berborder rapi) berhasil diunduh.', 'success');
+  },
+
+  openQrModal() {
+    const guestUrl = `${window.location.origin}${window.location.pathname}?mode=buku-tamu`;
+    const body = `
+      <div class="space-y-4 text-center text-xs">
+        <p class="text-slate-600">Scan QR Code atau bagikan tautan di bawah agar tamu/pengunjung dapat mengisi <strong>Buku Tamu Layanan Admisi</strong> secara mandiri dari HP:</p>
+        <div id="pengunjung-qr-box" class="inline-flex p-4 rounded-2xl bg-white border border-slate-200 shadow-xs mx-auto"></div>
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 font-mono text-[11px] text-slate-700 break-all select-all">${window.AdmisiUtils.escapeHtml(guestUrl)}</div>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button type="button" onclick="navigator.clipboard?.writeText('${guestUrl}'); AdmisiApp.toast('Link Buku Tamu disalin!', 'success');" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+            <i class="fa-regular fa-copy mr-1.5"></i>Salin Link
+          </button>
+          <a href="${guestUrl}" target="_blank" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+            <i class="fa-solid fa-arrow-up-right-from-square mr-1.5"></i>Buka Form
+          </a>
+          <button type="button" onclick="AdmisiModules.pengunjung.printQrPoster('${guestUrl}')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold cursor-pointer">
+            <i class="fa-solid fa-print mr-1.5"></i>Cetak Poster QR
+          </button>
+        </div>
+      </div>
+    `;
+    window.AdmisiApp.openModal('QR Code & Link Buku Tamu Mandiri', body);
+    setTimeout(() => {
+      const box = document.getElementById('pengunjung-qr-box');
+      if (box && typeof QRCode !== 'undefined') {
+        box.innerHTML = '';
+        new QRCode(box, { text: guestUrl, width: 180, height: 180, colorDark: '#042417', colorLight: '#ffffff' });
+      }
+    }, 50);
+  },
+
+  printQrPoster(guestUrl) {
+    const qrCanvas = document.querySelector('#pengunjung-qr-box canvas');
+    const qrImg = document.querySelector('#pengunjung-qr-box img');
+    const dataUrl = qrCanvas ? qrCanvas.toDataURL('image/png') : (qrImg ? qrImg.src : '');
+    const w = window.open('', '_blank', 'width=700,height=850');
+    if (!w) {
+      window.AdmisiApp.toast('Pop-up diblokir browser.', 'warning');
+      return;
+    }
+    w.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Poster QR Buku Tamu Admisi UINSSC</title>
+        <style>
+          body { font-family: Arial, sans-serif; text-align: center; padding: 40px 24px; color: #0f172a; }
+          .card { max-width: 440px; margin: 0 auto; border: 3px solid #065232; border-radius: 24px; padding: 32px 24px; }
+          h1 { font-size: 20px; margin: 0 0 6px; color: #065232; }
+          p { font-size: 13px; color: #475569; margin: 0 0 24px; }
+          img.qr { width: 240px; height: 240px; margin: 0 auto 20px; display: block; }
+          .url { font-size: 11px; color: #64748b; word-break: break-all; }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <h1>BUKU TAMU LAYANAN ADMISI</h1>
+          <p>PUSAT ADMISI DAN PROMOSI<br/>UIN SIBER SYEKH NURJATI CIREBON</p>
+          ${dataUrl ? `<img class="qr" src="${dataUrl}" />` : ''}
+          <p style="font-weight:700;color:#0f172a;margin-bottom:8px;">Silakan Scan QR Code untuk Mengisi Daftar Hadir Pengunjung</p>
+          <div class="url">${guestUrl}</div>
+        </div>
+        <script>window.onload = () => { window.print(); };</script>
+      </body>
+      </html>
+    `);
+    w.document.close();
   }
 };

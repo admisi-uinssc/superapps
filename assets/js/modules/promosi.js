@@ -58,10 +58,16 @@ window.AdmisiModules.promosi = {
               </button>
             `).join('')}
           </div>
-          <button onclick="AdmisiModules.promosi.${this.activeTab === 'jadwal' ? 'exportJadwalCSV' : 'exportCSV'}()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
-            <i class="fa-solid fa-file-csv"></i>
-            <span>Ekspor CSV</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="AdmisiModules.promosi.${this.activeTab === 'jadwal' ? 'exportJadwalExcel' : 'exportExcel'}()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Ekspor Excel (.xlsx)</span>
+            </button>
+            <button onclick="AdmisiModules.promosi.${this.activeTab === 'jadwal' ? 'exportJadwalCSV' : 'exportCSV'}()" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+              <i class="fa-solid fa-file-csv"></i>
+              <span>CSV</span>
+            </button>
+          </div>
         </div>
 
         <div>
@@ -438,8 +444,11 @@ window.AdmisiModules.promosi = {
               <button onclick="AdmisiModules.promosi.printOfficialReport()" class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-print mr-1.5"></i>Cetak ${this.reportPlatform === 'Semua' ? 'Semua' : escapeHtml(this.reportPlatform)}
               </button>
-              <button onclick="AdmisiModules.promosi.exportCSV()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-file-csv mr-1.5"></i>Ekspor CSV ${this.reportPlatform === 'Semua' ? 'Semua' : escapeHtml(this.reportPlatform)}
+              <button onclick="AdmisiModules.promosi.exportExcel()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-excel mr-1.5"></i>Ekspor Excel ${this.reportPlatform === 'Semua' ? 'Semua' : escapeHtml(this.reportPlatform)}
+              </button>
+              <button onclick="AdmisiModules.promosi.exportCSV()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-csv mr-1.5"></i>CSV
               </button>
             </div>
           </div>
@@ -730,5 +739,50 @@ window.AdmisiModules.promosi = {
     ]);
     window.AdmisiUtils.exportCSV(`Rekap_Link_${safeName}_Admisi.csv`, headers, rows);
     window.AdmisiApp.toast(`File Rekap_Link_${safeName}_Admisi.csv berhasil diunduh.`, 'success');
+  },
+
+  async exportJadwalExcel() {
+    const db = window.AdmisiStore.getDB();
+    const headers = ['No', 'Judul Kegiatan', 'Jenis', 'Tanggal', 'Waktu', 'Lokasi', 'PIC', 'Sumber', 'Status', 'Catatan'];
+    const rows = (db.jadwal_sosialisasi || []).map((j, i) => [
+      i + 1, j.judul, j.jenis, j.tanggal, j.waktu, j.lokasi, j.pic, j.sumber, j.status, j.catatan || '-'
+    ]);
+    await window.AdmisiUtils.exportStyledExcel({
+      filename: 'Jadwal_Sosialisasi_Promosi.xlsx',
+      sheetName: 'Jadwal Sosialisasi',
+      title: 'JADWAL KEGIATAN SOSIALISASI & PROMOSI',
+      headers, rows, colWidths: [5, 30, 14, 12, 12, 24, 16, 16, 14, 24]
+    });
+    window.AdmisiApp.toast('File Jadwal_Sosialisasi_Promosi.xlsx berhasil diunduh.', 'success');
+  },
+
+  async exportExcel() {
+    const list = this.activeTab === 'laporan'
+      ? this.getFilteredReportLinks()
+      : window.AdmisiStore.getDB().rekap_link_promosi.filter((p) =>
+          (this.filterPlatform === 'Semua' || p.platform === this.filterPlatform) &&
+          (this.filterKategori === 'Semua' || (p.kategori || 'Promosi') === this.filterKategori)
+        );
+    const platSuffix = (this.activeTab === 'laporan' ? this.reportPlatform : this.filterPlatform);
+    const safeName = platSuffix === 'Semua' ? 'Semua' : platSuffix.replace(/[^a-zA-Z0-9]/g, '_');
+
+    const headers = ['NO', 'TANGGAL', 'JUDUL KONTEN', 'SOSIALISASI/PROMOSI', 'PLATFORM', 'TANGGAL UPLOAD', 'PIC', 'KETERANGAN'];
+    const rows = list.map((p, idx) => [
+      idx + 1,
+      p.tanggal_upload,
+      p.judul,
+      p.kategori || 'Promosi',
+      p.platform,
+      p.tanggal_upload,
+      p.pic,
+      `${p.views_reach} views | ${p.url}`
+    ]);
+    await window.AdmisiUtils.exportStyledExcel({
+      filename: `Rekap_Link_${safeName}_Admisi.xlsx`,
+      sheetName: 'Rekap Link Promosi',
+      title: `REKAP LINK SOSIALISASI DAN PROMOSI (${platSuffix.toUpperCase()})`,
+      headers, rows, colWidths: [5, 13, 30, 20, 14, 14, 18, 38]
+    });
+    window.AdmisiApp.toast(`File Rekap_Link_${safeName}_Admisi.xlsx berhasil diunduh.`, 'success');
   }
 };
