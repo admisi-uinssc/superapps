@@ -88,15 +88,16 @@ window.AdmisiModules.duta = {
 
   render() {
     const db = window.AdmisiStore.getDB();
-    const dutas = db.duta_kampus || [];
-    const absensiAll = db.duta_absensi || [];
-    const laporanAll = db.duta_laporan || [];
+    const dutaSessionId = window.AdmisiStore.getDutaSessionId();
+    const dutas = (db.duta_kampus || []).filter((d) => !dutaSessionId || d.id === dutaSessionId);
+    const absensiAll = (db.duta_absensi || []).filter((a) => !dutaSessionId || a.duta_id === dutaSessionId);
+    const laporanAll = (db.duta_laporan || []).filter((l) => !dutaSessionId || l.duta_id === dutaSessionId);
     const today = new Date().toISOString().slice(0, 10);
     const hadirToday = absensiAll.filter((a) => a.tanggal === today && a.status === 'Hadir').length;
     const intlCount = dutas.filter((d) => (d.kewarganegaraan || '').toLowerCase() !== 'indonesia').length;
 
     const tabs = [
-      { id: 'daftar', label: `Daftar Duta Kampus (${dutas.length})`, icon: 'fa-id-card' },
+      { id: 'daftar', label: dutaSessionId ? 'Profil Duta Saya' : `Daftar Duta Kampus (${dutas.length})`, icon: 'fa-id-card' },
       { id: 'absensi', label: 'Absensi Harian', icon: 'fa-clipboard-user' },
       { id: 'laporan', label: `Laporan Harian (${laporanAll.length})`, icon: 'fa-file-lines' }
     ];
@@ -207,13 +208,15 @@ window.AdmisiModules.duta = {
         <!-- Toolbar -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2">
-            <input type="text" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.duta.setFilter('searchQuery', this.value)" placeholder="Cari nama, NIM, prodi, gelar..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600" />
-            <select onchange="AdmisiModules.duta.setFilter('filterFakultas', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
-              ${faculties.map((f) => `<option value="${escapeHtml(f)}" ${this.filterFakultas === f ? 'selected' : ''}>${f === 'Semua' ? '- Semua Fakultas -' : escapeHtml(f)}</option>`).join('')}
-            </select>
-            <select onchange="AdmisiModules.duta.setFilter('filterNegara', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
-              ${countries.map((c) => `<option value="${escapeHtml(c)}" ${this.filterNegara === c ? 'selected' : ''}>${c === 'Semua' ? '- Semua Negara -' : escapeHtml(c)}</option>`).join('')}
-            </select>
+            ${!dutaSessionId ? `
+              <input type="text" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.duta.setFilter('searchQuery', this.value)" placeholder="Cari nama, NIM, prodi, gelar..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+              <select onchange="AdmisiModules.duta.setFilter('filterFakultas', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+                ${faculties.map((f) => `<option value="${escapeHtml(f)}" ${this.filterFakultas === f ? 'selected' : ''}>${f === 'Semua' ? '- Semua Fakultas -' : escapeHtml(f)}</option>`).join('')}
+              </select>
+              <select onchange="AdmisiModules.duta.setFilter('filterNegara', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+                ${countries.map((c) => `<option value="${escapeHtml(c)}" ${this.filterNegara === c ? 'selected' : ''}>${c === 'Semua' ? '- Semua Negara -' : escapeHtml(c)}</option>`).join('')}
+              </select>
+            ` : '<span class="text-xs font-bold text-emerald-700"><i class="fa-solid fa-user-check mr-1.5"></i>Profil Duta Kampus Anda</span>'}
             <div class="inline-flex rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
               <button onclick="AdmisiModules.duta.setViewMode('cards')" class="px-2.5 py-1.5 text-xs font-bold cursor-pointer ${this.viewMode === 'cards' ? 'bg-[#065232] text-white' : 'text-slate-600'}" title="Tampilan Kartu"><i class="fa-solid fa-grip"></i></button>
               <button onclick="AdmisiModules.duta.setViewMode('table')" class="px-2.5 py-1.5 text-xs font-bold cursor-pointer ${this.viewMode === 'table' ? 'bg-[#065232] text-white' : 'text-slate-600'}" title="Tampilan Tabel"><i class="fa-solid fa-table-list"></i></button>

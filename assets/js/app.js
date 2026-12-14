@@ -58,7 +58,7 @@ window.AdmisiApp = (function () {
   };
 
   const ADMIN_ALLOWED_ROUTES = ['persuratan', 'promosi', 'sosmed', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
-  const DUTA_ALLOWED_ROUTES = ['duta'];
+  const DUTA_ALLOWED_ROUTES = ['persuratan', 'promosi', 'sosmed', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
 
   function isRouteAllowed(route) {
     if (window.AdmisiStore.isSuperAdmin()) return true;
