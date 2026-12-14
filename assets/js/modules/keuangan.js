@@ -581,10 +581,7 @@ window.AdmisiModules.keuangan = {
           </div>
           <div class="flex items-center gap-2 print:hidden">
             <button onclick="AdmisiModules.keuangan.setTab('dashboard')" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
-              <i class="fa-solid fa-reply mr-1.5"></i>Kembali
-            </button>
-            <button onclick="AdmisiModules.keuangan.openNewKegiatanModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
-              <i class="fa-solid fa-plus mr-1.5"></i>Kegiatan Baru
+              <i class="fa-solid fa-reply mr-1.5"></i>Kembali ke Dashboard RKKL
             </button>
           </div>
         </div>
