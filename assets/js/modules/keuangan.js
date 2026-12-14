@@ -313,36 +313,15 @@ window.AdmisiModules.keuangan = {
           </div>
         </div>
 
-        <!-- 4. FIVE MINI STATUS CARDS -->
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0"><i class="fa-solid fa-folder-open"></i></div>
-            <div><div class="text-[11px] text-slate-500 font-semibold">Total Kegiatan</div><div class="text-base font-extrabold text-slate-900">${totalKeg}</div></div>
-          </div>
-          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><i class="fa-regular fa-clock"></i></div>
-            <div><div class="text-[11px] text-slate-500 font-semibold">Menunggu</div><div class="text-base font-extrabold text-amber-600">${kegMenunggu.length}</div></div>
-          </div>
-          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-spinner"></i></div>
-            <div><div class="text-[11px] text-slate-500 font-semibold">Dalam Proses</div><div class="text-base font-extrabold text-indigo-600">${kegSedangProses.length}</div></div>
-          </div>
-          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-circle-check"></i></div>
-            <div><div class="text-[11px] text-slate-500 font-semibold">Selesai (LPJ)</div><div class="text-base font-extrabold text-emerald-600">${kegSelesaiLpj.length}</div></div>
-          </div>
-          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center gap-3 col-span-2 sm:col-span-1">
-            <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-circle-xmark"></i></div>
-            <div><div class="text-[11px] text-slate-500 font-semibold">Ditolak</div><div class="text-base font-extrabold text-rose-600">${kegDitolak.length}</div></div>
-          </div>
-        </div>
-
-        <!-- 4B. REKAP PROGRES TRACKING PENGAJUAN BERKAS -->
+        <!-- 4. REKAP PROGRES TRACKING PENGAJUAN BERKAS -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <div>
-              <h3 class="text-xs font-bold text-slate-800">Rekap Progres Tracking Pengajuan Berkas</h3>
-              <p class="text-[11px] text-slate-400">Klik tahap untuk melihat daftar pengajuan berkas pada tahap tersebut</p>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2.5">
+              <div>
+                <h3 class="text-xs font-bold text-slate-800">Rekap Progres Tracking Pengajuan Berkas</h3>
+                <p class="text-[11px] text-slate-400">Klik tahap untuk melihat daftar pengajuan berkas pada tahap tersebut</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-extrabold">Total Kegiatan: ${totalKeg}</span>
             </div>
             <button onclick="AdmisiModules.keuangan.setRabFilter('tracking', 'Semua'); AdmisiModules.keuangan.setTab('rab');" class="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer">Lihat Semua &rarr;</button>
           </div>
