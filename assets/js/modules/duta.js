@@ -1271,7 +1271,7 @@ window.AdmisiModules.duta = {
     }
     window.AdmisiApp.closeModal();
     window.AdmisiApp.toast(`Password login berhasil diperbarui menjadi: ${res.password}`, 'success');
-    this.render();
+    window.AdmisiApp.refreshAll();
   },
 
   // === EXPORTS (WITH DIGITAL SIGNATURE) & PRINTS ===

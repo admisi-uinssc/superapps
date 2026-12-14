@@ -1,15 +1,47 @@
 window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.users = {
+  dutaSearch: '',
+
+  setDutaSearch(val) {
+    this.dutaSearch = val;
+    this.render();
+  },
+
+  toggleRowPassword(btn, elId, secret) {
+    const span = document.getElementById(elId);
+    if (!span) return;
+    const isHidden = span.dataset.shown !== '1';
+    if (isHidden) {
+      span.textContent = secret;
+      span.dataset.shown = '1';
+      btn.innerHTML = '<i class="fa-solid fa-eye-slash"></i>';
+      btn.title = 'Sembunyikan Password';
+    } else {
+      span.textContent = '••••••••';
+      span.dataset.shown = '0';
+      btn.innerHTML = '<i class="fa-solid fa-eye"></i>';
+      btn.title = 'Tampilkan Password';
+    }
+  },
+
   render() {
     const db = window.AdmisiStore.getDB();
     const session = window.AdmisiStore.getSession();
     const isSuper = window.AdmisiStore.isSuperAdmin();
     const users = db.auth_users || [];
+    const dutas = db.duta_kampus || [];
     const { escapeHtml } = window.AdmisiUtils;
 
     const superCount = users.filter((u) => u.role === 'Super Admin').length;
     const adminCount = users.filter((u) => u.role === 'Admin Biasa').length;
+    const dq = (this.dutaSearch || '').trim().toLowerCase();
+    const filteredDutas = dutas.filter((d) =>
+      !dq ||
+      String(d.nama_lengkap || '').toLowerCase().includes(dq) ||
+      String(d.nim || '').toLowerCase().includes(dq) ||
+      String(d.gelar || '').toLowerCase().includes(dq)
+    );
 
     const html = `
       <div class="space-y-6">
@@ -21,7 +53,7 @@ window.AdmisiModules.users = {
             </div>
             <div>
               <div class="text-[11px] font-bold uppercase text-slate-400">Total Akun Terdaftar</div>
-              <div class="text-xl font-extrabold text-slate-900">${users.length}</div>
+              <div class="text-xl font-extrabold text-slate-900">${users.length + dutas.length}</div>
             </div>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center gap-3.5">
@@ -38,8 +70,8 @@ window.AdmisiModules.users = {
               <i class="fa-solid fa-cloud-arrow-up"></i>
             </div>
             <div>
-              <div class="text-[11px] font-bold uppercase text-slate-400">Admin Biasa (Uploader)</div>
-              <div class="text-xl font-extrabold text-emerald-600">${adminCount}</div>
+              <div class="text-[11px] font-bold uppercase text-slate-400">Admin Biasa (Uploader &amp; Duta)</div>
+              <div class="text-xl font-extrabold text-emerald-600">${adminCount + dutas.length} <span class="text-[11px] font-semibold text-slate-400">(${adminCount} Admin + ${dutas.length} Duta)</span></div>
             </div>
           </div>
         </div>
@@ -105,57 +137,125 @@ window.AdmisiModules.users = {
           </div>
 
           <!-- Right Column: Daftar User -->
-          <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit">
-            <h3 class="text-sm font-bold text-slate-900 mb-4">Daftar Akun Pengguna Sistem</h3>
-            ${!isSuper ? `
-              <div class="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                <i class="fa-solid fa-shield-halved text-2xl mb-2 text-slate-300"></i>
-                <p>Daftar seluruh user hanya dapat dilihat dan dikelola oleh <strong>Super Admin</strong>.</p>
-              </div>
-            ` : `
-              <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                  <thead>
-                    <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
-                      <th class="pb-2.5 pr-3">Nama Lengkap</th>
-                      <th class="pb-2.5 pr-3">Username / NIP</th>
-                      <th class="pb-2.5 pr-3">Peran &amp; Portal</th>
-                      <th class="pb-2.5 text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100 text-xs">
-                    ${users.map((u) => {
-                      const isSelf = session && session.username.toLowerCase() === u.username.toLowerCase();
-                      const isSuperRow = u.role === 'Super Admin';
-                      return `
-                        <tr class="hover:bg-slate-50/70">
-                          <td class="py-3 pr-3 font-bold text-slate-900">
-                            ${escapeHtml(u.name)}
-                            ${isSelf ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold">Anda</span>` : ''}
-                          </td>
-                          <td class="py-3 pr-3 font-mono text-slate-600">${escapeHtml(u.username)}</td>
-                          <td class="py-3 pr-3 whitespace-nowrap">
-                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${isSuperRow ? 'bg-indigo-50 text-indigo-700' : 'bg-emerald-50 text-emerald-700'}">
-                              <i class="fa-solid ${isSuperRow ? 'fa-user-shield' : 'fa-cloud-arrow-up'} mr-1"></i>${escapeHtml(u.role)}
-                            </span>
-                          </td>
-                          <td class="py-3 text-right whitespace-nowrap">
-                            <button onclick="AdmisiModules.users.openEditModal('${u.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold mr-1 transition cursor-pointer" title="Edit User">
-                              <i class="fa-solid fa-pen-to-square mr-1"></i>Edit
-                            </button>
-                            ${!isSelf ? `
-                              <button onclick="AdmisiModules.users.remove('${u.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold transition cursor-pointer" title="Hapus User">
-                                <i class="fa-solid fa-trash-can mr-1"></i>Hapus
+          <div class="xl:col-span-2 space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <h3 class="text-sm font-bold text-slate-900 mb-4">Daftar Akun Pengguna Sistem</h3>
+              ${!isSuper ? `
+                <div class="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                  <i class="fa-solid fa-shield-halved text-2xl mb-2 text-slate-300"></i>
+                  <p>Daftar seluruh user hanya dapat dilihat dan dikelola oleh <strong>Super Admin</strong>.</p>
+                </div>
+              ` : `
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                        <th class="pb-2.5 pr-3">Nama Lengkap</th>
+                        <th class="pb-2.5 pr-3">Username / NIP</th>
+                        <th class="pb-2.5 pr-3">Password</th>
+                        <th class="pb-2.5 pr-3">Peran &amp; Portal</th>
+                        <th class="pb-2.5 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-xs">
+                      ${users.map((u, idx) => {
+                        const isSelf = session && session.username.toLowerCase() === u.username.toLowerCase();
+                        const isSuperRow = u.role === 'Super Admin';
+                        const pwdText = u.password_plain || '(Terenkripsi — klik Edit untuk set ulang)';
+                        const pwdId = `usr-pwd-${idx}`;
+                        return `
+                          <tr class="hover:bg-slate-50/70">
+                            <td class="py-3 pr-3 font-bold text-slate-900">
+                              ${escapeHtml(u.name)}
+                              ${isSelf ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold">Anda</span>` : ''}
+                            </td>
+                            <td class="py-3 pr-3 font-mono text-slate-600">${escapeHtml(u.username)}</td>
+                            <td class="py-3 pr-3 whitespace-nowrap">
+                              <div class="inline-flex items-center gap-1.5">
+                                <span id="${pwdId}" data-shown="0" class="font-mono text-slate-700 bg-slate-100 px-2 py-0.5 rounded">••••••••</span>
+                                <button type="button" onclick="AdmisiModules.users.toggleRowPassword(this, '${pwdId}', '${escapeHtml(pwdText).replace(/'/g, "\\'")}')" class="p-1 rounded-md hover:bg-slate-200 text-slate-500 cursor-pointer" title="Tampilkan Password">
+                                  <i class="fa-solid fa-eye"></i>
+                                </button>
+                              </div>
+                            </td>
+                            <td class="py-3 pr-3 whitespace-nowrap">
+                              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${isSuperRow ? 'bg-indigo-50 text-indigo-700' : 'bg-emerald-50 text-emerald-700'}">
+                                <i class="fa-solid ${isSuperRow ? 'fa-user-shield' : 'fa-cloud-arrow-up'} mr-1"></i>${escapeHtml(u.role)}
+                              </span>
+                            </td>
+                            <td class="py-3 text-right whitespace-nowrap">
+                              <button onclick="AdmisiModules.users.openEditModal('${u.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold mr-1 transition cursor-pointer" title="Edit User">
+                                <i class="fa-solid fa-pen-to-square mr-1"></i>Edit
                               </button>
-                            ` : ''}
-                          </td>
-                        </tr>
-                      `;
-                    }).join('')}
-                  </tbody>
-                </table>
+                              ${!isSelf ? `
+                                <button onclick="AdmisiModules.users.remove('${u.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold transition cursor-pointer" title="Hapus User">
+                                  <i class="fa-solid fa-trash-can mr-1"></i>Hapus
+                                </button>
+                              ` : ''}
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `}
+            </div>
+
+            ${isSuper ? `
+              <!-- Daftar Akun Login Duta Kampus (Admin Biasa) -->
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900">Daftar Akun Login Duta Kampus (Admin Biasa)</h3>
+                    <p class="text-xs text-slate-500">Login melalui portal <strong>Admin Biasa</strong> (Username: Nama Duta, Password default: NIM). Klik ikon mata untuk melihat password.</p>
+                  </div>
+                  <input type="text" value="${escapeHtml(this.dutaSearch)}" oninput="AdmisiModules.users.setDutaSearch(this.value)" placeholder="Cari nama / NIM..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                        <th class="pb-2.5 pr-3">No</th>
+                        <th class="pb-2.5 pr-3">Username (Nama Duta)</th>
+                        <th class="pb-2.5 pr-3">Gelar &amp; NIM</th>
+                        <th class="pb-2.5 pr-3">Password</th>
+                        <th class="pb-2.5 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-xs">
+                      ${filteredDutas.map((d, idx) => {
+                        const pwd = d.password_plain || d.nim || '';
+                        const pwdId = `duta-usr-pwd-${idx}`;
+                        return `
+                          <tr class="hover:bg-slate-50/70">
+                            <td class="py-2.5 pr-3 text-slate-500">${idx + 1}</td>
+                            <td class="py-2.5 pr-3 font-bold text-slate-900">${escapeHtml(d.nama_lengkap)}</td>
+                            <td class="py-2.5 pr-3">
+                              <div class="text-slate-700 font-semibold">${escapeHtml(d.gelar)}</div>
+                              <div class="text-[10px] font-mono text-slate-400">NIM: ${escapeHtml(d.nim)}</div>
+                            </td>
+                            <td class="py-2.5 pr-3 whitespace-nowrap">
+                              <div class="inline-flex items-center gap-1.5">
+                                <span id="${pwdId}" data-shown="0" class="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">••••••••</span>
+                                <button type="button" onclick="AdmisiModules.users.toggleRowPassword(this, '${pwdId}', '${escapeHtml(pwd).replace(/'/g, "\\'")}')" class="p-1 rounded-md hover:bg-slate-200 text-slate-500 cursor-pointer" title="Tampilkan Password">
+                                  <i class="fa-solid fa-eye"></i>
+                                </button>
+                              </div>
+                            </td>
+                            <td class="py-2.5 text-right whitespace-nowrap">
+                              <button type="button" onclick="AdmisiModules.duta.openResetPassModal('${d.id}')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer" title="Reset Password Duta">
+                                <i class="fa-solid fa-key mr-1"></i>Reset Password
+                              </button>
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            `}
+            ` : ''}
           </div>
         </div>
       </div>

@@ -320,6 +320,7 @@ window.AdmisiStore = (function () {
       id: 'usr-' + Date.now(),
       username,
       password_hash,
+      password_plain: password,
       name,
       role,
       portal
@@ -366,6 +367,7 @@ window.AdmisiStore = (function () {
     target.portal = newRole === 'Super Admin' ? 'superadmin' : 'admin';
     if (newPassword) {
       target.password_hash = await hashPassword(newPassword);
+      target.password_plain = newPassword;
       delete target.password;
     }
 
