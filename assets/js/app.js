@@ -145,10 +145,10 @@ window.AdmisiApp = (function () {
     }
   }
 
-  function handleLogin(e) {
+  async function handleLogin(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const res = window.AdmisiStore.login(selectedPortal, fd.get('username'), fd.get('password'));
+    const res = await window.AdmisiStore.login(selectedPortal, fd.get('username'), fd.get('password'));
     const errEl = document.getElementById('login-error');
 
     if (!res.ok) {

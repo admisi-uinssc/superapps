@@ -1,11 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Koleksi utama Admisi Superapps
-    // Catatan: Untuk tahap produksi penuh dengan Firebase Auth,
-    // batasi akses menggunakan request.auth != null
+    // Hanya izinkan akses baca/tulis dari aplikasi yang telah terautentikasi Firebase Auth
     match /admisi_db/{document=**} {
-      allow read, write: if true;
+      allow read, write: if request.auth != null;
     }
   }
 }

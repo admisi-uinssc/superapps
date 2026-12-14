@@ -95,7 +95,43 @@ window.AdmisiStore = (function () {
     });
   }
 
+  async function hashPassword(plain) {
+    const str = String(plain || '');
+    if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+      const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      return 'sha256:' + hex;
+    }
+    return 'plain:' + btoa(unescape(encodeURIComponent(str)));
+  }
+
+  async function verifyPassword(plain, user) {
+    if (!user) return false;
+    if (user.password_hash) {
+      const h = await hashPassword(plain);
+      return h === user.password_hash;
+    }
+    return user.password === String(plain || '');
+  }
+
+  async function migratePlainPasswords() {
+    if (!Array.isArray(db.auth_users)) return;
+    let changed = false;
+    for (const u of db.auth_users) {
+      if (u.password && !u.password_hash) {
+        u.password_hash = await hashPassword(u.password);
+        delete u.password;
+        changed = true;
+      } else if (u.password && u.password_hash) {
+        delete u.password;
+        changed = true;
+      }
+    }
+    if (changed) save();
+  }
+
   function initCloudSync(onRemoteUpdate) {
+    migratePlainPasswords();
     if (!isFirebaseConfigured()) {
       cloudStatus = 'local';
       return;
@@ -105,42 +141,59 @@ window.AdmisiStore = (function () {
       if (!firebase.apps.length) {
         firebase.initializeApp(window.FIREBASE_CONFIG);
       }
-      firestoreDb = firebase.firestore();
 
-      const col = firestoreDb.collection('admisi_db');
-      col.get().then((snap) => {
-        if (snap.empty) {
-          // Seed initial DB to Firestore on first run
-          saveAllToFirestore();
-        }
-      }).catch((err) => {
-        console.warn('Firestore initial check warning:', err);
-      });
-
-      // Real-time listener
-      col.onSnapshot((snapshot) => {
-        if (snapshot.empty) return;
-        let changed = false;
-        isApplyingRemote = true;
-        snapshot.forEach((doc) => {
-          const key = doc.id;
-          const data = doc.data();
-          if (COLLECTION_KEYS.includes(key) && data && data.payload !== undefined) {
-            db[key] = data.payload;
-            changed = true;
+      const startFirestore = () => {
+        firestoreDb = firebase.firestore();
+        const col = firestoreDb.collection('admisi_db');
+        col.get().then((snap) => {
+          if (snap.empty) {
+            saveAllToFirestore();
           }
+        }).catch((err) => {
+          console.warn('Firestore initial check warning:', err);
         });
-        isApplyingRemote = false;
-        cloudStatus = 'connected';
-        if (changed) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+
+        col.onSnapshot((snapshot) => {
+          if (snapshot.empty) return;
+          let changed = false;
+          isApplyingRemote = true;
+          snapshot.forEach((doc) => {
+            const key = doc.id;
+            const data = doc.data();
+            if (COLLECTION_KEYS.includes(key) && data && data.payload !== undefined) {
+              db[key] = data.payload;
+              changed = true;
+            }
+          });
+          isApplyingRemote = false;
+          cloudStatus = 'connected';
+          migratePlainPasswords();
+          if (changed) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+            if (typeof onRemoteUpdate === 'function') onRemoteUpdate();
+          }
+        }, (err) => {
+          console.warn('Firestore listener error:', err);
+          cloudStatus = 'error';
           if (typeof onRemoteUpdate === 'function') onRemoteUpdate();
+        });
+      };
+
+      if (typeof firebase.auth === 'function') {
+        const auth = firebase.auth();
+        if (auth.currentUser) {
+          startFirestore();
+        } else {
+          auth.signInAnonymously()
+            .then(() => startFirestore())
+            .catch((err) => {
+              console.warn('Firebase Anonymous Auth belum aktif / gagal, mencoba Firestore langsung:', err);
+              startFirestore();
+            });
         }
-      }, (err) => {
-        console.warn('Firestore listener error:', err);
-        cloudStatus = 'error';
-        if (typeof onRemoteUpdate === 'function') onRemoteUpdate();
-      });
+      } else {
+        startFirestore();
+      }
     } catch (e) {
       console.warn('Firebase init error:', e);
       cloudStatus = 'error';
@@ -159,29 +212,35 @@ window.AdmisiStore = (function () {
     return currentSession;
   }
 
-  function login(portal, username, password) {
+  async function login(portal, username, password) {
     const u = String(username || '').trim().toLowerCase();
     const p = String(password || '');
     const users = db.auth_users || window.AdmisiData.AUTH_USERS || [];
-    const user = users.find(
-      (acc) => acc.portal === portal && acc.username.toLowerCase() === u && acc.password === p
+    const candidate = users.find(
+      (acc) => acc.portal === portal && acc.username.toLowerCase() === u
     );
-    if (!user) {
+    const valid = await verifyPassword(p, candidate);
+    if (!candidate || !valid) {
       return { ok: false, message: 'Username atau password tidak sesuai untuk portal ini.' };
     }
+    if (candidate.password && !candidate.password_hash) {
+      candidate.password_hash = await hashPassword(p);
+      delete candidate.password;
+      save();
+    }
     currentSession = {
-      id: user.id || '',
-      username: user.username,
-      name: user.name,
-      role: user.role,
-      portal: user.portal,
+      id: candidate.id || '',
+      username: candidate.username,
+      name: candidate.name,
+      role: candidate.role,
+      portal: candidate.portal,
       loginAt: new Date().toISOString()
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
     return { ok: true, session: currentSession };
   }
 
-  function addAuthUser(payload) {
+  async function addAuthUser(payload) {
     if (!isSuperAdmin()) {
       return { ok: false, message: 'Hanya Super Admin yang dapat menambah akun.' };
     }
@@ -200,10 +259,11 @@ window.AdmisiStore = (function () {
       return { ok: false, message: `Username "${username}" sudah terdaftar.` };
     }
 
+    const password_hash = await hashPassword(password);
     const newUser = {
       id: 'usr-' + Date.now(),
       username,
-      password,
+      password_hash,
       name,
       role,
       portal
@@ -214,7 +274,7 @@ window.AdmisiStore = (function () {
     return { ok: true, data: newUser };
   }
 
-  function updateAuthUser(id, payload) {
+  async function updateAuthUser(id, payload) {
     if (!isSuperAdmin()) {
       return { ok: false, message: 'Hanya Super Admin yang dapat mengubah data akun.' };
     }
@@ -248,7 +308,10 @@ window.AdmisiStore = (function () {
     target.username = newUsername;
     target.role = newRole;
     target.portal = newRole === 'Super Admin' ? 'superadmin' : 'admin';
-    if (newPassword) target.password = newPassword;
+    if (newPassword) {
+      target.password_hash = await hashPassword(newPassword);
+      delete target.password;
+    }
 
     if (currentSession && currentSession.id === target.id) {
       currentSession.name = target.name;
@@ -263,18 +326,20 @@ window.AdmisiStore = (function () {
     return { ok: true, data: target };
   }
 
-  function changeOwnPassword(oldPassword, newPassword) {
+  async function changeOwnPassword(oldPassword, newPassword) {
     if (!currentSession) return { ok: false, message: 'Sesi tidak ditemukan.' };
     const users = db.auth_users || [];
     const me = users.find((u) => u.username.toLowerCase() === currentSession.username.toLowerCase());
     if (!me) return { ok: false, message: 'Akun tidak ditemukan.' };
-    if (me.password !== String(oldPassword || '')) {
+    const validOld = await verifyPassword(oldPassword, me);
+    if (!validOld) {
       return { ok: false, message: 'Password lama tidak sesuai.' };
     }
     if (String(newPassword || '').trim().length < 4) {
       return { ok: false, message: 'Password baru minimal 4 karakter.' };
     }
-    me.password = String(newPassword).trim();
+    me.password_hash = await hashPassword(String(newPassword).trim());
+    delete me.password;
     save();
     return { ok: true };
   }

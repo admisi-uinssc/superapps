@@ -164,10 +164,10 @@ window.AdmisiModules.users = {
     document.getElementById('main-content').innerHTML = html;
   },
 
-  submitAdd(e) {
+  async submitAdd(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const res = window.AdmisiStore.addAuthUser(Object.fromEntries(fd.entries()));
+    const res = await window.AdmisiStore.addAuthUser(Object.fromEntries(fd.entries()));
     if (!res.ok) {
       window.AdmisiApp.toast(res.message, 'error');
       return;
@@ -213,10 +213,10 @@ window.AdmisiModules.users = {
     window.AdmisiApp.openModal(`Edit User: ${u.username}`, body);
   },
 
-  submitEdit(e, id) {
+  async submitEdit(e, id) {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const res = window.AdmisiStore.updateAuthUser(id, Object.fromEntries(fd.entries()));
+    const res = await window.AdmisiStore.updateAuthUser(id, Object.fromEntries(fd.entries()));
     if (!res.ok) {
       window.AdmisiApp.toast(res.message, 'error');
       return;
@@ -237,10 +237,10 @@ window.AdmisiModules.users = {
     window.AdmisiApp.refreshAll();
   },
 
-  submitChangePassword(e) {
+  async submitChangePassword(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const res = window.AdmisiStore.changeOwnPassword(fd.get('old_password'), fd.get('new_password'));
+    const res = await window.AdmisiStore.changeOwnPassword(fd.get('old_password'), fd.get('new_password'));
     if (!res.ok) {
       window.AdmisiApp.toast(res.message, 'error');
       return;
