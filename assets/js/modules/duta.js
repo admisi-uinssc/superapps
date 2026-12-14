@@ -247,9 +247,13 @@ window.AdmisiModules.duta = {
                   <div>
                     <div class="flex items-start justify-between gap-2">
                       <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-11 h-11 rounded-2xl ${isMale ? 'bg-gradient-to-br from-[#065232] to-emerald-700' : 'bg-gradient-to-br from-[#8f661c] to-amber-600'} text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
-                          ${escapeHtml(initials)}
-                        </div>
+                        ${d.avatar_data ? `
+                          <img src="${d.avatar_data}" alt="${escapeHtml(d.nama_lengkap)}" class="w-11 h-11 rounded-2xl object-cover border border-slate-200 shrink-0 shadow-xs" />
+                        ` : `
+                          <div class="w-11 h-11 rounded-2xl ${isMale ? 'bg-gradient-to-br from-[#065232] to-emerald-700' : 'bg-gradient-to-br from-[#8f661c] to-amber-600'} text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
+                            ${escapeHtml(initials)}
+                          </div>
+                        `}
                         <div class="min-w-0">
                           <h4 class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(d.nama_lengkap)}</h4>
                           <div class="text-[11px] font-mono text-slate-500">NIM: ${escapeHtml(d.nim)} &bull; Sem ${escapeHtml(d.semester)}</div>
@@ -262,17 +266,6 @@ window.AdmisiModules.duta = {
                       <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">${escapeHtml(d.fakultas)}</span>
                     </div>
                     <div class="text-xs text-slate-600 mt-2"><i class="fa-solid fa-book-open text-slate-400 mr-1.5"></i>${escapeHtml(d.jurusan)}</div>
-                    ${isSuper ? `
-                      <div class="mt-2.5 p-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                          <div class="text-[10px] font-bold uppercase text-slate-400">Akun Login Duta</div>
-                          <div class="font-mono text-slate-700 truncate">Pass: <strong>${escapeHtml(d.password_plain || d.nim)}</strong></div>
-                        </div>
-                        <button type="button" onclick="AdmisiModules.duta.openResetPassModal('${d.id}')" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-[10px] shrink-0 cursor-pointer" title="Reset Password Login Duta">
-                          <i class="fa-solid fa-key mr-1"></i>Reset
-                        </button>
-                      </div>
-                    ` : ''}
                   </div>
                   <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
                     <div class="flex items-center gap-2 min-w-0">
@@ -307,7 +300,6 @@ window.AdmisiModules.duta = {
                   <th class="pb-2.5 pr-3">Fakultas / Prodi</th>
                   <th class="pb-2.5 pr-3">Asal / Bendera</th>
                   <th class="pb-2.5 pr-3">No. WA &amp; Email</th>
-                  ${isSuper ? '<th class="pb-2.5 pr-3">Password Login</th>' : ''}
                   <th class="pb-2.5 text-right">Aksi</th>
                 </tr>
               </thead>
@@ -324,14 +316,6 @@ window.AdmisiModules.duta = {
                       <div>${escapeHtml(d.no_hp)}</div>
                       <div class="text-[10px] text-slate-400">${escapeHtml(d.email)}</div>
                     </td>
-                    ${isSuper ? `
-                      <td class="py-2.5 pr-3">
-                        <div class="inline-flex items-center gap-1.5">
-                          <span class="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">${escapeHtml(d.password_plain || d.nim)}</span>
-                          <button type="button" onclick="AdmisiModules.duta.openResetPassModal('${d.id}')" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-[10px] cursor-pointer" title="Reset Password"><i class="fa-solid fa-key"></i></button>
-                        </div>
-                      </td>
-                    ` : ''}
                     <td class="py-2.5 text-right">
                       ${roleCfg.canEdit ? `<button onclick="AdmisiModules.duta.openDutaModal('${d.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
                       ${roleCfg.canDelete ? `<button onclick="AdmisiModules.duta.deleteDuta('${d.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : ''}

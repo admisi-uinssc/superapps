@@ -267,6 +267,7 @@ window.AdmisiStore = (function () {
         name: candidate.name,
         role: candidate.role,
         portal: candidate.portal,
+        avatar_data: candidate.avatar_data || '',
         loginAt: new Date().toISOString()
       };
       localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
@@ -286,6 +287,7 @@ window.AdmisiStore = (function () {
           name: `${duta.nama_lengkap} (${duta.gelar})`,
           role: 'Admin Biasa',
           portal: 'admin',
+          avatar_data: duta.avatar_data || '',
           loginAt: new Date().toISOString()
         };
         localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
@@ -386,6 +388,20 @@ window.AdmisiStore = (function () {
 
   async function changeOwnPassword(oldPassword, newPassword) {
     if (!currentSession) return { ok: false, message: 'Sesi tidak ditemukan.' };
+    if (currentSession.duta_id) {
+      const duta = (db.duta_kampus || []).find((d) => d.id === currentSession.duta_id);
+      if (!duta) return { ok: false, message: 'Akun Duta tidak ditemukan.' };
+      const expected = String(duta.password_plain || duta.nim || '').trim();
+      if (String(oldPassword || '') !== expected) {
+        return { ok: false, message: 'Password lama tidak sesuai.' };
+      }
+      if (String(newPassword || '').trim().length < 4) {
+        return { ok: false, message: 'Password baru minimal 4 karakter.' };
+      }
+      duta.password_plain = String(newPassword).trim();
+      save();
+      return { ok: true };
+    }
     const users = db.auth_users || [];
     const me = users.find((u) => u.username.toLowerCase() === currentSession.username.toLowerCase());
     if (!me) return { ok: false, message: 'Akun tidak ditemukan.' };
@@ -397,9 +413,67 @@ window.AdmisiStore = (function () {
       return { ok: false, message: 'Password baru minimal 4 karakter.' };
     }
     me.password_hash = await hashPassword(String(newPassword).trim());
+    me.password_plain = String(newPassword).trim();
     delete me.password;
     save();
     return { ok: true };
+  }
+
+  function getOwnProfile() {
+    if (!currentSession) return null;
+    if (currentSession.duta_id) {
+      const d = (db.duta_kampus || []).find((x) => x.id === currentSession.duta_id);
+      if (d) {
+        return {
+          name: d.nama_lengkap,
+          displayName: `${d.nama_lengkap} (${d.gelar})`,
+          username: d.nama_lengkap,
+          role: 'Duta Kampus',
+          avatar_data: d.avatar_data || currentSession.avatar_data || '',
+          isDuta: true
+        };
+      }
+    }
+    const u = (db.auth_users || []).find((x) => x.username.toLowerCase() === currentSession.username.toLowerCase());
+    return {
+      name: u ? u.name : currentSession.name,
+      displayName: u ? u.name : currentSession.name,
+      username: u ? u.username : currentSession.username,
+      role: currentSession.role,
+      avatar_data: (u && u.avatar_data) || currentSession.avatar_data || '',
+      isDuta: false
+    };
+  }
+
+  async function updateOwnProfile({ name, oldPassword, newPassword, avatar_data }) {
+    if (!currentSession) return { ok: false, message: 'Sesi tidak ditemukan.' };
+    const cleanName = String(name || '').trim();
+    if (!cleanName) return { ok: false, message: 'Nama pengguna wajib diisi.' };
+
+    if (newPassword && String(newPassword).trim().length > 0) {
+      const passRes = await changeOwnPassword(oldPassword, newPassword);
+      if (!passRes.ok) return passRes;
+    }
+
+    if (currentSession.duta_id) {
+      const d = (db.duta_kampus || []).find((x) => x.id === currentSession.duta_id);
+      if (!d) return { ok: false, message: 'Akun Duta tidak ditemukan.' };
+      d.nama_lengkap = cleanName;
+      if (avatar_data !== undefined) d.avatar_data = avatar_data;
+      currentSession.username = d.nama_lengkap;
+      currentSession.name = `${d.nama_lengkap} (${d.gelar})`;
+      currentSession.avatar_data = d.avatar_data || '';
+    } else {
+      const me = (db.auth_users || []).find((u) => u.username.toLowerCase() === currentSession.username.toLowerCase());
+      if (!me) return { ok: false, message: 'Akun tidak ditemukan.' };
+      me.name = cleanName;
+      if (avatar_data !== undefined) me.avatar_data = avatar_data;
+      currentSession.name = me.name;
+      currentSession.avatar_data = me.avatar_data || '';
+    }
+    localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
+    save();
+    return { ok: true, session: currentSession };
   }
 
   function deleteAuthUser(id) {
@@ -1630,6 +1704,8 @@ window.AdmisiStore = (function () {
     addAuthUser,
     updateAuthUser,
     changeOwnPassword,
+    getOwnProfile,
+    updateOwnProfile,
     deleteAuthUser,
     getRole,
     getRoleConfig,

@@ -346,23 +346,37 @@ window.AdmisiApp = (function () {
 
   function updateRoleUI() {
     const session = window.AdmisiStore.getSession();
+    const prof = window.AdmisiStore.getOwnProfile ? window.AdmisiStore.getOwnProfile() : null;
     const role = window.AdmisiStore.getRole();
     const cfg = window.AdmisiStore.getRoleConfig();
 
     const headerName = document.getElementById('header-user-name');
     const headerRole = document.getElementById('header-user-role');
     const headerIcon = document.getElementById('header-role-icon');
+    const headerAvatar = document.getElementById('header-user-avatar');
     const resetBtn = document.getElementById('btn-reset-sim');
 
-    if (headerName) headerName.textContent = session ? session.name : cfg.label;
+    const displayName = prof ? prof.displayName : (session ? session.name : cfg.label);
+    const displayRole = (prof && prof.isDuta) ? 'Duta Kampus' : cfg.label;
+    const avatarData = prof ? prof.avatar_data : (session && session.avatar_data ? session.avatar_data : '');
+
+    if (headerName) headerName.textContent = displayName;
     if (headerRole) {
-      headerRole.textContent = cfg.label;
+      headerRole.textContent = displayRole;
       headerRole.className = role === 'Super Admin'
-        ? 'ml-1.5 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold'
-        : 'ml-1.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold';
+        ? 'ml-1 sm:ml-1.5 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold hidden sm:inline'
+        : 'ml-1 sm:ml-1.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold hidden sm:inline';
     }
-    if (headerIcon) {
-      headerIcon.className = `fa-solid ${cfg.icon} ${role === 'Super Admin' ? 'text-indigo-600' : 'text-emerald-600'} text-xs`;
+    if (headerAvatar && headerIcon) {
+      if (avatarData) {
+        headerAvatar.src = avatarData;
+        headerAvatar.classList.remove('hidden');
+        headerIcon.classList.add('hidden');
+      } else {
+        headerAvatar.classList.add('hidden');
+        headerIcon.classList.remove('hidden');
+        headerIcon.className = `fa-solid ${cfg.icon} ${role === 'Super Admin' ? 'text-indigo-600' : 'text-emerald-600'} text-xs`;
+      }
     }
     if (resetBtn) {
       resetBtn.classList.toggle('hidden', !cfg.canReset);
@@ -373,15 +387,128 @@ window.AdmisiApp = (function () {
     const printRole = document.getElementById('print-role');
     const printDate = document.getElementById('print-date');
 
-    if (nameEl) nameEl.textContent = session ? session.name : cfg.label;
+    if (nameEl) nameEl.textContent = displayName;
     if (avatarEl) {
-      avatarEl.className = `w-8 h-8 rounded-lg ${cfg.color} flex items-center justify-center font-bold text-xs shrink-0`;
-      avatarEl.innerHTML = `<i class="fa-solid ${cfg.icon}"></i>`;
+      if (avatarData) {
+        avatarEl.className = 'w-8 h-8 rounded-lg overflow-hidden border border-white/25 shrink-0';
+        avatarEl.innerHTML = `<img src="${avatarData}" alt="Avatar" class="w-full h-full object-cover" />`;
+      } else {
+        avatarEl.className = `w-8 h-8 rounded-lg ${cfg.color} flex items-center justify-center font-bold text-xs shrink-0`;
+        avatarEl.innerHTML = `<i class="fa-solid ${cfg.icon}"></i>`;
+      }
     }
     const db = window.AdmisiStore.getDB();
     const unit = db.unit_settings || {};
-    if (printRole) printRole.textContent = `Unit: ${unit.nama_unit || 'Pusat Admisi dan Promosi'} | Dicetak oleh: ${cfg.label}`;
+    if (printRole) printRole.textContent = `Unit: ${unit.nama_unit || 'Pusat Admisi dan Promosi'} | Dicetak oleh: ${displayName}`;
     if (printDate) printDate.textContent = `Tanggal Cetak: ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}`;
+  }
+
+  let pendingAvatarData = undefined;
+
+  function openMyProfileModal() {
+    const prof = window.AdmisiStore.getOwnProfile();
+    if (!prof) return;
+    pendingAvatarData = undefined;
+    const { escapeHtml } = window.AdmisiUtils;
+    const body = `
+      <form onsubmit="AdmisiApp.submitMyProfile(event)" class="space-y-4 text-xs">
+        <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+          <div id="my-profile-avatar-box" class="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center overflow-hidden border border-slate-200 shrink-0">
+            ${prof.avatar_data
+              ? `<img src="${prof.avatar_data}" class="w-full h-full object-cover" />`
+              : `<i class="fa-solid fa-user text-2xl"></i>`}
+          </div>
+          <div class="space-y-1.5 min-w-0">
+            <div class="font-extrabold text-slate-900 truncate">${escapeHtml(prof.displayName)}</div>
+            <div class="text-[11px] text-slate-500">Username: <code>${escapeHtml(prof.username)}</code> &bull; ${escapeHtml(prof.role)}</div>
+            <div class="flex flex-wrap gap-2">
+              <label class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+                <i class="fa-solid fa-camera mr-1"></i>Upload Foto Profil
+                <input type="file" accept="image/*" onchange="AdmisiApp.previewProfileAvatar(event)" class="hidden" />
+              </label>
+              ${prof.avatar_data ? `
+                <button type="button" onclick="AdmisiApp.clearProfileAvatar()" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer">Hapus Foto</button>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Nama Pengguna *</label>
+          <input name="name" value="${escapeHtml(prof.name)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+          <div class="text-[11px] font-bold text-slate-700">Ganti Password (Opsional — isi jika ingin mengubah password)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Password Lama</label>
+              <input name="old_password" type="password" placeholder="Password saat ini..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Password Baru</label>
+              <input name="new_password" type="password" placeholder="Minimal 4 karakter..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">
+            <i class="fa-solid fa-floppy-disk mr-1.5"></i>Simpan Profil
+          </button>
+        </div>
+      </form>
+    `;
+    openModal('Profil Akun & Pengaturan Keamanan', body);
+  }
+
+  function previewProfileAvatar(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 200;
+        canvas.height = 200;
+        const ctx = canvas.getContext('2d');
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, 200, 200);
+        pendingAvatarData = canvas.toDataURL('image/jpeg', 0.8);
+        const box = document.getElementById('my-profile-avatar-box');
+        if (box) box.innerHTML = `<img src="${pendingAvatarData}" class="w-full h-full object-cover" />`;
+      };
+      img.src = evt.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearProfileAvatar() {
+    pendingAvatarData = '';
+    const box = document.getElementById('my-profile-avatar-box');
+    if (box) box.innerHTML = '<i class="fa-solid fa-user text-2xl"></i>';
+  }
+
+  async function submitMyProfile(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = await window.AdmisiStore.updateOwnProfile({
+      name: fd.get('name'),
+      oldPassword: fd.get('old_password'),
+      newPassword: fd.get('new_password'),
+      avatar_data: pendingAvatarData
+    });
+    if (!res.ok) {
+      toast(res.message, 'error');
+      return;
+    }
+    closeModal();
+    toast('Profil akun berhasil diperbarui!', 'success');
+    refreshAll();
   }
 
   function toggleCollapseSidebar() {
@@ -542,6 +669,10 @@ window.AdmisiApp = (function () {
     toast,
     resetSimulation,
     submitGuestbook,
-    resetGuestbook
+    resetGuestbook,
+    openMyProfileModal,
+    previewProfileAvatar,
+    clearProfileAvatar,
+    submitMyProfile
   };
 })();
