@@ -96,10 +96,12 @@ window.AdmisiModules.duta = {
     const hadirToday = absensiAll.filter((a) => a.tanggal === today && a.status === 'Hadir').length;
     const intlCount = dutas.filter((d) => (d.kewarganegaraan || '').toLowerCase() !== 'indonesia').length;
 
+    const waDutas = dutas.filter((d) => d.no_hp && d.no_hp !== '-' && d.no_hp.replace(/\D/g, '').length >= 8);
     const tabs = [
       { id: 'daftar', label: dutaSessionId ? 'Profil Duta Saya' : `Daftar Duta Kampus (${dutas.length})`, icon: 'fa-id-card' },
       { id: 'absensi', label: 'Absensi Harian', icon: 'fa-clipboard-user' },
-      { id: 'laporan', label: `Laporan Harian (${laporanAll.length})`, icon: 'fa-file-lines' }
+      { id: 'laporan', label: `Laporan Harian (${laporanAll.length})`, icon: 'fa-file-lines' },
+      ...(!dutaSessionId ? [{ id: 'wa', label: `Daftar WA & Share (${waDutas.length})`, icon: 'fa-comments' }] : [])
     ];
 
     const html = `
@@ -171,6 +173,7 @@ window.AdmisiModules.duta = {
           ${this.activeTab === 'daftar' ? this.renderDaftarTab() : ''}
           ${this.activeTab === 'absensi' ? this.renderAbsensiTab() : ''}
           ${this.activeTab === 'laporan' ? this.renderLaporanTab() : ''}
+          ${this.activeTab === 'wa' && !dutaSessionId ? this.renderWaTab() : ''}
         </div>
       </div>
     `;
@@ -316,8 +319,14 @@ window.AdmisiModules.duta = {
                     <td class="py-2.5 pr-3">${escapeHtml(d.fakultas)} - ${escapeHtml(d.jurusan)} (Sem ${escapeHtml(d.semester)})</td>
                     <td class="py-2.5 pr-3">${this.getCountryBadge(d.kewarganegaraan)}</td>
                     <td class="py-2.5 pr-3">
-                      <div>${escapeHtml(d.no_hp)}</div>
-                      <div class="text-[10px] text-slate-400">${escapeHtml(d.email)}</div>
+                      <div class="flex items-center gap-1.5">
+                        ${d.no_hp && d.no_hp !== '-' ? `
+                          <a href="${formatWaLink(d.no_hp)}" target="_blank" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold" title="Chat WhatsApp">
+                            <i class="fa-brands fa-whatsapp"></i><span>${escapeHtml(d.no_hp)}</span>
+                          </a>
+                        ` : '<span class="text-slate-400">-</span>'}
+                      </div>
+                      <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(d.email)}</div>
                     </td>
                     <td class="py-2.5 text-right">
                       ${roleCfg.canEdit ? `<button onclick="AdmisiModules.duta.openDutaModal('${d.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
@@ -623,6 +632,161 @@ window.AdmisiModules.duta = {
         </div>
       </div>
     `;
+  },
+
+  renderWaTab() {
+    const dutas = window.AdmisiStore.getDB().duta_kampus || [];
+    const validDutas = dutas.filter((d) => d.no_hp && d.no_hp !== '-' && d.no_hp.replace(/\D/g, '').length >= 8);
+    const { escapeHtml, formatWaLink } = window.AdmisiUtils;
+
+    return `
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <!-- Left: Compose & Broadcast WA Duta -->
+        <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3 self-start">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Share Informasi WhatsApp ke Duta Kampus</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Tulis pesan sekali, lalu kirim ke <strong>semua Duta</strong> terpilih atau klik ikon WA untuk kirim <strong>personal</strong>.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="AdmisiModules.duta.applyWaTemplate('piket')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold cursor-pointer">Template Jadwal Piket</button>
+            <button type="button" onclick="AdmisiModules.duta.applyWaTemplate('rapat')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-[11px] font-bold cursor-pointer">Template Undangan Rapat</button>
+            <button type="button" onclick="AdmisiModules.duta.applyWaTemplate('absen')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer">Pengingat Absen &amp; Laporan</button>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Isi Pesan Informasi</label>
+            <textarea id="duta-wa-message" rows="5" placeholder="Assalamu'alaikum rekan-rekan Duta Kampus UINSSC..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600">Assalamu'alaikum Wr. Wb.
+Informasi untuk seluruh Duta Kampus UIN Siber Syekh Nurjati Cirebon:
+Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Laporan Harian di Admisi Superapps. Terima kasih.</textarea>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button type="button" onclick="AdmisiModules.duta.broadcastWaSelected(false)" class="py-2.5 px-3 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
+              <i class="fa-brands fa-whatsapp mr-1.5"></i>Share ke Duta Terpilih
+            </button>
+            <button type="button" onclick="AdmisiModules.duta.broadcastWaSelected(true)" class="py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-bullhorn mr-1.5"></i>Share ke Semua (${validDutas.length})
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" onclick="AdmisiModules.duta.copyAllWaNumbers()" class="flex-1 py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer">
+              <i class="fa-regular fa-copy mr-1"></i>Salin Semua No. WA
+            </button>
+            <button type="button" onclick="AdmisiModules.duta.copyWaMessage()" class="flex-1 py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer">
+              <i class="fa-regular fa-paste mr-1"></i>Salin Pesan
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Daftar Nomor WA Duta -->
+        <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Daftar Kontak WhatsApp Duta Kampus (${validDutas.length} Aktif)</h3>
+              <p class="text-xs text-slate-500">Klik tombol WhatsApp hijau pada tiap Duta untuk kirim pesan personal secara langsung.</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <button type="button" onclick="AdmisiModules.duta.toggleAllWaChecks(true)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 cursor-pointer">Pilih Semua</button>
+              <button type="button" onclick="AdmisiModules.duta.toggleAllWaChecks(false)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 cursor-pointer">Batal</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-[520px] overflow-y-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="sticky top-0 bg-slate-100 z-10">
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase">
+                  <th class="px-3 py-2.5 w-8 text-center">Pilih</th>
+                  <th class="px-3 py-2.5">Nama Duta &amp; Gelar</th>
+                  <th class="px-3 py-2.5">No. WhatsApp</th>
+                  <th class="px-3 py-2.5 text-right">Chat Personal</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${dutas.map((d) => {
+                  const hasWa = d.no_hp && d.no_hp !== '-' && d.no_hp.replace(/\D/g, '').length >= 8;
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-3 py-2.5 text-center">
+                        ${hasWa ? `<input type="checkbox" class="duta-wa-check accent-emerald-600" value="${escapeHtml(d.no_hp)}" data-name="${escapeHtml(d.nama_lengkap)}" checked />` : '<span class="text-slate-300">-</span>'}
+                      </td>
+                      <td class="px-3 py-2.5">
+                        <div class="font-bold text-slate-900">${escapeHtml(d.nama_lengkap)}</div>
+                        <div class="text-[10px] text-slate-500">${escapeHtml(d.gelar)} &bull; ${escapeHtml(d.fakultas)}</div>
+                      </td>
+                      <td class="px-3 py-2.5 font-mono text-slate-700">${escapeHtml(d.no_hp || '-')}</td>
+                      <td class="px-3 py-2.5 text-right whitespace-nowrap">
+                        ${hasWa ? `
+                          <button type="button" onclick="AdmisiModules.duta.sendWaPersonal('${escapeHtml(d.no_hp)}', '${escapeHtml(d.nama_lengkap).replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">
+                            <i class="fa-brands fa-whatsapp text-sm"></i>Kirim WA
+                          </button>
+                        ` : '<span class="text-[11px] text-slate-400 italic">No. belum diisi</span>'}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  applyWaTemplate(type) {
+    const box = document.getElementById('duta-wa-message');
+    if (!box) return;
+    if (type === 'piket') {
+      box.value = "Assalamu'alaikum Wr. Wb.\nDiinformasikan kepada Duta Kampus UINSSC yang bertugas piket hari ini di Ruang Layanan Admisi Gedung Siber agar hadir tepat waktu dan melakukan Absen Masuk (GPS + Wajah). Terima kasih.";
+    } else if (type === 'rapat') {
+      box.value = "Assalamu'alaikum Wr. Wb.\nMengundang seluruh Duta Kampus UIN Siber Syekh Nurjati Cirebon untuk menghadiri Rapat Koordinasi Promosi & Admisi.\nHari/Tanggal: ...\nWaktu: ...\nTempat: Ruang Admisi Gedung Siber.\nMohon kehadirannya tepat waktu.";
+    } else {
+      box.value = "Assalamu'alaikum Wr. Wb.\nPengingat untuk seluruh Duta Kampus yang bertugas hari ini: sebelum Absen Pulang, pastikan sudah mengisi Laporan Harian di aplikasi Admisi Superapps. Terima kasih.";
+    }
+  },
+
+  toggleAllWaChecks(checked) {
+    document.querySelectorAll('.duta-wa-check').forEach((cb) => { cb.checked = checked; });
+  },
+
+  sendWaPersonal(phone, name) {
+    const msg = document.getElementById('duta-wa-message')?.value || '';
+    const personalized = msg.replace(/\{nama\}/gi, name || '');
+    const base = window.AdmisiUtils.formatWaLink(phone);
+    if (!base) {
+      window.AdmisiApp.toast('Nomor WhatsApp tidak valid.', 'warning');
+      return;
+    }
+    const url = `${base}?text=${encodeURIComponent(personalized)}`;
+    window.open(url, '_blank');
+  },
+
+  broadcastWaSelected(sendAll = false) {
+    const msg = document.getElementById('duta-wa-message')?.value || '';
+    const checks = Array.from(document.querySelectorAll('.duta-wa-check')).filter((cb) => sendAll || cb.checked);
+    if (checks.length === 0) {
+      window.AdmisiApp.toast('Pilih minimal 1 nomor WA Duta Kampus.', 'warning');
+      return;
+    }
+    if (checks.length > 3 && !confirm(`Akan membuka ${checks.length} tab WhatsApp untuk mengirim pesan ke Duta terpilih. Pastikan pop-up diizinkan browser. Lanjutkan?`)) {
+      return;
+    }
+    checks.forEach((cb, idx) => {
+      const base = window.AdmisiUtils.formatWaLink(cb.value);
+      if (!base) return;
+      const url = `${base}?text=${encodeURIComponent(msg)}`;
+      setTimeout(() => window.open(url, '_blank'), idx * 350);
+    });
+    window.AdmisiApp.toast(`Membuka WhatsApp untuk ${checks.length} Duta Kampus.`, 'success');
+  },
+
+  copyAllWaNumbers() {
+    const dutas = window.AdmisiStore.getDB().duta_kampus || [];
+    const nums = dutas.map((d) => d.no_hp).filter((n) => n && n !== '-' && n.replace(/\D/g, '').length >= 8);
+    navigator.clipboard?.writeText(nums.join(', '));
+    window.AdmisiApp.toast(`${nums.length} nomor WA Duta disalin ke clipboard!`, 'success');
+  },
+
+  copyWaMessage() {
+    const msg = document.getElementById('duta-wa-message')?.value || '';
+    navigator.clipboard?.writeText(msg);
+    window.AdmisiApp.toast('Teks pesan disalin ke clipboard!', 'success');
   },
 
   markAllHadir() {
