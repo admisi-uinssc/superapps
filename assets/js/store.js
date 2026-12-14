@@ -1389,6 +1389,49 @@ window.AdmisiStore = (function () {
     return { ok: true };
   }
 
+  function syncDataUrlToGoogleDrive(dataUrl, folder, fileName, mimeType = 'image/jpeg') {
+    const webhookUrl = (db.unit_settings && db.unit_settings.gdrive_webhook_url || '').trim();
+    if (!webhookUrl || !dataUrl) return;
+    try {
+      const base64 = String(dataUrl).includes(',') ? String(dataUrl).split(',')[1] : String(dataUrl);
+      fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ folder, fileName, mimeType, base64 })
+      }).catch((err) => console.warn('Google Drive dataUrl sync warning:', err));
+    } catch (e) {
+      console.warn('Google Drive sync error:', e);
+    }
+  }
+
+  function syncAbsensiDayToGoogleDrive(tanggal) {
+    const webhookUrl = (db.unit_settings && db.unit_settings.gdrive_webhook_url || '').trim();
+    if (!webhookUrl) return { ok: false, message: 'URL Google Apps Script belum diatur di Pengaturan.' };
+    const tgl = (tanggal || new Date().toISOString().slice(0, 10)).trim();
+    const dutas = db.duta_kampus || [];
+    const recs = (db.duta_absensi || []).filter((a) => a.tanggal === tgl).map((r) => {
+      const d = dutas.find((x) => x.id === r.duta_id);
+      return {
+        tanggal: r.tanggal,
+        nama_duta: d ? d.nama_lengkap : r.duta_id,
+        nim: d ? d.nim : '',
+        gelar: d ? d.gelar : '',
+        status: r.status,
+        jam_masuk: r.jam_masuk || '',
+        coord_masuk: r.coord_masuk || '',
+        jarak_masuk: r.jarak_masuk ?? '',
+        jam_pulang: r.jam_pulang || '',
+        coord_pulang: r.coord_pulang || '',
+        jarak_pulang: r.jarak_pulang ?? '',
+        keterangan: r.keterangan || ''
+      };
+    });
+    const jsonStr = JSON.stringify({ tanggal: tgl, synced_at: new Date().toISOString(), total: recs.length, data: recs }, null, 2);
+    const base64 = btoa(unescape(encodeURIComponent(jsonStr)));
+    syncDataUrlToGoogleDrive(base64, 'duta_absensi_rekap', `Absensi_Duta_${tgl}.json`, 'application/json');
+    return { ok: true, count: recs.length };
+  }
+
   function saveDutaAbsensi(tanggal, records) {
     if (!Array.isArray(db.duta_absensi)) db.duta_absensi = [];
     const tgl = (tanggal || new Date().toISOString().slice(0, 10)).trim();
@@ -1410,6 +1453,42 @@ window.AdmisiStore = (function () {
     db.duta_absensi = [...stamped, ...others];
     pushNotification('Absensi Duta Disimpan', `Absensi tanggal ${tgl} (${stamped.length} Duta) berhasil dicatat.`, 'duta');
     save();
+    syncAbsensiDayToGoogleDrive(tgl);
+    return { ok: true };
+  }
+
+  function updateSingleDutaAbsensi(tanggal, dutaId, payload) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit data absensi.' };
+    }
+    if (!Array.isArray(db.duta_absensi)) db.duta_absensi = [];
+    const tgl = (tanggal || new Date().toISOString().slice(0, 10)).trim();
+    const duta = (db.duta_kampus || []).find((d) => d.id === dutaId);
+    let rec = db.duta_absensi.find((a) => a.tanggal === tgl && a.duta_id === dutaId);
+    if (!rec) {
+      rec = { id: `abs-${tgl}-${dutaId}`, tanggal: tgl, duta_id: dutaId };
+      db.duta_absensi.unshift(rec);
+    }
+    rec.status = payload.status || rec.status || 'Hadir';
+    rec.jam_masuk = payload.jam_masuk !== undefined ? payload.jam_masuk : (rec.jam_masuk || '');
+    rec.jam_pulang = payload.jam_pulang !== undefined ? payload.jam_pulang : (rec.jam_pulang || '');
+    rec.keterangan = (payload.keterangan !== undefined ? payload.keterangan : (rec.keterangan || '')).trim();
+    pushNotification('Absensi Duta Diedit', `${duta ? duta.nama_lengkap : dutaId} (${tgl}) -> ${rec.status}`, 'duta');
+    save();
+    syncAbsensiDayToGoogleDrive(tgl);
+    return { ok: true, data: rec };
+  }
+
+  function deleteDutaAbsensi(tanggal, dutaId) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data absensi.' };
+    }
+    const tgl = (tanggal || new Date().toISOString().slice(0, 10)).trim();
+    const duta = (db.duta_kampus || []).find((d) => d.id === dutaId);
+    db.duta_absensi = (db.duta_absensi || []).filter((a) => !(a.tanggal === tgl && a.duta_id === dutaId));
+    pushNotification('Absensi Duta Dihapus', `${duta ? duta.nama_lengkap : dutaId} (${tgl})`, 'duta');
+    save();
+    syncAbsensiDayToGoogleDrive(tgl);
     return { ok: true };
   }
 
@@ -1451,12 +1530,16 @@ window.AdmisiStore = (function () {
       rec.foto_masuk = foto_data;
     }
 
+    const safeName = (duta.nama_lengkap || duta_id).replace(/[^a-zA-Z0-9_-]/g, '_');
+    syncDataUrlToGoogleDrive(foto_data, 'duta_absensi_foto', `${tgl}_${tipe}_${safeName}.jpg`, 'image/jpeg');
+
     pushNotification(
       `Absen ${tipe === 'pulang' ? 'Pulang' : 'Masuk'} Duta`,
       `${duta.nama_lengkap} (${timeNow} • ${Math.round(jarak_m || 0)}m dari Gedung Siber)`,
       'duta'
     );
     save();
+    syncAbsensiDayToGoogleDrive(tgl);
     return { ok: true, data: rec };
   }
 
@@ -1557,6 +1640,9 @@ window.AdmisiStore = (function () {
     upsertDuta,
     deleteDuta,
     saveDutaAbsensi,
+    updateSingleDutaAbsensi,
+    deleteDutaAbsensi,
+    syncAbsensiDayToGoogleDrive,
     recordDutaFaceAbsensi,
     addDutaLaporan,
     deleteDutaLaporan

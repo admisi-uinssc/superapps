@@ -323,6 +323,7 @@ window.AdmisiModules.duta = {
 
   renderAbsensiTab() {
     const db = window.AdmisiStore.getDB();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
     const dutas = db.duta_kampus || [];
     const absensiAll = db.duta_absensi || [];
     const dayRecords = absensiAll.filter((a) => a.tanggal === this.absensiDate);
@@ -345,6 +346,9 @@ window.AdmisiModules.duta = {
             </button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <button onclick="AdmisiModules.duta.syncAbsensiDrive()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-brands fa-google-drive mr-1"></i>Sinkron Drive
+            </button>
             <button onclick="AdmisiModules.duta.exportAbsensiExcel()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-excel mr-1"></i>Excel (.xlsx + TTD)
             </button>
@@ -375,7 +379,8 @@ window.AdmisiModules.duta = {
                   <th class="pb-2.5 pr-3">Status</th>
                   <th class="pb-2.5 pr-3">Absen Masuk (Wajah &amp; GPS)</th>
                   <th class="pb-2.5 pr-3">Absen Pulang (Wajah &amp; GPS)</th>
-                  <th class="pb-2.5">Keterangan / Lokasi Piket</th>
+                  <th class="pb-2.5 pr-3">Keterangan / Lokasi Piket</th>
+                  ${(roleCfg.canEdit || roleCfg.canDelete) ? '<th class="pb-2.5 text-right">Aksi</th>' : ''}
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -420,9 +425,25 @@ window.AdmisiModules.duta = {
                           </div>
                         </div>
                       </td>
-                      <td class="py-2.5">
+                      <td class="py-2.5 pr-3">
                         <input name="ket_${d.id}" type="text" value="${escapeHtml(rec.keterangan || '')}" placeholder="Contoh: Piket Ruang Admisi" class="w-full min-w-[160px] px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
                       </td>
+                      ${(roleCfg.canEdit || roleCfg.canDelete) ? `
+                        <td class="py-2.5 text-right whitespace-nowrap">
+                          <div class="inline-flex items-center gap-1">
+                            ${roleCfg.canEdit ? `
+                              <button type="button" onclick="AdmisiModules.duta.openEditAbsensiModal('${d.id}')" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold cursor-pointer" title="Edit Absensi">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                              </button>
+                            ` : ''}
+                            ${roleCfg.canDelete ? `
+                              <button type="button" onclick="AdmisiModules.duta.deleteAbsensiRow('${d.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus Absensi">
+                                <i class="fa-solid fa-trash-can"></i>
+                              </button>
+                            ` : ''}
+                          </div>
+                        </td>
+                      ` : ''}
                     </tr>
                   `;
                 }).join('')}
@@ -568,6 +589,84 @@ window.AdmisiModules.duta = {
   markAllHadir() {
     document.querySelectorAll('.duta-abs-status').forEach((sel) => { sel.value = 'Hadir'; });
     window.AdmisiApp.toast('Semua Duta ditandai Hadir. Klik Simpan Absensi untuk menyimpan.', 'info');
+  },
+
+  openEditAbsensiModal(dutaId) {
+    const db = window.AdmisiStore.getDB();
+    const duta = (db.duta_kampus || []).find((d) => d.id === dutaId);
+    if (!duta) return;
+    const rec = (db.duta_absensi || []).find((a) => a.tanggal === this.absensiDate && a.duta_id === dutaId) || {
+      status: 'Hadir', jam_masuk: '', jam_pulang: '', keterangan: ''
+    };
+    const { escapeHtml } = window.AdmisiUtils;
+    const body = `
+      <form onsubmit="AdmisiModules.duta.submitEditAbsensi(event, '${dutaId}')" class="space-y-3 text-xs">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="font-extrabold text-slate-900">${escapeHtml(duta.nama_lengkap)}</div>
+          <div class="text-[11px] text-slate-500">Tanggal: ${this.absensiDate} &bull; ${escapeHtml(duta.gelar)}</div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Status Kehadiran</label>
+          <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+            ${['Hadir', 'Izin', 'Sakit', 'Alpa'].map((st) =>
+              `<option value="${st}" ${rec.status === st ? 'selected' : ''}>${st}</option>`
+            ).join('')}
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Jam Masuk</label>
+            <input name="jam_masuk" type="time" value="${escapeHtml(rec.jam_masuk || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Jam Pulang</label>
+            <input name="jam_pulang" type="time" value="${escapeHtml(rec.jam_pulang || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Keterangan / Lokasi Piket</label>
+          <input name="keterangan" value="${escapeHtml(rec.keterangan || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">Simpan Perubahan</button>
+        </div>
+      </form>
+    `;
+    window.AdmisiApp.openModal('Edit Absensi Duta (Super Admin)', body);
+  },
+
+  submitEditAbsensi(e, dutaId) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = window.AdmisiStore.updateSingleDutaAbsensi(this.absensiDate, dutaId, Object.fromEntries(fd.entries()));
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Data absensi diperbarui & disinkronkan ke Database + Google Drive.', 'success');
+    this.render();
+  },
+
+  deleteAbsensiRow(dutaId) {
+    if (!confirm(`Hapus data absensi tanggal ${this.absensiDate} untuk Duta ini?`)) return;
+    const res = window.AdmisiStore.deleteDutaAbsensi(this.absensiDate, dutaId);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Data absensi berhasil dihapus.', 'info');
+    this.render();
+  },
+
+  syncAbsensiDrive() {
+    const res = window.AdmisiStore.syncAbsensiDayToGoogleDrive(this.absensiDate);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'warning');
+      return;
+    }
+    window.AdmisiApp.toast(`Rekap absensi ${this.absensiDate} (${res.count} data) dikirim ke Google Drive!`, 'success');
   },
 
   submitAbsensi(e) {
