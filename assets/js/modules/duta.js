@@ -700,10 +700,13 @@ window.AdmisiModules.duta = {
         <!-- Camera Face Capture -->
         <div class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="font-semibold text-slate-700">Rekam Wajah (Kamera Depan) *</label>
+            <label class="font-semibold text-slate-700">Rekam Wajah (Webcam / Kamera Eksternal) *</label>
             <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" onclick="AdmisiModules.duta.startCamera()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold cursor-pointer">
-                <i class="fa-solid fa-rotate-right mr-1"></i>Ulangi Kamera
+              <select id="duta-cam-device" onchange="AdmisiModules.duta.startCamera(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-[11px] font-semibold max-w-[190px]">
+                <option value="">Kamera Default</option>
+              </select>
+              <button type="button" onclick="AdmisiModules.duta.startCamera(document.getElementById('duta-cam-device')?.value || '')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold cursor-pointer" title="Muat Ulang Kamera">
+                <i class="fa-solid fa-rotate-right mr-1"></i>Ulangi
               </button>
               <button type="button" onclick="AdmisiModules.duta.captureFaceSnapshot()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
                 <i class="fa-solid fa-camera mr-1"></i>Ambil Foto Wajah
@@ -759,7 +762,23 @@ window.AdmisiModules.duta = {
     }, 80);
   },
 
-  async startCamera() {
+  async populateCameraDevices(activeId = '') {
+    const sel = document.getElementById('duta-cam-device');
+    if (!sel || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cams = devices.filter((d) => d.kind === 'videoinput');
+      if (cams.length === 0) return;
+      const { escapeHtml } = window.AdmisiUtils;
+      sel.innerHTML = cams.map((c, idx) => {
+        const label = c.label || `Kamera ${idx + 1}`;
+        const isSel = activeId ? c.deviceId === activeId : idx === 0;
+        return `<option value="${escapeHtml(c.deviceId)}" ${isSel ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+      }).join('');
+    } catch (_) {}
+  },
+
+  async startCamera(deviceId = '') {
     this.stopCameraStream();
     const video = document.getElementById('duta-cam-video');
     const errBox = document.getElementById('duta-cam-error');
@@ -769,14 +788,21 @@ window.AdmisiModules.duta = {
       return;
     }
     try {
+      const videoConstraint = deviceId
+        ? { deviceId: { exact: deviceId }, width: { ideal: 640 }, height: { ideal: 480 } }
+        : { width: { ideal: 640 }, height: { ideal: 480 } };
       this._camStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        video: videoConstraint,
         audio: false
       });
       video.srcObject = this._camStream;
+      await video.play().catch(() => {});
+      const track = this._camStream.getVideoTracks()[0];
+      const activeId = track?.getSettings?.().deviceId || deviceId || '';
+      await this.populateCameraDevices(activeId);
     } catch (err) {
       if (errBox) errBox.classList.remove('hidden');
-      window.AdmisiApp.toast('Kamera browser diblokir. Gunakan tombol Kamera HP / Upload Selfie atau izinkan kamera.', 'warning');
+      window.AdmisiApp.toast('Kamera tidak dapat diakses. Pilih kamera lain atau gunakan Kamera HP / Upload Selfie.', 'warning');
     }
   },
 
