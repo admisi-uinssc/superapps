@@ -1392,19 +1392,72 @@ window.AdmisiStore = (function () {
   function saveDutaAbsensi(tanggal, records) {
     if (!Array.isArray(db.duta_absensi)) db.duta_absensi = [];
     const tgl = (tanggal || new Date().toISOString().slice(0, 10)).trim();
+    const existingToday = db.duta_absensi.filter((a) => a.tanggal === tgl);
     const others = db.duta_absensi.filter((a) => a.tanggal !== tgl);
-    const stamped = (records || []).map((r) => ({
-      id: `abs-${tgl}-${r.duta_id}`,
-      tanggal: tgl,
-      duta_id: r.duta_id,
-      status: r.status || 'Hadir',
-      jam_masuk: r.jam_masuk || new Date().toTimeString().slice(0, 5),
-      keterangan: (r.keterangan || '').trim()
-    }));
+    const stamped = (records || []).map((r) => {
+      const prev = existingToday.find((x) => x.duta_id === r.duta_id) || {};
+      return {
+        ...prev,
+        id: `abs-${tgl}-${r.duta_id}`,
+        tanggal: tgl,
+        duta_id: r.duta_id,
+        status: r.status || 'Hadir',
+        jam_masuk: r.jam_masuk || prev.jam_masuk || new Date().toTimeString().slice(0, 5),
+        jam_pulang: r.jam_pulang !== undefined ? r.jam_pulang : (prev.jam_pulang || ''),
+        keterangan: (r.keterangan || '').trim()
+      };
+    });
     db.duta_absensi = [...stamped, ...others];
     pushNotification('Absensi Duta Disimpan', `Absensi tanggal ${tgl} (${stamped.length} Duta) berhasil dicatat.`, 'duta');
     save();
     return { ok: true };
+  }
+
+  function recordDutaFaceAbsensi({ duta_id, tanggal, tipe, jam, lat, lng, jarak_m, foto_data, keterangan }) {
+    if (!Array.isArray(db.duta_absensi)) db.duta_absensi = [];
+    const tgl = (tanggal || new Date().toISOString().slice(0, 10)).trim();
+    const duta = (db.duta_kampus || []).find((d) => d.id === duta_id);
+    if (!duta) return { ok: false, message: 'Duta Kampus tidak ditemukan.' };
+    if (!foto_data) return { ok: false, message: 'Foto rekam wajah wajib diambil terlebih dahulu.' };
+
+    let rec = db.duta_absensi.find((a) => a.tanggal === tgl && a.duta_id === duta_id);
+    if (!rec) {
+      rec = {
+        id: `abs-${tgl}-${duta_id}`,
+        tanggal: tgl,
+        duta_id,
+        status: 'Hadir',
+        jam_masuk: '',
+        jam_pulang: '',
+        keterangan: ''
+      };
+      db.duta_absensi.unshift(rec);
+    }
+
+    const timeNow = jam || new Date().toTimeString().slice(0, 5);
+    const coordStr = `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`;
+    rec.status = 'Hadir';
+    if (keterangan && keterangan.trim()) rec.keterangan = keterangan.trim();
+
+    if (tipe === 'pulang') {
+      rec.jam_pulang = timeNow;
+      rec.coord_pulang = coordStr;
+      rec.jarak_pulang = Math.round(jarak_m || 0);
+      rec.foto_pulang = foto_data;
+    } else {
+      rec.jam_masuk = timeNow;
+      rec.coord_masuk = coordStr;
+      rec.jarak_masuk = Math.round(jarak_m || 0);
+      rec.foto_masuk = foto_data;
+    }
+
+    pushNotification(
+      `Absen ${tipe === 'pulang' ? 'Pulang' : 'Masuk'} Duta`,
+      `${duta.nama_lengkap} (${timeNow} • ${Math.round(jarak_m || 0)}m dari Gedung Siber)`,
+      'duta'
+    );
+    save();
+    return { ok: true, data: rec };
   }
 
   function addDutaLaporan(payload) {
@@ -1504,6 +1557,7 @@ window.AdmisiStore = (function () {
     upsertDuta,
     deleteDuta,
     saveDutaAbsensi,
+    recordDutaFaceAbsensi,
     addDutaLaporan,
     deleteDutaLaporan
   };

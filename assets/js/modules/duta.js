@@ -10,6 +10,24 @@ window.AdmisiModules.duta = {
   laporanFilterDate: '',
   laporanFilterDuta: 'Semua',
 
+  // Titik Koordinat Gedung Siber UIN Siber Syekh Nurjati Cirebon
+  TARGET_LAT: -6.737112045288086,
+  TARGET_LNG: 108.53284454345703,
+  MAX_RADIUS_M: 250,
+  _camStream: null,
+  _gpsState: null,
+  _capturedPhoto: '',
+
+  calcDistanceMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  },
+
   getCountryFlagHtml(country, sizeClass = 'w-5 h-3.5') {
     const c = (country || 'Indonesia').trim().toLowerCase();
     const wrap = (svg) => `<span class="inline-flex items-center shrink-0 ${sizeClass} rounded-[2px] overflow-hidden shadow-xs ring-1 ring-slate-300/80">${svg}</span>`;
@@ -94,8 +112,8 @@ window.AdmisiModules.duta = {
             <p class="text-xs sm:text-sm text-emerald-50/90 mt-1">Manajemen profil Duta Kampus lintas negara, absensi piket harian, laporan aktivitas, serta cetak &amp; ekspor Excel bertanda tangan digital.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button onclick="AdmisiModules.duta.setTab('absensi')" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold cursor-pointer">
-              <i class="fa-solid fa-clipboard-check mr-1.5"></i>Isi Absensi
+            <button onclick="AdmisiModules.duta.openDigitalAbsenModal('masuk')" class="px-3.5 py-2 rounded-xl bg-white text-[#042417] hover:bg-emerald-50 text-xs font-extrabold shadow-md cursor-pointer">
+              <i class="fa-solid fa-camera mr-1.5"></i>Absen Masuk / Pulang (GPS + Wajah)
             </button>
             <button onclick="AdmisiModules.duta.setTab('laporan')" class="px-3.5 py-2 rounded-xl bg-[#B8862D] hover:bg-[#9e7122] text-white text-xs font-bold shadow-md cursor-pointer">
               <i class="fa-solid fa-pen-nib mr-1.5"></i>Input Laporan
@@ -313,9 +331,15 @@ window.AdmisiModules.duta = {
     return `
       <div class="space-y-4">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2.5 text-xs">
-            <label class="font-bold text-slate-700">Tanggal Absensi:</label>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label class="font-bold text-slate-700">Tanggal:</label>
             <input type="date" value="${this.absensiDate}" onchange="AdmisiModules.duta.setFilter('absensiDate', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 font-semibold" />
+            <button type="button" onclick="AdmisiModules.duta.openDigitalAbsenModal('masuk')" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+              <i class="fa-solid fa-camera mr-1"></i>Absen Masuk (Wajah + GPS)
+            </button>
+            <button type="button" onclick="AdmisiModules.duta.openDigitalAbsenModal('pulang')" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer">
+              <i class="fa-solid fa-right-from-bracket mr-1"></i>Absen Pulang (Wajah + GPS)
+            </button>
             <button type="button" onclick="AdmisiModules.duta.markAllHadir()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer">
               <i class="fa-solid fa-check-double mr-1"></i>Tandai Semua Hadir
             </button>
@@ -333,6 +357,14 @@ window.AdmisiModules.duta = {
           </div>
         </div>
 
+        <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-900 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <i class="fa-solid fa-location-dot text-sky-600 mr-1.5"></i>
+            <strong>Area Geofencing Gedung Siber UINSSC:</strong> Koordinat <code>${this.TARGET_LAT.toFixed(6)}, ${this.TARGET_LNG.toFixed(6)}</code> &bull; Maksimal Radius <strong>${this.MAX_RADIUS_M} meter</strong> (Wajib Rekam Wajah).
+          </div>
+          <a href="https://www.bing.com/maps?cp=${this.TARGET_LAT}~${this.TARGET_LNG}&lvl=17" target="_blank" class="font-bold text-sky-700 underline">Lihat Peta Kampus &rarr;</a>
+        </div>
+
         <form onsubmit="AdmisiModules.duta.submitAbsensi(event)" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -340,15 +372,15 @@ window.AdmisiModules.duta = {
                 <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
                   <th class="pb-2.5 pr-3">No</th>
                   <th class="pb-2.5 pr-3">Nama Duta &amp; Asal</th>
-                  <th class="pb-2.5 pr-3">Gelar</th>
-                  <th class="pb-2.5 pr-3">Status Kehadiran</th>
-                  <th class="pb-2.5 pr-3">Jam Masuk</th>
+                  <th class="pb-2.5 pr-3">Status</th>
+                  <th class="pb-2.5 pr-3">Absen Masuk (Wajah &amp; GPS)</th>
+                  <th class="pb-2.5 pr-3">Absen Pulang (Wajah &amp; GPS)</th>
                   <th class="pb-2.5">Keterangan / Lokasi Piket</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
                 ${dutas.map((d, idx) => {
-                  const rec = dayRecords.find((r) => r.duta_id === d.id) || { status: 'Hadir', jam_masuk: '08:00', keterangan: '' };
+                  const rec = dayRecords.find((r) => r.duta_id === d.id) || { status: 'Hadir', jam_masuk: '', jam_pulang: '', keterangan: '' };
                   return `
                     <tr class="hover:bg-slate-50/70" data-duta-row="${d.id}">
                       <td class="py-2.5 pr-3 text-slate-500">${idx + 1}</td>
@@ -357,9 +389,8 @@ window.AdmisiModules.duta = {
                           ${this.getCountryFlagHtml(d.kewarganegaraan, 'w-4 h-3')}
                           <span>${escapeHtml(d.nama_lengkap)}</span>
                         </div>
-                        <div class="text-[10px] text-slate-400">${escapeHtml(d.nim)} &bull; ${escapeHtml(d.fakultas)}</div>
+                        <div class="text-[10px] text-slate-400">${escapeHtml(d.nim)} &bull; ${escapeHtml(d.gelar)}</div>
                       </td>
-                      <td class="py-2.5 pr-3 whitespace-nowrap">${this.getGelarBadge(d.gelar)}</td>
                       <td class="py-2.5 pr-3">
                         <select name="status_${d.id}" class="duta-abs-status px-2.5 py-1.5 rounded-lg border border-slate-200 font-semibold text-xs">
                           ${['Hadir', 'Izin', 'Sakit', 'Alpa'].map((st) =>
@@ -368,10 +399,29 @@ window.AdmisiModules.duta = {
                         </select>
                       </td>
                       <td class="py-2.5 pr-3">
-                        <input name="jam_${d.id}" type="time" value="${escapeHtml(rec.jam_masuk || '08:00')}" class="px-2 py-1 rounded-lg border border-slate-200 text-xs" />
+                        <div class="flex items-center gap-2">
+                          ${rec.foto_masuk ? `
+                            <img src="${rec.foto_masuk}" onclick="AdmisiModules.duta.viewSelfieModal('Masuk: ${escapeHtml(d.nama_lengkap)}', '${rec.foto_masuk}', '${escapeHtml(rec.jam_masuk || '')} • ${rec.jarak_masuk ?? '-'}m (${escapeHtml(rec.coord_masuk || '')})')" class="w-9 h-9 rounded-lg object-cover border border-emerald-300 cursor-pointer shrink-0" title="Klik perbesar foto" />
+                          ` : ''}
+                          <div>
+                            <input name="jam_${d.id}" type="time" value="${escapeHtml(rec.jam_masuk || '')}" class="px-2 py-1 rounded-lg border border-slate-200 text-xs" />
+                            ${rec.jarak_masuk !== undefined ? `<div class="text-[10px] text-emerald-700 font-semibold mt-0.5">${rec.jarak_masuk}m dari Siber</div>` : ''}
+                          </div>
+                        </div>
+                      </td>
+                      <td class="py-2.5 pr-3">
+                        <div class="flex items-center gap-2">
+                          ${rec.foto_pulang ? `
+                            <img src="${rec.foto_pulang}" onclick="AdmisiModules.duta.viewSelfieModal('Pulang: ${escapeHtml(d.nama_lengkap)}', '${rec.foto_pulang}', '${escapeHtml(rec.jam_pulang || '')} • ${rec.jarak_pulang ?? '-'}m (${escapeHtml(rec.coord_pulang || '')})')" class="w-9 h-9 rounded-lg object-cover border border-amber-300 cursor-pointer shrink-0" title="Klik perbesar foto" />
+                          ` : ''}
+                          <div>
+                            <input name="jam_pulang_${d.id}" type="time" value="${escapeHtml(rec.jam_pulang || '')}" class="px-2 py-1 rounded-lg border border-slate-200 text-xs" />
+                            ${rec.jarak_pulang !== undefined ? `<div class="text-[10px] text-amber-700 font-semibold mt-0.5">${rec.jarak_pulang}m dari Siber</div>` : ''}
+                          </div>
+                        </div>
                       </td>
                       <td class="py-2.5">
-                        <input name="ket_${d.id}" type="text" value="${escapeHtml(rec.keterangan || '')}" placeholder="Contoh: Piket Ruang Admisi / Konten" class="w-full min-w-[180px] px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
+                        <input name="ket_${d.id}" type="text" value="${escapeHtml(rec.keterangan || '')}" placeholder="Contoh: Piket Ruang Admisi" class="w-full min-w-[160px] px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
                       </td>
                     </tr>
                   `;
@@ -381,7 +431,7 @@ window.AdmisiModules.duta = {
           </div>
           <div class="flex justify-end pt-2 border-t border-slate-100">
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold shadow-sm cursor-pointer">
-              <i class="fa-solid fa-floppy-disk mr-1.5"></i>Simpan Absensi Tanggal ${this.absensiDate}
+              <i class="fa-solid fa-floppy-disk mr-1.5"></i>Simpan Perubahan Absensi (${this.absensiDate})
             </button>
           </div>
         </form>
@@ -527,11 +577,232 @@ window.AdmisiModules.duta = {
     const records = dutas.map((d) => ({
       duta_id: d.id,
       status: fd.get(`status_${d.id}`) || 'Hadir',
-      jam_masuk: fd.get(`jam_${d.id}`) || '08:00',
+      jam_masuk: fd.get(`jam_${d.id}`) || '',
+      jam_pulang: fd.get(`jam_pulang_${d.id}`) || '',
       keterangan: fd.get(`ket_${d.id}`) || ''
     }));
     window.AdmisiStore.saveDutaAbsensi(this.absensiDate, records);
     window.AdmisiApp.toast(`Absensi tanggal ${this.absensiDate} berhasil disimpan.`, 'success');
+    this.render();
+  },
+
+  stopCameraStream() {
+    if (this._camStream) {
+      this._camStream.getTracks().forEach((t) => t.stop());
+      this._camStream = null;
+    }
+  },
+
+  viewSelfieModal(title, imgData, metaText) {
+    const { escapeHtml } = window.AdmisiUtils;
+    window.AdmisiApp.openModal(title, `
+      <div class="space-y-3 text-center text-xs">
+        <img src="${imgData}" alt="Selfie Absensi" class="w-full max-h-[65vh] object-contain rounded-xl border border-slate-200 mx-auto" />
+        <div class="text-slate-600 font-semibold">${escapeHtml(metaText)}</div>
+      </div>
+    `);
+  },
+
+  openDigitalAbsenModal(defaultTipe = 'masuk') {
+    const dutas = window.AdmisiStore.getDB().duta_kampus || [];
+    const { escapeHtml } = window.AdmisiUtils;
+    this._capturedPhoto = '';
+    this._gpsState = null;
+
+    const body = `
+      <form onsubmit="AdmisiModules.duta.submitDigitalAbsen(event)" class="space-y-3.5 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nama Duta Kampus *</label>
+            <select id="duta-abs-select" name="duta_id" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+              ${dutas.map((d) => `<option value="${d.id}">${escapeHtml(d.nama_lengkap)} (${escapeHtml(d.gelar)})</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Jenis Absensi *</label>
+            <select id="duta-abs-tipe" name="tipe" required class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              <option value="masuk" ${defaultTipe === 'masuk' ? 'selected' : ''}>Absen Masuk</option>
+              <option value="pulang" ${defaultTipe === 'pulang' ? 'selected' : ''}>Absen Pulang</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- GPS Status Box -->
+        <div id="duta-gps-box" class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+          <div id="duta-gps-text" class="text-[11px] text-slate-600">
+            <i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Mendeteksi koordinat GPS Anda...
+          </div>
+          <button type="button" onclick="AdmisiModules.duta.detectLocation()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-bold shrink-0 cursor-pointer">
+            <i class="fa-solid fa-crosshairs mr-1"></i>Refresh GPS
+          </button>
+        </div>
+
+        <!-- Camera Face Capture -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="font-semibold text-slate-700">Rekam Wajah (Kamera Depan) *</label>
+            <button type="button" onclick="AdmisiModules.duta.captureFaceSnapshot()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+              <i class="fa-solid fa-camera mr-1"></i>Ambil Foto Wajah
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="rounded-xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center relative">
+              <video id="duta-cam-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+              <span class="absolute bottom-1.5 left-2 px-2 py-0.5 rounded bg-black/60 text-white text-[10px]">Live Kamera</span>
+            </div>
+            <div class="rounded-xl overflow-hidden bg-slate-100 border border-slate-200 aspect-video flex items-center justify-center relative">
+              <img id="duta-cam-preview" class="hidden w-full h-full object-cover" />
+              <div id="duta-cam-placeholder" class="text-[11px] text-slate-400 text-center px-3">
+                <i class="fa-solid fa-user-check text-xl mb-1 block"></i>
+                Klik <strong>Ambil Foto Wajah</strong> untuk merekam wajah
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Keterangan / Lokasi Piket (Opsional)</label>
+          <input name="keterangan" placeholder="Contoh: Piket Ruang Admisi Gedung Siber" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="AdmisiModules.duta.stopCameraStream(); AdmisiApp.closeModal();" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">
+            <i class="fa-solid fa-check-circle mr-1.5"></i>Kirim Absensi Digital
+          </button>
+        </div>
+      </form>
+    `;
+    window.AdmisiApp.openModal('Absensi Digital Duta Kampus (GPS + Rekam Wajah)', body);
+
+    setTimeout(() => {
+      this.detectLocation();
+      this.startCamera();
+    }, 80);
+  },
+
+  async startCamera() {
+    this.stopCameraStream();
+    const video = document.getElementById('duta-cam-video');
+    if (!video || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      window.AdmisiApp.toast('Kamera tidak tersedia di browser/perangkat ini.', 'warning');
+      return;
+    }
+    try {
+      this._camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      video.srcObject = this._camStream;
+    } catch (err) {
+      window.AdmisiApp.toast('Izin kamera ditolak atau tidak ditemukan: ' + err.message, 'error');
+    }
+  },
+
+  detectLocation() {
+    const box = document.getElementById('duta-gps-box');
+    const txt = document.getElementById('duta-gps-text');
+    if (!navigator.geolocation) {
+      if (txt) txt.innerHTML = '<span class="text-rose-600 font-bold">Browser tidak mendukung GPS/Geolocation.</span>';
+      return;
+    }
+    if (txt) txt.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Mengambil titik koordinat GPS...';
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        const dist = this.calcDistanceMeters(lat, lng, this.TARGET_LAT, this.TARGET_LNG);
+        const valid = dist <= this.MAX_RADIUS_M;
+        this._gpsState = { lat, lng, dist, valid, accuracy: Math.round(pos.coords.accuracy || 0) };
+        if (box) {
+          box.className = `p-3 rounded-xl border flex items-center justify-between gap-2 ${
+            valid ? 'border-emerald-300 bg-emerald-50' : 'border-rose-300 bg-rose-50'
+          }`;
+        }
+        if (txt) {
+          txt.innerHTML = valid
+            ? `<div class="text-emerald-800 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Di Dalam Area Gedung Siber UINSSC (${Math.round(dist)} m)</div><div class="text-[10px] text-emerald-700">${lat.toFixed(6)}, ${lng.toFixed(6)} (Akurasi ±${Math.round(pos.coords.accuracy || 0)}m)</div>`
+            : `<div class="text-rose-700 font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Di Luar Radius Kampus (${Math.round(dist)} m &gt; ${this.MAX_RADIUS_M} m)</div><div class="text-[10px] text-rose-600">${lat.toFixed(6)}, ${lng.toFixed(6)} — Mendekat ke Gedung Siber UINSSC</div>`;
+        }
+      },
+      (err) => {
+        this._gpsState = null;
+        if (box) box.className = 'p-3 rounded-xl border border-rose-300 bg-rose-50 flex items-center justify-between gap-2';
+        if (txt) txt.innerHTML = `<span class="text-rose-700 font-bold">Gagal deteksi GPS: ${err.message}. Pastikan izin Lokasi aktif.</span>`;
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  },
+
+  captureFaceSnapshot() {
+    const video = document.getElementById('duta-cam-video');
+    const preview = document.getElementById('duta-cam-preview');
+    const placeholder = document.getElementById('duta-cam-placeholder');
+    if (!video || !video.videoWidth) {
+      window.AdmisiApp.toast('Kamera belum siap. Tunggu sebentar.', 'warning');
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = 480;
+    canvas.height = 360;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Watermark timestamp & GPS
+    ctx.fillStyle = 'rgba(4, 36, 23, 0.72)';
+    ctx.fillRect(0, canvas.height - 38, canvas.width, 38);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 12px Arial';
+    const sel = document.getElementById('duta-abs-select');
+    const tipe = document.getElementById('duta-abs-tipe')?.value === 'pulang' ? 'PULANG' : 'MASUK';
+    const dutaName = sel ? sel.options[sel.selectedIndex]?.text.split(' (')[0] : 'Duta';
+    const nowStr = new Date().toLocaleString('id-ID');
+    const gpsText = this._gpsState ? `${this._gpsState.lat.toFixed(5)}, ${this._gpsState.lng.toFixed(5)} (${Math.round(this._gpsState.dist)}m)` : 'GPS Menunggu';
+    ctx.fillText(`[${tipe}] ${dutaName}`, 10, canvas.height - 21);
+    ctx.font = '11px Arial';
+    ctx.fillText(`${nowStr} | ${gpsText}`, 10, canvas.height - 7);
+
+    this._capturedPhoto = canvas.toDataURL('image/jpeg', 0.75);
+    if (preview) {
+      preview.src = this._capturedPhoto;
+      preview.classList.remove('hidden');
+    }
+    if (placeholder) placeholder.classList.add('hidden');
+    window.AdmisiApp.toast('Foto wajah berhasil direkam!', 'success');
+  },
+
+  submitDigitalAbsen(e) {
+    e.preventDefault();
+    if (!this._gpsState) {
+      window.AdmisiApp.toast('Koordinat GPS belum terdeteksi. Klik Refresh GPS dan izinkan lokasi.', 'error');
+      return;
+    }
+    if (!this._gpsState.valid) {
+      window.AdmisiApp.toast(`Lokasi Anda berjarak ${Math.round(this._gpsState.dist)}m dari Gedung Siber UINSSC (maks ${this.MAX_RADIUS_M}m).`, 'error');
+      return;
+    }
+    if (!this._capturedPhoto) {
+      window.AdmisiApp.toast('Silakan klik Ambil Foto Wajah terlebih dahulu.', 'error');
+      return;
+    }
+    const fd = new FormData(e.target);
+    const res = window.AdmisiStore.recordDutaFaceAbsensi({
+      duta_id: fd.get('duta_id'),
+      tanggal: this.absensiDate,
+      tipe: fd.get('tipe'),
+      lat: this._gpsState.lat,
+      lng: this._gpsState.lng,
+      jarak_m: this._gpsState.dist,
+      foto_data: this._capturedPhoto,
+      keterangan: fd.get('keterangan')
+    });
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    this.stopCameraStream();
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast(`Absen ${fd.get('tipe') === 'pulang' ? 'Pulang' : 'Masuk'} berhasil direkam!`, 'success');
     this.render();
   },
 
@@ -707,10 +978,15 @@ window.AdmisiModules.duta = {
     const db = window.AdmisiStore.getDB();
     const dutas = db.duta_kampus || [];
     const recs = (db.duta_absensi || []).filter((a) => a.tanggal === this.absensiDate);
-    const headers = ['No', 'Tanggal', 'Nama Duta', 'NIM', 'Gelar', 'Asal', 'Status', 'Jam Masuk', 'Keterangan'];
+    const headers = ['No', 'Tanggal', 'Nama Duta', 'NIM', 'Gelar', 'Asal', 'Status', 'Jam Masuk', 'Jarak Masuk', 'Jam Pulang', 'Jarak Pulang', 'Keterangan'];
     const rows = dutas.map((d, i) => {
-      const r = recs.find((x) => x.duta_id === d.id) || { status: '-', jam_masuk: '-', keterangan: '' };
-      return [i + 1, this.absensiDate, d.nama_lengkap, d.nim, d.gelar, d.kewarganegaraan, r.status, r.jam_masuk, r.keterangan || '-'];
+      const r = recs.find((x) => x.duta_id === d.id) || { status: '-', jam_masuk: '-', jam_pulang: '-', keterangan: '' };
+      return [
+        i + 1, this.absensiDate, d.nama_lengkap, d.nim, d.gelar, d.kewarganegaraan, r.status,
+        r.jam_masuk || '-', r.jarak_masuk !== undefined ? `${r.jarak_masuk}m` : '-',
+        r.jam_pulang || '-', r.jarak_pulang !== undefined ? `${r.jarak_pulang}m` : '-',
+        r.keterangan || '-'
+      ];
     });
     window.AdmisiUtils.exportCSV(`Absensi_Duta_Kampus_${this.absensiDate}.csv`, headers, rows);
   },
@@ -719,17 +995,22 @@ window.AdmisiModules.duta = {
     const db = window.AdmisiStore.getDB();
     const dutas = db.duta_kampus || [];
     const recs = (db.duta_absensi || []).filter((a) => a.tanggal === this.absensiDate);
-    const headers = ['No', 'Tanggal', 'Nama Duta', 'NIM', 'Gelar Duta', 'Kewarganegaraan', 'Status', 'Jam Masuk', 'Keterangan'];
+    const headers = ['No', 'Tanggal', 'Nama Duta', 'NIM', 'Gelar Duta', 'Asal', 'Status', 'Jam Masuk', 'GPS Masuk', 'Jam Pulang', 'GPS Pulang', 'Keterangan'];
     const rows = dutas.map((d, i) => {
-      const r = recs.find((x) => x.duta_id === d.id) || { status: '-', jam_masuk: '-', keterangan: '' };
-      return [i + 1, this.absensiDate, d.nama_lengkap, d.nim, d.gelar, d.kewarganegaraan, r.status, r.jam_masuk, r.keterangan || '-'];
+      const r = recs.find((x) => x.duta_id === d.id) || { status: '-', jam_masuk: '-', jam_pulang: '-', keterangan: '' };
+      return [
+        i + 1, this.absensiDate, d.nama_lengkap, d.nim, d.gelar, d.kewarganegaraan, r.status,
+        r.jam_masuk || '-', r.jarak_masuk !== undefined ? `${r.jarak_masuk}m (${r.coord_masuk || ''})` : '-',
+        r.jam_pulang || '-', r.jarak_pulang !== undefined ? `${r.jarak_pulang}m (${r.coord_pulang || ''})` : '-',
+        r.keterangan || '-'
+      ];
     });
     await window.AdmisiUtils.exportStyledExcel({
       filename: `Absensi_Duta_Kampus_${this.absensiDate}_TTD.xlsx`,
       sheetName: 'Absensi Duta',
-      title: `DAFTAR HADIR / ABSENSI DUTA KAMPUS (${this.absensiDate})`,
+      title: `DAFTAR HADIR DIGITAL DUTA KAMPUS (${this.absensiDate}) • GEDUNG SIBER UINSSC`,
       headers, rows, includeSignature: true,
-      colWidths: [5, 12, 28, 14, 26, 16, 10, 11, 28]
+      colWidths: [5, 12, 26, 14, 24, 14, 9, 10, 22, 10, 22, 24]
     });
     window.AdmisiApp.toast(`File Absensi_Duta_Kampus_${this.absensiDate}_TTD.xlsx diunduh.`, 'success');
   },
@@ -739,23 +1020,31 @@ window.AdmisiModules.duta = {
     const dutas = db.duta_kampus || [];
     const recs = (db.duta_absensi || []).filter((a) => a.tanggal === this.absensiDate);
     const { escapeHtml } = window.AdmisiUtils;
-    this.openPrintWindow(`Absensi Duta Kampus ${this.absensiDate}`, `DAFTAR HADIR DUTA KAMPUS TANGGAL ${this.absensiDate}`, `
+    this.openPrintWindow(`Absensi Duta Kampus ${this.absensiDate}`, `DAFTAR HADIR DIGITAL DUTA KAMPUS TANGGAL ${this.absensiDate}`, `
       <table>
         <thead>
-          <tr><th>No</th><th>Nama Lengkap</th><th>NIM</th><th>Gelar Duta</th><th>Asal / Negara</th><th>Status</th><th>Jam</th><th>Keterangan</th></tr>
+          <tr><th>No</th><th>Nama Lengkap &amp; NIM</th><th>Gelar Duta</th><th>Asal</th><th>Status</th><th>Masuk &amp; Wajah</th><th>Pulang &amp; Wajah</th><th>Keterangan</th></tr>
         </thead>
         <tbody>
           ${dutas.map((d, i) => {
-            const r = recs.find((x) => x.duta_id === d.id) || { status: '-', jam_masuk: '-', keterangan: '-' };
+            const r = recs.find((x) => x.duta_id === d.id) || { status: '-', jam_masuk: '-', jam_pulang: '-', keterangan: '-' };
             return `
               <tr>
                 <td class="ctr">${i + 1}</td>
-                <td><strong>${escapeHtml(d.nama_lengkap)}</strong></td>
-                <td class="ctr">${escapeHtml(d.nim)}</td>
+                <td><strong>${escapeHtml(d.nama_lengkap)}</strong><br/><span style="font-size:9px;color:#475569;">${escapeHtml(d.nim)}</span></td>
                 <td>${escapeHtml(d.gelar)}</td>
                 <td>${this.getCountryFlagHtml(d.kewarganegaraan, 'w-4 h-3')} ${escapeHtml(d.kewarganegaraan)}</td>
                 <td class="ctr"><strong>${escapeHtml(r.status)}</strong></td>
-                <td class="ctr">${escapeHtml(r.jam_masuk)}</td>
+                <td class="ctr">
+                  ${r.foto_masuk ? `<img src="${r.foto_masuk}" style="width:42px;height:32px;object-fit:cover;border-radius:4px;display:block;margin:0 auto 2px;" />` : ''}
+                  <strong>${escapeHtml(r.jam_masuk || '-')}</strong>
+                  ${r.jarak_masuk !== undefined ? `<br/><span style="font-size:8px;">${r.jarak_masuk}m</span>` : ''}
+                </td>
+                <td class="ctr">
+                  ${r.foto_pulang ? `<img src="${r.foto_pulang}" style="width:42px;height:32px;object-fit:cover;border-radius:4px;display:block;margin:0 auto 2px;" />` : ''}
+                  <strong>${escapeHtml(r.jam_pulang || '-')}</strong>
+                  ${r.jarak_pulang !== undefined ? `<br/><span style="font-size:8px;">${r.jarak_pulang}m</span>` : ''}
+                </td>
                 <td>${escapeHtml(r.keterangan || '-')}</td>
               </tr>
             `;
