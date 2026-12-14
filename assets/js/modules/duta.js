@@ -178,6 +178,7 @@ window.AdmisiModules.duta = {
       </div>
     `;
     document.getElementById('main-content').innerHTML = html;
+    this.startWaReminderWatcher();
   },
 
   getFilteredDutas() {
@@ -637,42 +638,100 @@ window.AdmisiModules.duta = {
   renderWaTab() {
     const dutas = window.AdmisiStore.getDB().duta_kampus || [];
     const validDutas = dutas.filter((d) => d.no_hp && d.no_hp !== '-' && d.no_hp.replace(/\D/g, '').length >= 8);
-    const { escapeHtml, formatWaLink } = window.AdmisiUtils;
+    const { escapeHtml } = window.AdmisiUtils;
+    const autoCfg = this.getWaAutoConfig();
 
     return `
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <!-- Left: Compose & Broadcast WA Duta -->
-        <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3 self-start">
-          <div>
-            <h3 class="text-sm font-bold text-slate-900">Share Informasi WhatsApp ke Duta Kampus</h3>
-            <p class="text-xs text-slate-500 mt-0.5">Tulis pesan sekali, lalu kirim ke <strong>semua Duta</strong> terpilih atau klik ikon WA untuk kirim <strong>personal</strong>.</p>
-          </div>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="AdmisiModules.duta.applyWaTemplate('piket')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold cursor-pointer">Template Jadwal Piket</button>
-            <button type="button" onclick="AdmisiModules.duta.applyWaTemplate('rapat')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-[11px] font-bold cursor-pointer">Template Undangan Rapat</button>
-            <button type="button" onclick="AdmisiModules.duta.applyWaTemplate('absen')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer">Pengingat Absen &amp; Laporan</button>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Isi Pesan Informasi</label>
-            <textarea id="duta-wa-message" rows="5" placeholder="Assalamu'alaikum rekan-rekan Duta Kampus UINSSC..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600">Assalamu'alaikum Wr. Wb.
+        <!-- Left: Compose & Broadcast WA Duta + Auto Reminder -->
+        <div class="xl:col-span-5 space-y-5 self-start">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Share Informasi WhatsApp ke Duta Kampus</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Tulis pesan sekali, lalu kirim ke <strong>semua Duta</strong> terpilih atau klik ikon WA untuk kirim <strong>personal</strong>.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="AdmisiModules.duta.applyWaTemplate('piket')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold cursor-pointer">Template Jadwal Piket</button>
+              <button type="button" onclick="AdmisiModules.duta.applyWaTemplate('rapat')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-[11px] font-bold cursor-pointer">Template Undangan Rapat</button>
+              <button type="button" onclick="AdmisiModules.duta.applyWaTemplate('absen')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer">Pengingat Absen &amp; Laporan</button>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Isi Pesan Informasi</label>
+              <textarea id="duta-wa-message" rows="4" placeholder="Assalamu'alaikum rekan-rekan Duta Kampus UINSSC..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600">Assalamu'alaikum Wr. Wb.
 Informasi untuk seluruh Duta Kampus UIN Siber Syekh Nurjati Cirebon:
 Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Laporan Harian di Admisi Superapps. Terima kasih.</textarea>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button type="button" onclick="AdmisiModules.duta.broadcastWaSelected(false)" class="py-2.5 px-3 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
+                <i class="fa-brands fa-whatsapp mr-1.5"></i>Share ke Duta Terpilih
+              </button>
+              <button type="button" onclick="AdmisiModules.duta.broadcastWaSelected(true)" class="py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-bullhorn mr-1.5"></i>Share ke Semua (${validDutas.length})
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="AdmisiModules.duta.copyAllWaNumbers()" class="flex-1 py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer">
+                <i class="fa-regular fa-copy mr-1"></i>Salin Semua No. WA
+              </button>
+              <button type="button" onclick="AdmisiModules.duta.copyWaMessage()" class="flex-1 py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer">
+                <i class="fa-regular fa-paste mr-1"></i>Salin Pesan
+              </button>
+            </div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button type="button" onclick="AdmisiModules.duta.broadcastWaSelected(false)" class="py-2.5 px-3 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
-              <i class="fa-brands fa-whatsapp mr-1.5"></i>Share ke Duta Terpilih
-            </button>
-            <button type="button" onclick="AdmisiModules.duta.broadcastWaSelected(true)" class="py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">
-              <i class="fa-solid fa-bullhorn mr-1.5"></i>Share ke Semua (${validDutas.length})
-            </button>
-          </div>
-          <div class="flex flex-wrap gap-2 pt-1">
-            <button type="button" onclick="AdmisiModules.duta.copyAllWaNumbers()" class="flex-1 py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer">
-              <i class="fa-regular fa-copy mr-1"></i>Salin Semua No. WA
-            </button>
-            <button type="button" onclick="AdmisiModules.duta.copyWaMessage()" class="flex-1 py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer">
-              <i class="fa-regular fa-paste mr-1"></i>Salin Pesan
-            </button>
+
+          <!-- Auto Reminder Schedule Card -->
+          <div class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-xs space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                  <i class="fa-solid fa-clock text-emerald-600"></i>Pengingat Otomatis WA
+                </h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">
+                  Jadwal: <strong>07:30 WIB</strong> (Absen Masuk) &amp; <strong>16:00 WIB</strong> (Absen Pulang) &bull; Senin–Jumat (Sabtu &amp; Minggu libur).
+                </p>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 cursor-pointer shrink-0">
+                <input id="duta-auto-enabled" type="checkbox" ${autoCfg.enabled ? 'checked' : ''} class="accent-emerald-600 w-4 h-4" />
+                <span>Aktif</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Provider WA Gateway</label>
+                <select id="duta-auto-provider" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                  <option value="fonnte" ${autoCfg.provider === 'fonnte' ? 'selected' : ''}>Fonnte (api.fonnte.com)</option>
+                  <option value="wablas" ${autoCfg.provider === 'wablas' ? 'selected' : ''}>Wablas</option>
+                  <option value="webhook" ${autoCfg.provider === 'webhook' ? 'selected' : ''}>Custom Webhook</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">API Token / Webhook URL</label>
+                <input id="duta-auto-token" type="password" value="${escapeHtml(autoCfg.token)}" placeholder="Token Fonnte / URL Webhook" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Pesan Otomatis Pagi (07:30 WIB - Absen Masuk)</label>
+              <textarea id="duta-auto-msg-pagi" rows="2" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-[11px]">${escapeHtml(autoCfg.msgPagi)}</textarea>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Pesan Otomatis Sore (16:00 WIB - Absen Pulang)</label>
+              <textarea id="duta-auto-msg-sore" rows="2" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-[11px]">${escapeHtml(autoCfg.msgSore)}</textarea>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="AdmisiModules.duta.saveWaAutoConfig()" class="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer">
+                <i class="fa-solid fa-floppy-disk mr-1"></i>Simpan Jadwal
+              </button>
+              <button type="button" onclick="AdmisiModules.duta.sendAutoWaReminder('pagi', true)" class="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold cursor-pointer">
+                Test Pagi
+              </button>
+              <button type="button" onclick="AdmisiModules.duta.sendAutoWaReminder('sore', true)" class="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer">
+                Test Sore
+              </button>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[10px] text-slate-600 leading-relaxed">
+              <strong>Info Otomatisasi 24/7:</strong> Jadwal server Vercel sudah aktif di <code class="font-mono">/api/duta-wa-reminder</code> (07:30 &amp; 16:00 WIB, Senin–Jumat). Agar terkirim walau browser ditutup, tambahkan <code class="font-mono">FONNTE_TOKEN</code> &amp; <code class="font-mono">DUTA_WA_NUMBERS</code> di Vercel Environment Variables.
+              <button type="button" onclick="AdmisiModules.duta.copyEnvWaNumbers()" class="ml-1 text-emerald-700 font-bold underline cursor-pointer">Salin format DUTA_WA_NUMBERS</button>
+            </div>
           </div>
         </div>
 
@@ -793,6 +852,148 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
     const msg = document.getElementById('duta-wa-message')?.value || '';
     navigator.clipboard?.writeText(msg);
     window.AdmisiApp.toast('Teks pesan disalin ke clipboard!', 'success');
+  },
+
+  getWaAutoConfig() {
+    const def = {
+      enabled: true,
+      provider: 'fonnte',
+      token: '',
+      msgPagi: "Assalamu'alaikum Wr. Wb.\nPengingat Absen Masuk Duta Kampus UIN Siber Syekh Nurjati Cirebon (07:30 WIB).\nSilakan segera melakukan Absen Masuk (GPS + Rekam Wajah) melalui Admisi Superapps. Semangat bertugas!",
+      msgSore: "Assalamu'alaikum Wr. Wb.\nPengingat Absen Pulang Duta Kampus UIN Siber Syekh Nurjati Cirebon (16:00 WIB).\nJangan lupa mengisi Laporan Harian terlebih dahulu sebelum melakukan Absen Pulang di Admisi Superapps. Terima kasih.",
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem('admisi_duta_wa_auto_cfg') || 'null');
+      return saved ? { ...def, ...saved } : def;
+    } catch (_) {
+      return def;
+    }
+  },
+
+  saveWaAutoConfig() {
+    const cfg = {
+      enabled: !!document.getElementById('duta-auto-enabled')?.checked,
+      provider: document.getElementById('duta-auto-provider')?.value || 'fonnte',
+      token: (document.getElementById('duta-auto-token')?.value || '').trim(),
+      msgPagi: document.getElementById('duta-auto-msg-pagi')?.value || '',
+      msgSore: document.getElementById('duta-auto-msg-sore')?.value || '',
+    };
+    localStorage.setItem('admisi_duta_wa_auto_cfg', JSON.stringify(cfg));
+    window.AdmisiApp.toast('Pengaturan pengingat otomatis WA (07:30 & 16:00 WIB, Senin–Jumat) disimpan!', 'success');
+  },
+
+  copyEnvWaNumbers() {
+    const dutas = window.AdmisiStore.getDB().duta_kampus || [];
+    const nums = dutas
+      .map((d) => String(d.no_hp || '').replace(/\D/g, ''))
+      .map((n) => (n.startsWith('0') ? '62' + n.slice(1) : !n.startsWith('62') && n ? '62' + n : n))
+      .filter((n) => n.length >= 9);
+    const unique = Array.from(new Set(nums));
+    navigator.clipboard?.writeText(unique.join(','));
+    window.AdmisiApp.toast(`${unique.length} nomor format 628xxx disalin untuk DUTA_WA_NUMBERS!`, 'success');
+  },
+
+  async sendAutoWaReminder(slot = 'pagi', isTest = false) {
+    const cfg = this.getWaAutoConfig();
+    const dutas = window.AdmisiStore.getDB().duta_kampus || [];
+    const nums = Array.from(new Set(
+      dutas
+        .map((d) => String(d.no_hp || '').replace(/\D/g, ''))
+        .map((n) => (n.startsWith('0') ? '62' + n.slice(1) : !n.startsWith('62') && n ? '62' + n : n))
+        .filter((n) => n.length >= 9)
+    ));
+    if (nums.length === 0) {
+      window.AdmisiApp.toast('Belum ada nomor WA Duta Kampus yang valid.', 'warning');
+      return;
+    }
+    const message = slot === 'sore' ? cfg.msgSore : cfg.msgPagi;
+    if (!cfg.token) {
+      if (isTest) {
+        window.AdmisiApp.toast('Token WA Gateway (Fonnte/Wablas/Webhook) belum diisi. Isi token untuk kirim otomatis tanpa klik manual.', 'warning');
+      }
+      return;
+    }
+
+    try {
+      let ok = false;
+      if (cfg.provider === 'webhook') {
+        const res = await fetch(cfg.token, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slot, targets: nums, message }),
+        });
+        ok = res.ok;
+      } else if (cfg.provider === 'wablas') {
+        for (const phone of nums) {
+          await fetch('https://pati.wablas.com/api/send-message', {
+            method: 'POST',
+            headers: { Authorization: cfg.token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone, message }),
+          });
+        }
+        ok = true;
+      } else {
+        const form = new URLSearchParams();
+        form.append('target', nums.join(','));
+        form.append('message', message);
+        form.append('countryCode', '62');
+        const res = await fetch('https://api.fonnte.com/send', {
+          method: 'POST',
+          headers: { Authorization: cfg.token },
+          body: form,
+        });
+        const json = await res.json().catch(() => ({}));
+        ok = res.ok && json?.status !== false;
+      }
+      window.AdmisiApp.toast(
+        ok
+          ? `Pengingat WA (${slot === 'pagi' ? '07:30 Masuk' : '16:00 Pulang'}) terkirim ke ${nums.length} Duta!`
+          : 'Gagal mengirim lewat WA Gateway. Periksa Token atau CORS provider.',
+        ok ? 'success' : 'error'
+      );
+    } catch (err) {
+      window.AdmisiApp.toast(`Gagal koneksi WA Gateway: ${err.message}`, 'error');
+    }
+  },
+
+  startWaReminderWatcher() {
+    if (this._waWatcherStarted) return;
+    this._waWatcherStarted = true;
+    const checkSchedule = () => {
+      const cfg = this.getWaAutoConfig();
+      if (!cfg.enabled) return;
+      const fmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Jakarta',
+        weekday: 'short',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+      const parts = Object.fromEntries(fmt.formatToParts(new Date()).map((p) => [p.type, p.value]));
+      if (parts.weekday === 'Sat' || parts.weekday === 'Sun') return; // Sabtu & Minggu libur
+      const hhmm = Number(parts.hour) * 60 + Number(parts.minute);
+      let slot = '';
+      if (hhmm >= 7 * 60 + 30 && hhmm <= 7 * 60 + 35) slot = 'pagi';
+      if (hhmm >= 16 * 60 && hhmm <= 16 * 60 + 5) slot = 'sore';
+      if (!slot) return;
+
+      const sentKey = `admisi_duta_wa_sent_${parts.year}-${parts.month}-${parts.day}_${slot}`;
+      if (localStorage.getItem(sentKey)) return;
+      localStorage.setItem(sentKey, new Date().toISOString());
+
+      if (cfg.token) {
+        this.sendAutoWaReminder(slot, false);
+      } else {
+        window.AdmisiApp.toast(
+          `Waktunya pengingat WA Duta (${slot === 'pagi' ? '07:30 Absen Masuk' : '16:00 Absen Pulang'}). Buka tab Daftar WA & Share untuk mengirim.`,
+          'info'
+        );
+      }
+    };
+    setInterval(checkSchedule, 30000);
   },
 
   markAllHadir() {

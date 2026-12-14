@@ -2,6 +2,20 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "trailingSlash": false,
+  "schedules": {
+    "duta-wa-pagi": {
+      "schedule": "30 7 * * 1-5",
+      "timezone": "Asia/Jakarta",
+      "path": "/api/duta-wa-reminder",
+      "requestMethod": "GET"
+    },
+    "duta-wa-sore": {
+      "schedule": "0 16 * * 1-5",
+      "timezone": "Asia/Jakarta",
+      "path": "/api/duta-wa-reminder",
+      "requestMethod": "GET"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
