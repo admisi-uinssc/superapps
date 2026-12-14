@@ -35,6 +35,10 @@ window.AdmisiApp = (function () {
       title: 'Rekap PMB',
       subtitle: 'Rekap SPAN-PTKIN, UM-PTKIN & SPMB Mandiri per Prodi, Kategori Tahun & Perbandingan'
     },
+    duta: {
+      title: 'Duta Kampus UINSSC',
+      subtitle: 'Database Duta Kampus, Absensi Harian, Laporan Aktivitas & Ekspor Bertanda Tangan Digital'
+    },
     kalender: {
       title: 'Kalender Kegiatan Terintegrasi',
       subtitle: 'Jadwal Kegiatan RKKL & Agenda Persuratan Lintas Bulan'
@@ -53,7 +57,7 @@ window.AdmisiApp = (function () {
     }
   };
 
-  const ADMIN_ALLOWED_ROUTES = ['persuratan', 'promosi', 'sosmed', 'pengunjung', 'rekapwa', 'pmb'];
+  const ADMIN_ALLOWED_ROUTES = ['persuratan', 'promosi', 'sosmed', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
 
   function isRouteAllowed(route) {
     if (window.AdmisiStore.isSuperAdmin()) return true;

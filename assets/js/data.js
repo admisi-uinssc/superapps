@@ -577,6 +577,32 @@ window.AdmisiData = {
 
     sosmed_posts: [],
 
+    duta_kampus: [
+      { id: 'duta-1', no: 1, nama_lengkap: 'Fariz Ahmad Faisal', gelar: 'Duta Utama', nim: '2530212071', fakultas: 'FEBI', jurusan: 'Ekonomi Syariah', semester: '3', jenis_kelamin: 'Laki-laki', kewarganegaraan: 'Indonesia', no_hp: '088295632669', email: 'farizachmadfaisal03@gmail.com' },
+      { id: 'duta-2', no: 2, nama_lengkap: "Septiani Lu'luatul Fajriah", gelar: 'Duta Utama', nim: '2481030072', fakultas: 'FITK', jurusan: 'Tadris Bahasa Inggris', semester: '5', jenis_kelamin: 'Perempuan', kewarganegaraan: 'Indonesia', no_hp: '083865535736', email: 'septianifajriyah03@gmail.com' },
+      { id: 'duta-3', no: 3, nama_lengkap: 'M. Zidan Al-Bukhari', gelar: 'Duta Wakil 1', nim: '2530103064', fakultas: 'FITK', jurusan: 'Tadris Bahasa Inggris', semester: '3', jenis_kelamin: 'Laki-laki', kewarganegaraan: 'Indonesia', no_hp: '087861626233', email: 'muhammadzidan03052024@gmail.com' },
+      { id: 'duta-4', no: 4, nama_lengkap: 'Windi Dhea Safitri', gelar: 'Duta Wakil 1', nim: '2483140003', fakultas: 'FASYA', jurusan: 'Ilmu Falak', semester: '5', jenis_kelamin: 'Perempuan', kewarganegaraan: 'Indonesia', no_hp: '082120909108', email: 'windi040205@gmail.com' },
+      { id: 'duta-5', no: 5, nama_lengkap: 'Muhammad Hilman', gelar: 'Duta Keterbukaan Informasi Publik', nim: '2530412002', fakultas: 'FDKI', jurusan: 'Pengembangan Masyarakat Islam', semester: '3', jenis_kelamin: 'Laki-laki', kewarganegaraan: 'Indonesia', no_hp: '085117177779', email: 'nusantaraproduk27@gmail.com' },
+      { id: 'duta-6', no: 6, nama_lengkap: 'Fahira Setyaning Dyah Pangestika', gelar: 'Duta Keterbukaan Informasi Publik', nim: '2481070043', fakultas: 'FITK', jurusan: 'Pendidikan Guru Madrasah Ibtidaiyah', semester: '5', jenis_kelamin: 'Perempuan', kewarganegaraan: 'Indonesia', no_hp: '089668697023', email: 'fahirasdp@gmail.com' },
+      { id: 'duta-7', no: 7, nama_lengkap: 'Abdullah Nurohim', gelar: 'Duta Keterbukaan Informasi Publik', nim: '26301020047', fakultas: 'FITK', jurusan: 'Pendidikan Bahasa Arab', semester: '1', jenis_kelamin: 'Laki-laki', kewarganegaraan: 'Indonesia', no_hp: '089513236810', email: 'itssdoellyangke2@gmail.com' },
+      { id: 'duta-8', no: 8, nama_lengkap: 'Durrotunnafiisah', gelar: 'Duta Keterbukaan Informasi Publik', nim: '2481050026', fakultas: 'FITK', jurusan: 'Tadris Matematika', semester: '5', jenis_kelamin: 'Perempuan', kewarganegaraan: 'Indonesia', no_hp: '083899092541', email: 'durrotunnafiisah17@gmail.com' },
+      { id: 'duta-9', no: 9, nama_lengkap: 'Arief Khairurramadhan', gelar: 'Duta Inovasi Digital', nim: '26301050063', fakultas: 'FITK', jurusan: 'Tadris Matematika', semester: '1', jenis_kelamin: 'Laki-laki', kewarganegaraan: 'Indonesia', no_hp: '083159504892', email: 'ariefkahirurramdhan@gmail.com' },
+      { id: 'duta-10', no: 10, nama_lengkap: 'Salsa Pratiwi', gelar: 'Duta Inovasi Digital', nim: '2530105059', fakultas: 'FITK', jurusan: 'Tadris Matematika', semester: '3', jenis_kelamin: 'Perempuan', kewarganegaraan: 'Indonesia', no_hp: '082116420358', email: 'salsapratiwi59@gmail.com' },
+      { id: 'duta-11', no: 11, nama_lengkap: 'Moch. Syah Nurpazria', gelar: 'Duta Social Empowerment', nim: '2530101094', fakultas: 'FITK', jurusan: 'Pendidikan Agama Islam', semester: '3', jenis_kelamin: 'Laki-laki', kewarganegaraan: 'Indonesia', no_hp: '083198644124', email: 'mochsyahnur4@gmail.com' },
+      { id: 'duta-12', no: 12, nama_lengkap: 'Dzi Samara Sayyida Wa’As', gelar: 'Duta Social Empowerment', nim: '2530412014', fakultas: 'FDKI', jurusan: 'Pengembangan Masyarakat Islam', semester: '3', jenis_kelamin: 'Perempuan', kewarganegaraan: 'Indonesia', no_hp: '082249261522', email: 'samara.sayyida@gmail.com' },
+      { id: 'duta-13', no: 13, nama_lengkap: 'Septian Lukman Putra Risyanto', gelar: 'Duta Inklusivitas', nim: '2481050015', fakultas: 'FITK', jurusan: 'Tadris Matematika', semester: '5', jenis_kelamin: 'Laki-laki', kewarganegaraan: 'Indonesia', no_hp: '081222649828', email: 'septianlukmanpr@gmail.com' },
+      { id: 'duta-14', no: 14, nama_lengkap: 'Nayla Azka', gelar: 'Duta Inklusivitas', nim: '2530311050', fakultas: 'FASYA', jurusan: 'Hukum Keluarga Islam', semester: '3', jenis_kelamin: 'Perempuan', kewarganegaraan: 'Indonesia', no_hp: '089676534962', email: 'naylazka.0706@gmail.com' },
+      { id: 'duta-15', no: 15, nama_lengkap: 'Muhamad Fajar', gelar: 'Duta Eco-Innovation', nim: '26304110033', fakultas: 'FDKI', jurusan: 'Komunikasi dan Penyiaran Islam', semester: '1', jenis_kelamin: 'Laki-laki', kewarganegaraan: 'Indonesia', no_hp: '083162938523', email: 'fajarkang68@gmail.com' },
+      { id: 'duta-16', no: 16, nama_lengkap: 'Sakia Musdalifah', gelar: 'Duta Eco-Innovation', nim: '26302120053', fakultas: 'FEBI', jurusan: 'Ekonomi Syariah', semester: '1', jenis_kelamin: 'Perempuan', kewarganegaraan: 'Indonesia', no_hp: '-', email: 'sakiamusdalifah854@gmail.com' },
+      { id: 'duta-17', no: 17, nama_lengkap: 'Tony Samula Guiaman', gelar: 'Duta Intercultural', nim: '2483120095', fakultas: 'FASYA', jurusan: 'Hukum Ekonomi Syariah', semester: '5', jenis_kelamin: 'Laki-laki', kewarganegaraan: 'Filipina', no_hp: '09757433998', email: 'tonysamula@mail.syekhnurjati.ac.id' },
+      { id: 'duta-18', no: 18, nama_lengkap: 'Azizatul Fikriyah Al Qory', gelar: 'Duta Intercultural', nim: '2481030054', fakultas: 'FITK', jurusan: 'Tadris Bahasa Inggris', semester: '5', jenis_kelamin: 'Perempuan', kewarganegaraan: 'Indonesia', no_hp: '083128411286', email: 'azizatulfikriyaha@gmail.com' },
+      { id: 'duta-19', no: 19, nama_lengkap: 'Achmad Hilman Zamzami', gelar: 'Duta Partnership', nim: '2482140039', fakultas: 'FEBI', jurusan: 'Pariwisata Syariah', semester: '5', jenis_kelamin: 'Laki-laki', kewarganegaraan: 'Indonesia', no_hp: '085893128517', email: 'achmadhilman52@gmail.com' },
+      { id: 'duta-20', no: 20, nama_lengkap: 'Dahlia Putri Amalia', gelar: 'Duta Partnership', nim: '2484110019', fakultas: 'FDKI', jurusan: 'Komunikasi dan Penyiaran Islam', semester: '5', jenis_kelamin: 'Perempuan', kewarganegaraan: 'Indonesia', no_hp: '0895405210807', email: 'liaaamelia598@gmail.com' }
+    ],
+
+    duta_absensi: [],
+    duta_laporan: [],
+
     unit_settings: {
       nama_unit: 'Pusat Admisi dan Promosi',
       kode_unit: 'PUSAT - P.AP',
@@ -704,7 +730,7 @@ window.AdmisiUtils = {
     URL.revokeObjectURL(url);
   },
 
-  async exportStyledExcel({ filename, sheetName = 'Laporan', title, subtitle = 'PUSAT ADMISI DAN PROMOSI • UIN SIBER SYEKH NURJATI CIREBON', headers, rows, colWidths, totalRow, numericCols = [] }) {
+  async exportStyledExcel({ filename, sheetName = 'Laporan', title, subtitle = 'PUSAT ADMISI DAN PROMOSI • UIN SIBER SYEKH NURJATI CIREBON', headers, rows, colWidths, totalRow, numericCols = [], includeSignature = false }) {
     if (typeof ExcelJS === 'undefined') {
       const csvName = filename.replace(/\.xlsx$/i, '.csv');
       this.exportCSV(csvName, headers, rows);
@@ -799,6 +825,65 @@ window.AdmisiUtils = {
           if (len > maxLen) maxLen = len;
         });
         ws.getColumn(c).width = Math.min(Math.max(maxLen + 4, 10), 42);
+      }
+    }
+
+    if (includeSignature) {
+      const db = window.AdmisiStore ? window.AdmisiStore.getDB() : {};
+      const u = db.unit_settings || {};
+      const pimpinan = u.pimpinan_unit || 'Basiran';
+      const jabatan = u.ttd_jabatan || 'Kepala Pusat Admisi dan Promosi';
+      const nip = u.ttd_nip ? `NIP. ${u.ttd_nip}` : '';
+      const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+      const sigColStart = Math.max(totalCols - 2, 1);
+      const sigColEnd = totalCols;
+
+      ws.addRow([]);
+      const rDate = ws.addRow([]);
+      rDate.getCell(sigColStart).value = `Cirebon, ${tgl}`;
+      ws.mergeCells(rDate.number, sigColStart, rDate.number, sigColEnd);
+      rDate.getCell(sigColStart).alignment = { horizontal: 'center', vertical: 'middle' };
+      rDate.getCell(sigColStart).font = { name: 'Arial', size: 9 };
+
+      const rJab = ws.addRow([]);
+      rJab.getCell(sigColStart).value = `Mengetahui,\n${jabatan}`;
+      rJab.height = 28;
+      ws.mergeCells(rJab.number, sigColStart, rJab.number, sigColEnd);
+      rJab.getCell(sigColStart).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      rJab.getCell(sigColStart).font = { name: 'Arial', size: 9, bold: true };
+
+      const rSpace1 = ws.addRow([]);
+      const rSpace2 = ws.addRow([]);
+      const rSpace3 = ws.addRow([]);
+      rSpace1.height = 18;
+      rSpace2.height = 18;
+      rSpace3.height = 18;
+
+      if (u.ttd_image_data && String(u.ttd_image_data).startsWith('data:image/')) {
+        try {
+          const ext = u.ttd_image_data.includes('image/png') ? 'png' : 'jpeg';
+          const imgId = wb.addImage({ base64: u.ttd_image_data, extension: ext });
+          ws.addImage(imgId, {
+            tl: { col: sigColStart - 0.65, row: rSpace1.number - 1 },
+            ext: { width: 120, height: 52 }
+          });
+        } catch (err) {
+          console.warn('Excel signature embed skipped:', err);
+        }
+      }
+
+      const rName = ws.addRow([]);
+      rName.getCell(sigColStart).value = pimpinan;
+      ws.mergeCells(rName.number, sigColStart, rName.number, sigColEnd);
+      rName.getCell(sigColStart).alignment = { horizontal: 'center', vertical: 'middle' };
+      rName.getCell(sigColStart).font = { name: 'Arial', size: 9, bold: true, underline: true };
+
+      if (nip) {
+        const rNip = ws.addRow([]);
+        rNip.getCell(sigColStart).value = nip;
+        ws.mergeCells(rNip.number, sigColStart, rNip.number, sigColEnd);
+        rNip.getCell(sigColStart).alignment = { horizontal: 'center', vertical: 'middle' };
+        rNip.getCell(sigColStart).font = { name: 'Arial', size: 9 };
       }
     }
 

@@ -26,6 +26,9 @@ window.AdmisiStore = (function () {
     'pmb_data',
     'sosmed_accounts',
     'sosmed_posts',
+    'duta_kampus',
+    'duta_absensi',
+    'duta_laporan',
     'notifications'
   ];
 
@@ -65,6 +68,18 @@ window.AdmisiStore = (function () {
       }
       if (!parsed.sosmed_posts) {
         parsed.sosmed_posts = [];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
+      if (!parsed.duta_kampus) {
+        parsed.duta_kampus = cloneInitial().duta_kampus;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
+      if (!parsed.duta_absensi) {
+        parsed.duta_absensi = [];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
+      if (!parsed.duta_laporan) {
+        parsed.duta_laporan = [];
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
       if (!parsed.auth_users) {
@@ -1337,6 +1352,93 @@ window.AdmisiStore = (function () {
     return { ok: true };
   }
 
+  function upsertDuta(payload) {
+    if (!Array.isArray(db.duta_kampus)) db.duta_kampus = [];
+    const existing = payload.id ? db.duta_kampus.find((d) => d.id === payload.id) : null;
+    if (existing && !isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit data Duta Kampus.' };
+    }
+    const record = {
+      id: existing ? existing.id : 'duta-' + Date.now(),
+      no: Number(payload.no) || (existing ? existing.no : db.duta_kampus.length + 1),
+      nama_lengkap: (payload.nama_lengkap || '').trim(),
+      gelar: (payload.gelar || 'Duta Kampus').trim(),
+      nim: (payload.nim || '').trim(),
+      fakultas: (payload.fakultas || '').trim(),
+      jurusan: (payload.jurusan || '').trim(),
+      semester: String(payload.semester || '1').trim(),
+      jenis_kelamin: (payload.jenis_kelamin || 'Laki-laki').trim(),
+      kewarganegaraan: (payload.kewarganegaraan || 'Indonesia').trim(),
+      no_hp: (payload.no_hp || '-').trim(),
+      email: (payload.email || '').trim()
+    };
+    if (!record.nama_lengkap || !record.nim) {
+      return { ok: false, message: 'Nama Lengkap dan NIM wajib diisi.' };
+    }
+    if (existing) Object.assign(existing, record);
+    else db.duta_kampus.push(record);
+    pushNotification(existing ? 'Data Duta Diperbarui' : 'Duta Kampus Ditambahkan', `${record.nama_lengkap} (${record.gelar})`, 'duta');
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deleteDuta(id) {
+    if (!isSuperAdmin()) return { ok: false, message: 'Hanya Super Admin yang dapat menghapus Duta Kampus.' };
+    db.duta_kampus = (db.duta_kampus || []).filter((d) => d.id !== id);
+    save();
+    return { ok: true };
+  }
+
+  function saveDutaAbsensi(tanggal, records) {
+    if (!Array.isArray(db.duta_absensi)) db.duta_absensi = [];
+    const tgl = (tanggal || new Date().toISOString().slice(0, 10)).trim();
+    const others = db.duta_absensi.filter((a) => a.tanggal !== tgl);
+    const stamped = (records || []).map((r) => ({
+      id: `abs-${tgl}-${r.duta_id}`,
+      tanggal: tgl,
+      duta_id: r.duta_id,
+      status: r.status || 'Hadir',
+      jam_masuk: r.jam_masuk || new Date().toTimeString().slice(0, 5),
+      keterangan: (r.keterangan || '').trim()
+    }));
+    db.duta_absensi = [...stamped, ...others];
+    pushNotification('Absensi Duta Disimpan', `Absensi tanggal ${tgl} (${stamped.length} Duta) berhasil dicatat.`, 'duta');
+    save();
+    return { ok: true };
+  }
+
+  function addDutaLaporan(payload) {
+    if (!Array.isArray(db.duta_laporan)) db.duta_laporan = [];
+    const duta = (db.duta_kampus || []).find((d) => d.id === payload.duta_id);
+    const record = {
+      id: 'dlap-' + Date.now(),
+      duta_id: payload.duta_id,
+      nama_duta: duta ? duta.nama_lengkap : (payload.nama_duta || '-'),
+      gelar: duta ? duta.gelar : '',
+      kewarganegaraan: duta ? duta.kewarganegaraan : 'Indonesia',
+      tanggal: payload.tanggal || new Date().toISOString().slice(0, 10),
+      jam_mulai: payload.jam_mulai || '08:00',
+      jam_selesai: payload.jam_selesai || '16:00',
+      lokasi_tugas: (payload.lokasi_tugas || 'Ruang Layanan Admisi').trim(),
+      uraian_kegiatan: (payload.uraian_kegiatan || '').trim(),
+      output_capaian: (payload.output_capaian || '').trim(),
+      berkas_nama: payload.berkas_nama || '',
+      berkas_data: payload.berkas_data || '',
+      created_at: new Date().toISOString()
+    };
+    db.duta_laporan.unshift(record);
+    pushNotification('Laporan Harian Duta', `${record.nama_duta}: ${record.lokasi_tugas}`, 'duta');
+    save();
+    return { ok: true, data: record };
+  }
+
+  function deleteDutaLaporan(id) {
+    if (!isSuperAdmin()) return { ok: false, message: 'Hanya Super Admin yang dapat menghapus laporan.' };
+    db.duta_laporan = (db.duta_laporan || []).filter((l) => l.id !== id);
+    save();
+    return { ok: true };
+  }
+
   return {
     getDB,
     initCloudSync,
@@ -1398,6 +1500,11 @@ window.AdmisiStore = (function () {
     addSosmedPost,
     updateSosmedPostStatus,
     deleteSosmedPost,
-    saveSosmedWebhook
+    saveSosmedWebhook,
+    upsertDuta,
+    deleteDuta,
+    saveDutaAbsensi,
+    addDutaLaporan,
+    deleteDutaLaporan
   };
 })();
