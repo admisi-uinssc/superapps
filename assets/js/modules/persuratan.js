@@ -3,6 +3,8 @@ window.AdmisiModules = window.AdmisiModules || {};
 window.AdmisiModules.persuratan = {
   activeTab: 'masuk',
   laporanMode: 'masuk', // 'masuk' | 'keluar' | 'semua'
+  dateFrom: '',
+  dateTo: '',
 
   setTab(tab) {
     this.activeTab = tab;
@@ -12,6 +14,20 @@ window.AdmisiModules.persuratan = {
   setLaporanMode(mode) {
     this.laporanMode = mode;
     this.render();
+  },
+
+  setDateFilter(field, val) {
+    this[field] = val;
+    this.render();
+  },
+
+  filterByDate(list, dateField) {
+    return list.filter((item) => {
+      const d = item[dateField] || '';
+      if (this.dateFrom && d < this.dateFrom) return false;
+      if (this.dateTo && d > this.dateTo) return false;
+      return true;
+    });
   },
 
   render() {
@@ -160,6 +176,16 @@ window.AdmisiModules.persuratan = {
                           <button onclick="AdmisiModules.promosi.scheduleFromSuratMasuk('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 text-[11px] font-semibold transition cursor-pointer" title="Buat Jadwal Sosialisasi / Kunjungan dari Surat Ini">
                             <i class="fa-solid fa-calendar-plus mr-1"></i>Jadwalkan
                           </button>
+                          ${roleCfg.canEdit ? `
+                            <button onclick="AdmisiModules.persuratan.openEditMasukModal('${s.id}')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer" title="Edit Surat Masuk">
+                              <i class="fa-solid fa-pen-to-square text-xs"></i>
+                            </button>
+                          ` : ''}
+                          ${roleCfg.canDelete ? `
+                            <button onclick="AdmisiModules.persuratan.deleteMasuk('${s.id}')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Hapus Surat Masuk">
+                              <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                          ` : ''}
                         </div>
                       </td>
                     </tr>
@@ -324,7 +350,8 @@ window.AdmisiModules.persuratan = {
     const isMasuk = mode === 'masuk';
     const title = isMasuk ? 'LAPORAN SURAT MASUK' : 'LAPORAN SURAT KELUAR';
     const col3Header = isMasuk ? 'INSTANSI/PENGIRIM' : 'TUJUAN';
-    const list = isMasuk ? db.surat_masuk : db.surat_keluar;
+    const rawList = isMasuk ? db.surat_masuk : db.surat_keluar;
+    const list = this.filterByDate(rawList, isMasuk ? 'tanggal_terima' : 'tanggal_surat');
 
     return `
       <div class="bg-white p-4 sm:p-6 border border-slate-200 rounded-2xl">
@@ -431,6 +458,17 @@ window.AdmisiModules.persuratan = {
             </div>
           </div>
 
+          <!-- Filter Periode Tanggal -->
+          <div class="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs print:hidden">
+            <span class="font-bold text-slate-600"><i class="fa-regular fa-calendar mr-1"></i>Periode Tanggal:</span>
+            <input type="date" value="${this.dateFrom}" onchange="AdmisiModules.persuratan.setDateFilter('dateFrom', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+            <span class="text-slate-400">s/d</span>
+            <input type="date" value="${this.dateTo}" onchange="AdmisiModules.persuratan.setDateFilter('dateTo', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+            ${(this.dateFrom || this.dateTo) ? `
+              <button onclick="AdmisiModules.persuratan.setDateFilter('dateFrom',''); AdmisiModules.persuratan.setDateFilter('dateTo','');" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold cursor-pointer">Reset</button>
+            ` : ''}
+          </div>
+
           <div class="space-y-6">
             ${(mode === 'masuk' || mode === 'semua') ? this.buildOfficialTableHtml('masuk') : ''}
             ${(mode === 'keluar' || mode === 'semua') ? this.buildOfficialTableHtml('keluar') : ''}
@@ -495,7 +533,7 @@ window.AdmisiModules.persuratan = {
     const fd = new FormData(e.target);
     const fileInput = e.target.querySelector('input[name="berkas_file"]');
     const file = fileInput && fileInput.files ? fileInput.files[0] : null;
-    const attach = await window.AdmisiUtils.readFileForAttachment(file);
+    const attach = await window.AdmisiStore.uploadAttachment(file, 'persuratan');
     if (!attach.ok) {
       window.AdmisiApp.toast(attach.message, 'error');
       return;
@@ -505,6 +543,90 @@ window.AdmisiModules.persuratan = {
     payload.berkas_data = attach.data;
     window.AdmisiStore.addSuratMasuk(payload);
     window.AdmisiApp.toast('Surat masuk baru berhasil dicatat.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  openEditMasukModal(id) {
+    const db = window.AdmisiStore.getDB();
+    const sm = db.surat_masuk.find((s) => s.id === id);
+    if (!sm) return;
+    const { escapeHtml } = window.AdmisiUtils;
+
+    const body = `
+      <form onsubmit="AdmisiModules.persuratan.submitEditMasuk(event, '${sm.id}')" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Surat Asal</label>
+          <input name="no_surat_asal" value="${escapeHtml(sm.no_surat_asal)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Terima</label>
+            <input name="tanggal_terima" type="date" value="${escapeHtml(sm.tanggal_terima)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+            <select name="kategori" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              ${['Permohonan Kunjungan Kampus', 'Undangan Edufair', 'Kerja Sama Beasiswa', 'Administrasi Umum'].map((k) =>
+                `<option ${sm.kategori === k ? 'selected' : ''}>${k}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Pengirim / Instansi</label>
+          <input name="pengirim" value="${escapeHtml(sm.pengirim)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Perihal Surat</label>
+          <textarea name="perihal" rows="2" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">${escapeHtml(sm.perihal)}</textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Ganti / Upload Berkas Surat (Opsional)</label>
+          <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700" />
+          ${sm.berkas_nama ? `<div class="text-[11px] text-emerald-600 mt-1">Berkas saat ini: ${escapeHtml(sm.berkas_nama)}</div>` : ''}
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Simpan Perubahan</button>
+        </div>
+      </form>
+    `;
+    window.AdmisiApp.openModal(`Edit Surat Masuk ${sm.no_agenda}`, body);
+  },
+
+  async submitEditMasuk(e, id) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const fileInput = e.target.querySelector('input[name="berkas_file"]');
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+    const attach = await window.AdmisiStore.uploadAttachment(file, 'persuratan');
+    if (!attach.ok) {
+      window.AdmisiApp.toast(attach.message, 'error');
+      return;
+    }
+    const payload = Object.fromEntries(fd.entries());
+    if (attach.nama) {
+      payload.berkas_nama = attach.nama;
+      payload.berkas_data = attach.data;
+    }
+    const res = window.AdmisiStore.updateSuratMasuk(id, payload);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Surat masuk berhasil diperbarui.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  deleteMasuk(id) {
+    if (!confirm('Hapus surat masuk ini?')) return;
+    const res = window.AdmisiStore.deleteSuratMasuk(id);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Surat masuk dihapus.', 'info');
     window.AdmisiApp.refreshAll();
   },
 
@@ -577,7 +699,7 @@ window.AdmisiModules.persuratan = {
     const fd = new FormData(e.target);
     const fileInput = e.target.querySelector('input[name="berkas_file"]');
     const file = fileInput && fileInput.files ? fileInput.files[0] : null;
-    const attach = await window.AdmisiUtils.readFileForAttachment(file);
+    const attach = await window.AdmisiStore.uploadAttachment(file, 'persuratan');
     if (!attach.ok) {
       window.AdmisiApp.toast(attach.message, 'error');
       return;
@@ -609,7 +731,7 @@ window.AdmisiModules.persuratan = {
     const fd = new FormData(e.target);
     const fileInput = e.target.querySelector('input[name="berkas_file"]');
     const file = fileInput && fileInput.files ? fileInput.files[0] : null;
-    const attach = await window.AdmisiUtils.readFileForAttachment(file);
+    const attach = await window.AdmisiStore.uploadAttachment(file, 'persuratan');
     if (!attach.ok) {
       window.AdmisiApp.toast(attach.message, 'error');
       return;
@@ -628,8 +750,8 @@ window.AdmisiModules.persuratan = {
     const item = list.find((x) => x.id === id);
     if (!item || !item.berkas_data) return;
     const { escapeHtml } = window.AdmisiUtils;
-    const isImg = item.berkas_data.startsWith('data:image/');
-    const isPdf = item.berkas_data.startsWith('data:application/pdf');
+    const isImg = item.berkas_data.startsWith('data:image/') || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(item.berkas_nama || item.berkas_data);
+    const isPdf = item.berkas_data.startsWith('data:application/pdf') || /\.pdf(\?|$)/i.test(item.berkas_nama || item.berkas_data);
 
     const body = `
       <div class="space-y-3 text-xs">
@@ -692,9 +814,11 @@ window.AdmisiModules.persuratan = {
 
   exportCSV(mode = 'semua') {
     const db = window.AdmisiStore.getDB();
+    const masukList = this.filterByDate(db.surat_masuk, 'tanggal_terima');
+    const keluarList = this.filterByDate(db.surat_keluar, 'tanggal_surat');
     if (mode === 'masuk') {
       const headers = ['NO', 'NOMOR SURAT', 'INSTANSI/PENGIRIM', 'PERIHAL', 'KETERANGAN'];
-      const rows = db.surat_masuk.map((s, i) => [
+      const rows = masukList.map((s, i) => [
         i + 1,
         s.no_surat_asal || s.no_agenda,
         s.pengirim,
@@ -707,7 +831,7 @@ window.AdmisiModules.persuratan = {
     }
     if (mode === 'keluar') {
       const headers = ['NO', 'NOMOR SURAT', 'TUJUAN', 'PERIHAL', 'KETERANGAN'];
-      const rows = db.surat_keluar.map((s, i) => [
+      const rows = keluarList.map((s, i) => [
         i + 1,
         s.nomor_surat,
         s.tujuan,
@@ -721,8 +845,8 @@ window.AdmisiModules.persuratan = {
 
     const headers = ['Jenis', 'NO', 'NOMOR SURAT', 'INSTANSI/TUJUAN', 'PERIHAL', 'KETERANGAN'];
     const rows = [
-      ...db.surat_masuk.map((s, i) => ['Surat Masuk', i + 1, s.no_surat_asal || s.no_agenda, s.pengirim, s.perihal, `${s.tanggal_terima} • ${s.disposisi_status}`]),
-      ...db.surat_keluar.map((s, i) => ['Surat Keluar', i + 1, s.nomor_surat, s.tujuan, s.perihal, `${s.tanggal_surat} • ${s.status_kirim}`])
+      ...masukList.map((s, i) => ['Surat Masuk', i + 1, s.no_surat_asal || s.no_agenda, s.pengirim, s.perihal, `${s.tanggal_terima} • ${s.disposisi_status}`]),
+      ...keluarList.map((s, i) => ['Surat Keluar', i + 1, s.nomor_surat, s.tujuan, s.perihal, `${s.tanggal_surat} • ${s.status_kirim}`])
     ];
     window.AdmisiUtils.exportCSV('Agenda_Persuratan_Admisi.csv', headers, rows);
     window.AdmisiApp.toast('File Agenda_Persuratan_Admisi.csv berhasil diunduh.', 'success');

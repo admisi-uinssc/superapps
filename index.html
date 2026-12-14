@@ -203,6 +203,11 @@
           <i class="fa-solid fa-users-gear w-5 text-center text-base"></i>
           <span class="sidebar-label truncate">Pengaturan User</span>
         </button>
+
+        <button data-nav="audit" onclick="AdmisiApp.navigate('audit')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+          <i class="fa-solid fa-clipboard-list w-5 text-center text-base"></i>
+          <span class="sidebar-label truncate">Audit Log</span>
+        </button>
       </nav>
 
       <!-- Active Role Card & Reset -->
@@ -366,6 +371,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
   <script src="assets/js/firebase-config.js"></script>
 
   <!-- Scripts in dependency order -->
@@ -381,6 +387,7 @@
   <script src="assets/js/modules/kalender.js"></script>
   <script src="assets/js/modules/pengaturan.js"></script>
   <script src="assets/js/modules/users.js"></script>
+  <script src="assets/js/modules/audit.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>

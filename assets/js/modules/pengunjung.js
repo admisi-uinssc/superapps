@@ -2,6 +2,23 @@ window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.pengunjung = {
   STATUS_LIST: ['Baru Konsultasi', 'Perlu Follow-up', 'Ambil Formulir', 'Sudah Mendaftar'],
+  dateFrom: '',
+  dateTo: '',
+
+  setDateFilter(field, val) {
+    this[field] = val;
+    this.render();
+  },
+
+  getFilteredByDate() {
+    const db = window.AdmisiStore.getDB();
+    return (db.pengunjung_admisi || []).filter((v) => {
+      const d = v.tanggal_kunjungan || '';
+      if (this.dateFrom && d < this.dateFrom) return false;
+      if (this.dateTo && d > this.dateTo) return false;
+      return true;
+    });
+  },
 
   statusBadge(status) {
     const map = {
@@ -191,10 +208,22 @@ window.AdmisiModules.pengunjung = {
                         ` : this.statusBadge(v.status_prospek)}
                       </td>
                       <td class="py-3 text-right whitespace-nowrap print:hidden">
-                        <a href="${formatWaLink(v.nomor_wa, v.nama_lengkap, v.keperluan)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold transition">
-                          <i class="fa-brands fa-whatsapp text-sm"></i>
-                          <span>WhatsApp</span>
-                        </a>
+                        <div class="inline-flex items-center gap-1.5">
+                          <a href="${formatWaLink(v.nomor_wa, v.nama_lengkap, v.keperluan)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold transition">
+                            <i class="fa-brands fa-whatsapp text-sm"></i>
+                            <span>WA</span>
+                          </a>
+                          ${roleCfg.canEdit ? `
+                            <button onclick="AdmisiModules.pengunjung.openEditPengunjungModal('${v.id}')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer" title="Edit Pengunjung">
+                              <i class="fa-solid fa-pen-to-square text-xs"></i>
+                            </button>
+                          ` : ''}
+                          ${roleCfg.canDelete ? `
+                            <button onclick="AdmisiModules.pengunjung.deletePengunjung('${v.id}')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Hapus Pengunjung">
+                              <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                          ` : ''}
+                        </div>
                       </td>
                     </tr>
                   `).join('')}
@@ -219,6 +248,17 @@ window.AdmisiModules.pengunjung = {
                 <i class="fa-solid fa-file-csv mr-1"></i>Ekspor CSV
               </button>
             </div>
+          </div>
+
+          <!-- Filter Periode Tanggal -->
+          <div class="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs mb-5 print:hidden">
+            <span class="font-bold text-slate-600"><i class="fa-regular fa-calendar mr-1"></i>Periode Tanggal:</span>
+            <input type="date" value="${this.dateFrom}" onchange="AdmisiModules.pengunjung.setDateFilter('dateFrom', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+            <span class="text-slate-400">s/d</span>
+            <input type="date" value="${this.dateTo}" onchange="AdmisiModules.pengunjung.setDateFilter('dateTo', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+            ${(this.dateFrom || this.dateTo) ? `
+              <button onclick="AdmisiModules.pengunjung.setDateFilter('dateFrom',''); AdmisiModules.pengunjung.setDateFilter('dateTo','');" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold cursor-pointer">Reset</button>
+            ` : ''}
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs mb-6 print:hidden">
             <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
@@ -284,7 +324,7 @@ window.AdmisiModules.pengunjung = {
     const unit = db.unit_settings || {};
     const namaUnit = (unit.nama_unit || 'PUSAT ADMISI DAN PROMOSI').toUpperCase();
     const instansi = (unit.instansi || 'UIN SIBER SYEKH NURJATI CIREBON').toUpperCase();
-    const visitors = db.pengunjung_admisi || [];
+    const visitors = this.getFilteredByDate();
     const { escapeHtml } = window.AdmisiUtils;
 
     return `
@@ -365,10 +405,117 @@ window.AdmisiModules.pengunjung = {
     setTimeout(() => w.print(), 250);
   },
 
-  exportCSV() {
+  openEditPengunjungModal(id) {
     const db = window.AdmisiStore.getDB();
+    const v = db.pengunjung_admisi.find((x) => x.id === id);
+    if (!v) return;
+    const { escapeHtml } = window.AdmisiUtils;
+
+    const body = `
+      <form onsubmit="AdmisiModules.pengunjung.submitEditPengunjung(event, '${v.id}')" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
+            <input name="tanggal_kunjungan" type="date" value="${escapeHtml(v.tanggal_kunjungan)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp</label>
+            <input name="nomor_wa" value="${escapeHtml(v.nomor_wa)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+          <input name="nama_lengkap" value="${escapeHtml(v.nama_lengkap)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+            <select name="kategori" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              ${['Calon Mahasiswa/Siswa', 'Orang Tua/Wali', 'Guru/Sekolah', 'Umum'].map((opt) =>
+                `<option ${v.kategori === opt ? 'selected' : ''}>${opt}</option>`
+              ).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Sumber Informasi</label>
+            <select name="sumber_informasi" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              ${['Instagram', 'TikTok', 'Website', 'Roadshow Sekolah', 'Teman/Keluarga', 'Spanduk'].map((opt) =>
+                `<option ${v.sumber_informasi === opt ? 'selected' : ''}>${opt}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Asal Sekolah</label>
+            <input name="asal_sekolah" value="${escapeHtml(v.asal_sekolah)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Kota</label>
+            <input name="kota" value="${escapeHtml(v.kota)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Keperluan</label>
+            <select name="keperluan" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              ${['Konsultasi Prodi', 'Info Biaya & Beasiswa', 'Ambil Formulir', 'Campus Tour', 'Kerja Sama'].map((opt) =>
+                `<option ${v.keperluan === opt ? 'selected' : ''}>${opt}</option>`
+              ).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Status Prospek</label>
+            <select name="status_prospek" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              ${this.STATUS_LIST.map((st) => `<option ${v.status_prospek === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Petugas PIC</label>
+          <input name="petugas_pic" value="${escapeHtml(v.petugas_pic)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Konsultasi</label>
+          <textarea name="catatan_konsultasi" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">${escapeHtml(v.catatan_konsultasi)}</textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Simpan Perubahan</button>
+        </div>
+      </form>
+    `;
+    window.AdmisiApp.openModal(`Edit Pengunjung: ${v.nama_lengkap}`, body);
+  },
+
+  submitEditPengunjung(e, id) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = window.AdmisiStore.updatePengunjung(id, Object.fromEntries(fd.entries()));
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Data pengunjung berhasil diperbarui.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  deletePengunjung(id) {
+    if (!confirm('Yakin ingin menghapus data pengunjung ini?')) return;
+    const res = window.AdmisiStore.deletePengunjung(id);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Data pengunjung dihapus.', 'info');
+    window.AdmisiApp.refreshAll();
+  },
+
+  exportCSV() {
+    const visitors = this.getFilteredByDate();
     const headers = ['NO', 'TANGGAL', 'NAMA', 'ALAMAT/ASAL', 'KEPERLUAN/SUMBER', 'STATUS/PROSPEK', 'NO.WA'];
-    const rows = db.pengunjung_admisi.map((v, idx) => [
+    const rows = visitors.map((v, idx) => [
       idx + 1,
       v.tanggal_kunjungan,
       v.nama_lengkap,

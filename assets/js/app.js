@@ -38,6 +38,10 @@ window.AdmisiApp = (function () {
     users: {
       title: 'Pengaturan User & Hak Akses',
       subtitle: 'Kelola Akun Super Admin, Admin Biasa (Uploader) & Ganti Password'
+    },
+    audit: {
+      title: 'Audit Log & Riwayat Aktivitas',
+      subtitle: 'Pantau Seluruh Riwayat Input, Edit, Approval & Penghapusan Data'
     }
   };
 

@@ -22,6 +22,7 @@ window.AdmisiStore = (function () {
     'pengunjung_admisi',
     'unit_settings',
     'auth_users',
+    'audit_logs',
     'notifications'
   ];
 
@@ -53,6 +54,10 @@ window.AdmisiStore = (function () {
       }
       if (!parsed.auth_users) {
         parsed.auth_users = cloneInitial().auth_users;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
+      if (!parsed.audit_logs) {
+        parsed.audit_logs = cloneInitial().audit_logs;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
       return parsed;
@@ -391,6 +396,40 @@ window.AdmisiStore = (function () {
     save();
   }
 
+  function logActivity(module, action, detail) {
+    if (!Array.isArray(db.audit_logs)) db.audit_logs = [];
+    const actor = currentSession ? currentSession.name : 'Sistem';
+    const role = currentSession ? currentSession.role : '-';
+    db.audit_logs.unshift({
+      id: 'log-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      timestamp: new Date().toISOString(),
+      actor,
+      role,
+      module,
+      action,
+      detail
+    });
+    if (db.audit_logs.length > 200) db.audit_logs.length = 200;
+  }
+
+  async function uploadAttachment(file, folder = 'umum') {
+    if (!file) return { ok: true, nama: '', data: '' };
+    if (isFirebaseConfigured() && typeof firebase.storage === 'function') {
+      if (file.size > 10 * 1024 * 1024) {
+        return { ok: false, message: 'Ukuran berkas maksimal 10 MB untuk Firebase Storage.' };
+      }
+      try {
+        const ref = firebase.storage().ref(`admisi_uploads/${folder}/${Date.now()}_${file.name}`);
+        await ref.put(file);
+        const url = await ref.getDownloadURL();
+        return { ok: true, nama: file.name, data: url };
+      } catch (err) {
+        console.warn('Firebase Storage fallback ke DataURL:', err);
+      }
+    }
+    return window.AdmisiUtils.readFileForAttachment(file, 400);
+  }
+
   function pushNotification(title, desc, target) {
     db.notifications.unshift({
       id: 'notif-' + Date.now(),
@@ -401,6 +440,7 @@ window.AdmisiStore = (function () {
       target: target || 'dashboard'
     });
     if (db.notifications.length > 20) db.notifications.pop();
+    logActivity(target || 'sistem', title, desc);
     save();
   }
 
@@ -696,6 +736,38 @@ window.AdmisiStore = (function () {
     return { ok: true, data: item };
   }
 
+  function updateSuratMasuk(id, payload) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit surat masuk.' };
+    }
+    const sm = db.surat_masuk.find((s) => s.id === id);
+    if (!sm) return { ok: false, message: 'Surat masuk tidak ditemukan.' };
+    sm.no_surat_asal = (payload.no_surat_asal || sm.no_surat_asal).trim();
+    sm.tanggal_terima = payload.tanggal_terima || sm.tanggal_terima;
+    sm.pengirim = (payload.pengirim || '').trim();
+    sm.kategori = payload.kategori || sm.kategori;
+    sm.perihal = (payload.perihal || '').trim();
+    if (payload.berkas_nama) {
+      sm.berkas_nama = payload.berkas_nama;
+      sm.berkas_data = payload.berkas_data || '';
+    }
+    pushNotification('Surat Masuk Diperbarui', `${sm.no_agenda} dari ${sm.pengirim}`, 'persuratan');
+    save();
+    return { ok: true, data: sm };
+  }
+
+  function deleteSuratMasuk(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus surat masuk.' };
+    }
+    const target = db.surat_masuk.find((s) => s.id === id);
+    if (!target) return { ok: false, message: 'Surat masuk tidak ditemukan.' };
+    db.surat_masuk = db.surat_masuk.filter((s) => s.id !== id);
+    pushNotification('Surat Masuk Dihapus', `${target.no_agenda} - ${target.pengirim}`, 'persuratan');
+    save();
+    return { ok: true };
+  }
+
   function updateDisposisi(id, pic, status, catatan) {
     const sm = db.surat_masuk.find((s) => s.id === id);
     if (!sm) return { ok: false };
@@ -807,7 +879,42 @@ window.AdmisiStore = (function () {
     const vis = db.pengunjung_admisi.find((v) => v.id === id);
     if (!vis) return;
     vis.status_prospek = status;
+    logActivity('pengunjung', 'Status Prospek Diubah', `${vis.nama_lengkap} -> ${status}`);
     save();
+  }
+
+  function updatePengunjung(id, payload) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit data pengunjung.' };
+    }
+    const vis = db.pengunjung_admisi.find((v) => v.id === id);
+    if (!vis) return { ok: false, message: 'Data pengunjung tidak ditemukan.' };
+    vis.tanggal_kunjungan = payload.tanggal_kunjungan || vis.tanggal_kunjungan;
+    vis.nama_lengkap = (payload.nama_lengkap || '').trim();
+    vis.nomor_wa = (payload.nomor_wa || '').trim();
+    vis.kategori = payload.kategori || vis.kategori;
+    vis.asal_sekolah = (payload.asal_sekolah || '').trim();
+    vis.kota = (payload.kota || '').trim();
+    vis.keperluan = payload.keperluan || vis.keperluan;
+    vis.sumber_informasi = payload.sumber_informasi || vis.sumber_informasi;
+    vis.petugas_pic = (payload.petugas_pic || '').trim();
+    vis.status_prospek = payload.status_prospek || vis.status_prospek;
+    vis.catatan_konsultasi = (payload.catatan_konsultasi || '').trim();
+    pushNotification('Data Pengunjung Diperbarui', `${vis.nama_lengkap} (${vis.asal_sekolah})`, 'pengunjung');
+    save();
+    return { ok: true, data: vis };
+  }
+
+  function deletePengunjung(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data pengunjung.' };
+    }
+    const target = db.pengunjung_admisi.find((v) => v.id === id);
+    if (!target) return { ok: false, message: 'Data pengunjung tidak ditemukan.' };
+    db.pengunjung_admisi = db.pengunjung_admisi.filter((v) => v.id !== id);
+    pushNotification('Data Pengunjung Dihapus', `${target.nama_lengkap} (${target.asal_sekolah})`, 'pengunjung');
+    save();
+    return { ok: true };
   }
 
   function addJadwalSosialisasi(payload) {
@@ -864,6 +971,8 @@ window.AdmisiStore = (function () {
     getDB,
     initCloudSync,
     getCloudStatus,
+    uploadAttachment,
+    logActivity,
     getSession,
     login,
     logout,
@@ -890,6 +999,8 @@ window.AdmisiStore = (function () {
     getNextAgendaNumber,
     getNextSuratKeluarNumber,
     addSuratMasuk,
+    updateSuratMasuk,
+    deleteSuratMasuk,
     updateDisposisi,
     addSuratKeluar,
     updateSuratKeluar,
@@ -898,6 +1009,8 @@ window.AdmisiStore = (function () {
     addLinkPromosi,
     deleteLinkPromosi,
     addPengunjung,
+    updatePengunjung,
+    deletePengunjung,
     updateStatusProspek,
     addJadwalSosialisasi,
     updateStatusJadwalSosialisasi,

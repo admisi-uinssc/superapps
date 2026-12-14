@@ -9,6 +9,22 @@ window.AdmisiModules.keuangan = {
     rkklId: 'Semua',
     limit: 10
   },
+  lraDateFrom: '',
+  lraDateTo: '',
+
+  setLraDateFilter(field, val) {
+    this[field] = val;
+    this.render();
+  },
+
+  filterByDate(list) {
+    return list.filter((k) => {
+      const d = k.tanggal_pelaksanaan || '';
+      if (this.lraDateFrom && d < this.lraDateFrom) return false;
+      if (this.lraDateTo && d > this.lraDateTo) return false;
+      return true;
+    });
+  },
 
   setTab(tab) {
     this.activeTab = tab;
@@ -864,7 +880,8 @@ window.AdmisiModules.keuangan = {
   renderLraTab() {
     const db = window.AdmisiStore.getDB();
     const roleCfg = window.AdmisiStore.getRoleConfig();
-    const approvedList = db.kegiatan_rab.filter((k) => k.status_approval === 'Disetujui');
+    const allApproved = db.kegiatan_rab.filter((k) => k.status_approval === 'Disetujui');
+    const approvedList = this.filterByDate(allApproved);
     const { formatRupiah, escapeHtml } = window.AdmisiUtils;
 
     return `
@@ -907,8 +924,18 @@ window.AdmisiModules.keuangan = {
         </div>
 
         <!-- Tabel LRA -->
-        <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 class="text-sm font-bold text-slate-900 mb-4">Laporan Realisasi Anggaran (LRA)</h3>
+        <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-900">Laporan Realisasi Anggaran (LRA)</h3>
+            <div class="flex flex-wrap items-center gap-2 text-xs print:hidden">
+              <input type="date" value="${this.lraDateFrom}" onchange="AdmisiModules.keuangan.setLraDateFilter('lraDateFrom', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+              <span class="text-slate-400">s/d</span>
+              <input type="date" value="${this.lraDateTo}" onchange="AdmisiModules.keuangan.setLraDateFilter('lraDateTo', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+              ${(this.lraDateFrom || this.lraDateTo) ? `
+                <button onclick="AdmisiModules.keuangan.setLraDateFilter('lraDateFrom',''); AdmisiModules.keuangan.setLraDateFilter('lraDateTo','');" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold cursor-pointer">Reset</button>
+              ` : ''}
+            </div>
+          </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
@@ -965,7 +992,7 @@ window.AdmisiModules.keuangan = {
     const fd = new FormData(e.target);
     const fileInput = e.target.querySelector('input[name="berkas_file"]');
     const file = fileInput && fileInput.files ? fileInput.files[0] : null;
-    const attach = await window.AdmisiUtils.readFileForAttachment(file);
+    const attach = await window.AdmisiStore.uploadAttachment(file, 'keuangan');
     if (!attach.ok) {
       window.AdmisiApp.toast(attach.message, 'error');
       return;
@@ -1070,7 +1097,7 @@ window.AdmisiModules.keuangan = {
     const fd = new FormData(e.target);
     const fileInput = e.target.querySelector('input[name="berkas_file"]');
     const file = fileInput && fileInput.files ? fileInput.files[0] : null;
-    const attach = await window.AdmisiUtils.readFileForAttachment(file);
+    const attach = await window.AdmisiStore.uploadAttachment(file, 'keuangan');
     if (!attach.ok) {
       window.AdmisiApp.toast(attach.message, 'error');
       return;
@@ -1116,7 +1143,7 @@ window.AdmisiModules.keuangan = {
     const fd = new FormData(e.target);
     const fileInput = e.target.querySelector('input[name="berkas_file"]');
     const file = fileInput && fileInput.files ? fileInput.files[0] : null;
-    const attach = await window.AdmisiUtils.readFileForAttachment(file);
+    const attach = await window.AdmisiStore.uploadAttachment(file, 'keuangan');
     if (!attach.ok) {
       window.AdmisiApp.toast(attach.message, 'error');
       return;
@@ -1145,8 +1172,8 @@ window.AdmisiModules.keuangan = {
     if (!data) return;
 
     const { escapeHtml } = window.AdmisiUtils;
-    const isImg = data.startsWith('data:image/');
-    const isPdf = data.startsWith('data:application/pdf');
+    const isImg = data.startsWith('data:image/') || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(nama || data);
+    const isPdf = data.startsWith('data:application/pdf') || /\.pdf(\?|$)/i.test(nama || data);
 
     const body = `
       <div class="space-y-3 text-xs">
@@ -1373,8 +1400,9 @@ window.AdmisiModules.keuangan = {
 
   exportLRA() {
     const db = window.AdmisiStore.getDB();
+    const list = this.filterByDate(db.kegiatan_rab);
     const headers = ['Kode Akun', 'Nama Kegiatan', 'PIC', 'Tanggal', 'Status Approval', 'Nominal RAB', 'Realisasi LPJ', 'Varians', 'No Kuitansi LPJ'];
-    const rows = db.kegiatan_rab.map((k) => {
+    const rows = list.map((k) => {
       const rkkl = db.master_rkkl.find((r) => r.id === k.rkkl_id);
       const real = Number(k.nominal_realisasi) || 0;
       return [

@@ -509,6 +509,18 @@ window.AdmisiData = {
       }
     ],
 
+    audit_logs: [
+      {
+        id: 'log-1',
+        timestamp: '2026-12-14T08:00:00.000Z',
+        actor: 'Basiran (Super Admin)',
+        role: 'Super Admin',
+        module: 'Sistem',
+        action: 'Inisialisasi',
+        detail: 'Data awal Admisi Superapps Tahun Anggaran 2027 dimuat.'
+      }
+    ],
+
     unit_settings: {
       nama_unit: 'Pusat Admisi dan Promosi',
       kode_unit: 'PUSAT - P.AP',
