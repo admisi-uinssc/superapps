@@ -238,6 +238,71 @@ window.AdmisiModules.dashboard = {
             </div>
           </div>
         </div>
+
+        <!-- Pusat Rekap Semua Laporan -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs print:hidden">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Pusat Rekap Semua Laporan Lintas Modul</h3>
+              <p class="text-xs text-slate-500">Unduh laporan CSV atau buka halaman rekap resmi masing-masing modul secara instan</p>
+            </div>
+            <button onclick="window.print()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer self-start sm:self-auto">
+              <i class="fa-solid fa-print mr-1.5"></i>Cetak Ringkasan Eksekutif
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+              <div>
+                <div class="font-bold text-slate-900">1. Laporan LRA &amp; RKKL</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Realisasi anggaran vs pagu 2027</div>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="AdmisiApp.navigate('keuangan'); AdmisiModules.keuangan.setTab('lra');" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">Lihat</button>
+                <button onclick="AdmisiModules.keuangan.exportLRA()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer" title="Ekspor CSV">CSV</button>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+              <div>
+                <div class="font-bold text-slate-900">2. Laporan Persuratan</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Rekap surat masuk, keluar &amp; berkas</div>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="AdmisiApp.navigate('persuratan'); AdmisiModules.persuratan.setTab('laporan');" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">Lihat</button>
+                <button onclick="AdmisiModules.persuratan.exportCSV()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer" title="Ekspor CSV">CSV</button>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+              <div>
+                <div class="font-bold text-slate-900">3. Rekap Link Promosi</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Performa konten &amp; views/reach</div>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="AdmisiApp.navigate('promosi'); AdmisiModules.promosi.setTab('laporan');" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">Lihat</button>
+                <button onclick="AdmisiModules.promosi.exportCSV()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer" title="Ekspor CSV">CSV</button>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+              <div>
+                <div class="font-bold text-slate-900">4. Jadwal Sosialisasi</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Agenda mendatang, proses &amp; selesai</div>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="AdmisiApp.navigate('promosi'); AdmisiModules.promosi.setTab('jadwal');" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">Lihat</button>
+                <button onclick="AdmisiModules.promosi.exportJadwalCSV()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer" title="Ekspor CSV">CSV</button>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+              <div>
+                <div class="font-bold text-slate-900">5. Laporan Pengunjung</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Buku tamu, sumber &amp; rasio konversi</div>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="AdmisiApp.navigate('pengunjung')" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">Lihat</button>
+                <button onclick="AdmisiModules.pengunjung.exportCSV()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer" title="Ekspor CSV">CSV</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     `;
 

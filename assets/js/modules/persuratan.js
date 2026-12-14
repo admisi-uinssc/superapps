@@ -92,6 +92,10 @@ window.AdmisiModules.persuratan = {
               <label class="block text-xs font-semibold text-slate-700 mb-1">Perihal Surat</label>
               <textarea name="perihal" rows="2" required placeholder="Ringkasan isi surat..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
             </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Surat (PDF/Gambar, maks 400 KB)</label>
+              <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
+            </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
               <i class="fa-solid fa-plus mr-1.5"></i>Simpan Surat Masuk
             </button>
@@ -130,6 +134,12 @@ window.AdmisiModules.persuratan = {
                         <div class="font-medium text-slate-800">${escapeHtml(s.perihal)}</div>
                         <div class="text-[11px] text-slate-500 mt-0.5">PIC: ${escapeHtml(s.disposisi_pic)}</div>
                         ${s.disposisi_catatan ? `<div class="text-[11px] italic text-slate-400 mt-0.5">"${escapeHtml(s.disposisi_catatan)}"</div>` : ''}
+                        ${s.berkas_nama ? `
+                          <button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('masuk', '${s.id}')" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold cursor-pointer print:hidden">
+                            <i class="fa-solid fa-paperclip"></i>
+                            <span class="truncate max-w-[160px]">${escapeHtml(s.berkas_nama)}</span>
+                          </button>
+                        ` : ''}
                       </td>
                       <td class="py-3 pr-3 whitespace-nowrap">
                         <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${statusCls}">${escapeHtml(s.disposisi_status)}</span>
@@ -213,6 +223,10 @@ window.AdmisiModules.persuratan = {
                 ${db.kegiatan_rab.map((k) => `<option value="${k.id}">${escapeHtml(k.nama_kegiatan)}</option>`).join('')}
               </select>
             </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Surat (PDF/Gambar, maks 400 KB)</label>
+              <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
+            </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
               <i class="fa-solid fa-file-signature mr-1.5"></i>Simpan Surat Keluar
             </button>
@@ -247,6 +261,12 @@ window.AdmisiModules.persuratan = {
                       <td class="py-3 pr-3">
                         <div class="font-medium text-slate-800">${escapeHtml(s.perihal)}</div>
                         ${keg ? `<div class="text-[11px] text-emerald-600 mt-0.5"><i class="fa-solid fa-link mr-1"></i>${escapeHtml(keg.nama_kegiatan)}</div>` : ''}
+                        ${s.berkas_nama ? `
+                          <button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('keluar', '${s.id}')" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold cursor-pointer print:hidden">
+                            <i class="fa-solid fa-paperclip"></i>
+                            <span class="truncate max-w-[160px]">${escapeHtml(s.berkas_nama)}</span>
+                          </button>
+                        ` : ''}
                       </td>
                       <td class="py-3 pr-3 text-slate-600">${escapeHtml(s.penandatangan)}</td>
                       <td class="py-3 pr-3 text-right whitespace-nowrap">
@@ -288,6 +308,7 @@ window.AdmisiModules.persuratan = {
 
   renderLaporanTab() {
     const db = window.AdmisiStore.getDB();
+    const { escapeHtml } = window.AdmisiUtils;
     const masukCount = db.surat_masuk.length;
     const keluarCount = db.surat_keluar.length;
     const selesaiDisposisi = db.surat_masuk.filter((s) => s.disposisi_status === 'Selesai').length;
@@ -315,6 +336,63 @@ window.AdmisiModules.persuratan = {
           <p class="text-xs text-slate-500 mb-4">Volume korespondensi resmi Admisi semester berjalan (Jul - Des 2026)</p>
           <div class="h-72">
             <canvas id="persuratan-monthly-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Rekap Lengkap Persuratan -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Rekap Semua Laporan Persuratan</h3>
+              <p class="text-xs text-slate-500">Gabungan agenda surat masuk dan surat keluar beserta status &amp; lampiran berkas</p>
+            </div>
+            <div class="flex items-center gap-2 print:hidden">
+              <button onclick="window.print()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-print mr-1"></i>Cetak
+              </button>
+              <button onclick="AdmisiModules.persuratan.exportCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-csv mr-1"></i>Ekspor CSV
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                  <th class="pb-2.5 pr-3">Jenis</th>
+                  <th class="pb-2.5 pr-3">Nomor Agenda / Surat</th>
+                  <th class="pb-2.5 pr-3">Tanggal</th>
+                  <th class="pb-2.5 pr-3">Pengirim / Tujuan</th>
+                  <th class="pb-2.5 pr-3">Perihal</th>
+                  <th class="pb-2.5 pr-3">Status</th>
+                  <th class="pb-2.5 text-right">Berkas</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${db.surat_masuk.map((s) => `
+                  <tr>
+                    <td class="py-2.5 pr-3"><span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">Masuk</span></td>
+                    <td class="py-2.5 pr-3 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(s.no_agenda)}</td>
+                    <td class="py-2.5 pr-3 text-slate-500 whitespace-nowrap">${escapeHtml(s.tanggal_terima)}</td>
+                    <td class="py-2.5 pr-3 font-medium text-slate-800">${escapeHtml(s.pengirim)}</td>
+                    <td class="py-2.5 pr-3 text-slate-600">${escapeHtml(s.perihal)}</td>
+                    <td class="py-2.5 pr-3 font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(s.disposisi_status)}</td>
+                    <td class="py-2.5 text-right whitespace-nowrap">${s.berkas_nama ? escapeHtml(s.berkas_nama) : '-'}</td>
+                  </tr>
+                `).join('')}
+                ${db.surat_keluar.map((s) => `
+                  <tr>
+                    <td class="py-2.5 pr-3"><span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-bold">Keluar</span></td>
+                    <td class="py-2.5 pr-3 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(s.nomor_surat)}</td>
+                    <td class="py-2.5 pr-3 text-slate-500 whitespace-nowrap">${escapeHtml(s.tanggal_surat)}</td>
+                    <td class="py-2.5 pr-3 font-medium text-slate-800">${escapeHtml(s.tujuan)}</td>
+                    <td class="py-2.5 pr-3 text-slate-600">${escapeHtml(s.perihal)}</td>
+                    <td class="py-2.5 pr-3 font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(s.status_kirim)}</td>
+                    <td class="py-2.5 text-right whitespace-nowrap">${s.berkas_nama ? escapeHtml(s.berkas_nama) : '-'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -371,10 +449,20 @@ window.AdmisiModules.persuratan = {
     window.AdmisiApp.refreshAll();
   },
 
-  submitMasuk(e) {
+  async submitMasuk(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
-    window.AdmisiStore.addSuratMasuk(Object.fromEntries(fd.entries()));
+    const fileInput = e.target.querySelector('input[name="berkas_file"]');
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+    const attach = await window.AdmisiUtils.readFileForAttachment(file);
+    if (!attach.ok) {
+      window.AdmisiApp.toast(attach.message, 'error');
+      return;
+    }
+    const payload = Object.fromEntries(fd.entries());
+    payload.berkas_nama = attach.nama;
+    payload.berkas_data = attach.data;
+    window.AdmisiStore.addSuratMasuk(payload);
     window.AdmisiApp.toast('Surat masuk baru berhasil dicatat.', 'success');
     window.AdmisiApp.refreshAll();
   },
@@ -429,6 +517,11 @@ window.AdmisiModules.persuratan = {
             ${db.kegiatan_rab.map((k) => `<option value="${k.id}" ${sk.kegiatan_id === k.id ? 'selected' : ''}>${escapeHtml(k.nama_kegiatan)}</option>`).join('')}
           </select>
         </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Ganti / Upload Berkas Surat (Opsional, maks 400 KB)</label>
+          <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700" />
+          ${sk.berkas_nama ? `<div class="text-[11px] text-emerald-600 mt-1">Berkas saat ini: ${escapeHtml(sk.berkas_nama)}</div>` : ''}
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Simpan Perubahan</button>
@@ -438,10 +531,22 @@ window.AdmisiModules.persuratan = {
     window.AdmisiApp.openModal('Edit Surat Keluar', body);
   },
 
-  submitEditKeluar(e, id) {
+  async submitEditKeluar(e, id) {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const res = window.AdmisiStore.updateSuratKeluar(id, Object.fromEntries(fd.entries()));
+    const fileInput = e.target.querySelector('input[name="berkas_file"]');
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+    const attach = await window.AdmisiUtils.readFileForAttachment(file);
+    if (!attach.ok) {
+      window.AdmisiApp.toast(attach.message, 'error');
+      return;
+    }
+    const payload = Object.fromEntries(fd.entries());
+    if (attach.nama) {
+      payload.berkas_nama = attach.nama;
+      payload.berkas_data = attach.data;
+    }
+    const res = window.AdmisiStore.updateSuratKeluar(id, payload);
     if (!res.ok) {
       window.AdmisiApp.toast(res.message, 'error');
       return;
@@ -458,12 +563,47 @@ window.AdmisiModules.persuratan = {
     window.AdmisiApp.refreshAll();
   },
 
-  submitKeluar(e) {
+  async submitKeluar(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
-    window.AdmisiStore.addSuratKeluar(Object.fromEntries(fd.entries()));
+    const fileInput = e.target.querySelector('input[name="berkas_file"]');
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+    const attach = await window.AdmisiUtils.readFileForAttachment(file);
+    if (!attach.ok) {
+      window.AdmisiApp.toast(attach.message, 'error');
+      return;
+    }
+    const payload = Object.fromEntries(fd.entries());
+    payload.berkas_nama = attach.nama;
+    payload.berkas_data = attach.data;
+    window.AdmisiStore.addSuratKeluar(payload);
     window.AdmisiApp.toast('Surat keluar berhasil disimpan.', 'success');
     window.AdmisiApp.refreshAll();
+  },
+
+  openAttachmentModal(type, id) {
+    const db = window.AdmisiStore.getDB();
+    const list = type === 'masuk' ? db.surat_masuk : db.surat_keluar;
+    const item = list.find((x) => x.id === id);
+    if (!item || !item.berkas_data) return;
+    const { escapeHtml } = window.AdmisiUtils;
+    const isImg = item.berkas_data.startsWith('data:image/');
+    const isPdf = item.berkas_data.startsWith('data:application/pdf');
+
+    const body = `
+      <div class="space-y-3 text-xs">
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="font-bold text-slate-800 truncate">${escapeHtml(item.berkas_nama)}</div>
+          <a href="${item.berkas_data}" download="${escapeHtml(item.berkas_nama)}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0">
+            <i class="fa-solid fa-download mr-1"></i>Unduh
+          </a>
+        </div>
+        ${isImg ? `<img src="${item.berkas_data}" alt="Lampiran Surat" class="max-h-[60vh] mx-auto rounded-xl border border-slate-200" />` : ''}
+        ${isPdf ? `<iframe src="${item.berkas_data}" class="w-full h-[60vh] rounded-xl border border-slate-200"></iframe>` : ''}
+        ${!isImg && !isPdf ? `<div class="p-6 text-center text-slate-500 border border-dashed border-slate-200 rounded-xl">Pratinjau langsung tidak tersedia untuk format ini. Silakan klik tombol <strong>Unduh</strong> di atas.</div>` : ''}
+      </div>
+    `;
+    window.AdmisiApp.openModal('Lampiran Berkas Surat', body);
   },
 
   toggleKirim(id) {

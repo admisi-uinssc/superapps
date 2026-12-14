@@ -256,6 +256,7 @@ window.AdmisiApp = (function () {
     if (dot) {
       dot.textContent = unread;
       dot.classList.toggle('hidden', unread === 0);
+      dot.classList.toggle('flex', unread > 0);
     }
 
     if (list) {
@@ -279,6 +280,7 @@ window.AdmisiApp = (function () {
   function markAllNotificationsRead() {
     window.AdmisiStore.markAllNotificationsRead();
     renderNotifications();
+    toast('Semua notifikasi ditandai sudah dibaca.', 'success');
   }
 
   function openModal(title, htmlBody) {

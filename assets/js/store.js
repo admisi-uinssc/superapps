@@ -557,7 +557,9 @@ window.AdmisiStore = (function () {
       perihal: payload.perihal.trim(),
       disposisi_pic: payload.disposisi_pic || '-',
       disposisi_status: 'Belum Disposisi',
-      disposisi_catatan: ''
+      disposisi_catatan: '',
+      berkas_nama: payload.berkas_nama || '',
+      berkas_data: payload.berkas_data || ''
     };
     db.surat_masuk.unshift(item);
     pushNotification('Surat Masuk Baru', `${item.no_agenda} dari ${item.pengirim}`, 'persuratan');
@@ -586,7 +588,9 @@ window.AdmisiStore = (function () {
       perihal: payload.perihal.trim(),
       penandatangan: payload.penandatangan.trim(),
       kegiatan_id: payload.kegiatan_id || '',
-      status_kirim: payload.status_kirim || 'Menunggu Kirim'
+      status_kirim: payload.status_kirim || 'Menunggu Kirim',
+      berkas_nama: payload.berkas_nama || '',
+      berkas_data: payload.berkas_data || ''
     };
     db.surat_keluar.unshift(item);
     pushNotification('Surat Keluar Dibuat', `${item.nomor_surat} tujuan ${item.tujuan}`, 'persuratan');
@@ -604,6 +608,10 @@ window.AdmisiStore = (function () {
     sk.penandatangan = (payload.penandatangan || '').trim();
     sk.kegiatan_id = payload.kegiatan_id || '';
     sk.status_kirim = payload.status_kirim || sk.status_kirim;
+    if (payload.berkas_nama) {
+      sk.berkas_nama = payload.berkas_nama;
+      sk.berkas_data = payload.berkas_data || '';
+    }
     pushNotification('Surat Keluar Diperbarui', `${sk.nomor_surat} tujuan ${sk.tujuan}`, 'persuratan');
     save();
     return { ok: true, data: sk };

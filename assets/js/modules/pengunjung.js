@@ -203,6 +203,59 @@ window.AdmisiModules.pengunjung = {
             </div>
           </div>
         </div>
+
+        <!-- Rekap Laporan Pengunjung -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Rekap Laporan Pengunjung &amp; Konversi</h3>
+              <p class="text-xs text-slate-500">Ringkasan distribusi sumber informasi, keperluan kunjungan, dan status prospek</p>
+            </div>
+            <div class="flex items-center gap-2 print:hidden">
+              <button onclick="window.print()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-print mr-1"></i>Cetak
+              </button>
+              <button onclick="AdmisiModules.pengunjung.exportCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-csv mr-1"></i>Ekspor CSV
+              </button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="font-bold text-slate-800 mb-2">Berdasarkan Status Prospek</div>
+              <div class="space-y-1.5">
+                ${this.STATUS_LIST.map((st) => `
+                  <div class="flex items-center justify-between">
+                    <span class="text-slate-600">${escapeHtml(st)}</span>
+                    <span class="font-bold text-slate-900">${visitors.filter((v) => v.status_prospek === st).length}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="font-bold text-slate-800 mb-2">Berdasarkan Sumber Informasi</div>
+              <div class="space-y-1.5">
+                ${['Instagram', 'TikTok', 'Website', 'Roadshow Sekolah', 'Teman/Keluarga', 'Spanduk'].map((src) => `
+                  <div class="flex items-center justify-between">
+                    <span class="text-slate-600">${escapeHtml(src)}</span>
+                    <span class="font-bold text-indigo-700">${visitors.filter((v) => v.sumber_informasi === src).length}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="font-bold text-slate-800 mb-2">Berdasarkan Keperluan</div>
+              <div class="space-y-1.5">
+                ${['Konsultasi Prodi', 'Info Biaya & Beasiswa', 'Ambil Formulir', 'Campus Tour', 'Kerja Sama'].map((kep) => `
+                  <div class="flex items-center justify-between">
+                    <span class="text-slate-600">${escapeHtml(kep)}</span>
+                    <span class="font-bold text-emerald-700">${visitors.filter((v) => v.keperluan === kep).length}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     `;
 

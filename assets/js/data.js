@@ -596,6 +596,26 @@ window.AdmisiUtils = {
     return `https://wa.me/${cleaned}?text=${encodeURIComponent(msg)}`;
   },
 
+  readFileForAttachment(file, maxKb = 400) {
+    return new Promise((resolve) => {
+      if (!file) {
+        resolve({ ok: true, nama: '', data: '' });
+        return;
+      }
+      if (file.size > maxKb * 1024) {
+        resolve({
+          ok: false,
+          message: `Ukuran berkas "${file.name}" (${Math.round(file.size / 1024)} KB) melebihi batas ${maxKb} KB untuk penyimpanan cloud.`
+        });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => resolve({ ok: true, nama: file.name, data: reader.result });
+      reader.onerror = () => resolve({ ok: false, message: 'Gagal membaca berkas.' });
+      reader.readAsDataURL(file);
+    });
+  },
+
   exportCSV(filename, headers, rows) {
     const csvCell = (val) => {
       const s = val === null || val === undefined ? '' : String(val);

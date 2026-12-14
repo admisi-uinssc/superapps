@@ -33,7 +33,8 @@ window.AdmisiModules.promosi = {
   render() {
     const tabs = [
       { id: 'jadwal', label: 'Penjadwalan Sosialisasi & Promosi', icon: 'fa-calendar-plus' },
-      { id: 'links', label: 'Rekap Link & Konten Promosi', icon: 'fa-bullhorn' }
+      { id: 'links', label: 'Rekap Link & Konten Promosi', icon: 'fa-bullhorn' },
+      { id: 'laporan', label: 'Rekap Laporan Promosi', icon: 'fa-chart-bar' }
     ];
 
     const html = `
@@ -59,7 +60,7 @@ window.AdmisiModules.promosi = {
         </div>
 
         <div>
-          ${this.activeTab === 'jadwal' ? this.renderJadwalTab() : this.renderLinksTab()}
+          ${this.activeTab === 'jadwal' ? this.renderJadwalTab() : this.activeTab === 'links' ? this.renderLinksTab() : this.renderLaporanTab()}
         </div>
       </div>
     `;
@@ -272,6 +273,87 @@ window.AdmisiModules.promosi = {
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  renderLaporanTab() {
+    const db = window.AdmisiStore.getDB();
+    const { formatNumber, escapeHtml } = window.AdmisiUtils;
+    const links = db.rekap_link_promosi || [];
+    const jadwal = db.jadwal_sosialisasi || [];
+    const totalViews = links.reduce((s, p) => s + (Number(p.views_reach) || 0), 0);
+
+    return `
+      <div class="space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="text-xs font-semibold text-slate-500">Total Konten Terarsip</div>
+            <div class="text-2xl font-extrabold text-indigo-600 mt-1">${links.length}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="text-xs font-semibold text-slate-500">Total Views / Reach</div>
+            <div class="text-2xl font-extrabold text-emerald-600 mt-1">${formatNumber(totalViews)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="text-xs font-semibold text-slate-500">Total Agenda Sosialisasi</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">${jadwal.length} <span class="text-xs font-medium text-slate-400">(${jadwal.filter((j) => j.status === 'Selesai').length} Selesai)</span></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-sm font-bold text-slate-900">Rekap Konten per Platform</h3>
+              <button onclick="AdmisiModules.promosi.exportCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer print:hidden">Ekspor Link CSV</button>
+            </div>
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                  <th class="pb-2">Platform</th>
+                  <th class="pb-2 text-right">Jumlah Konten</th>
+                  <th class="pb-2 text-right">Total Views / Reach</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${this.PLATFORMS.map((p) => {
+                  const items = links.filter((x) => x.platform === p.name);
+                  const views = items.reduce((s, x) => s + (Number(x.views_reach) || 0), 0);
+                  return `
+                    <tr>
+                      <td class="py-2.5 font-semibold text-slate-800">${escapeHtml(p.name)}</td>
+                      <td class="py-2.5 text-right text-slate-600">${items.length}</td>
+                      <td class="py-2.5 text-right font-bold text-indigo-700">${formatNumber(views)}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-sm font-bold text-slate-900">Rekap Jadwal Sosialisasi</h3>
+              <button onclick="AdmisiModules.promosi.exportJadwalCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer print:hidden">Ekspor Jadwal CSV</button>
+            </div>
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                  <th class="pb-2">Status</th>
+                  <th class="pb-2 text-right">Jumlah Kegiatan</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${this.STATUS_JADWAL.map((st) => `
+                  <tr>
+                    <td class="py-2.5 font-semibold text-slate-800">${escapeHtml(st)}</td>
+                    <td class="py-2.5 text-right font-bold text-slate-900">${jadwal.filter((j) => j.status === st).length}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
