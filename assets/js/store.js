@@ -276,10 +276,17 @@ window.AdmisiStore = (function () {
 
     // Login Duta Kampus pada portal Admin Biasa (Username = Nama Duta, Password = NIM / password_plain)
     if (portal === 'admin') {
-      const dutas = db.duta_kampus || [];
-      const duta = dutas.find((d) => String(d.nama_lengkap || '').trim().toLowerCase() === u);
+      const pTrim = p.trim();
+      const uNorm = u.replace(/\s+/g, ' ');
+      const dutas = (Array.isArray(db.duta_kampus) && db.duta_kampus.length > 0)
+        ? db.duta_kampus
+        : (window.AdmisiData.INITIAL_DB.duta_kampus || []);
+      const duta = dutas.find((d) =>
+        String(d.nama_lengkap || '').trim().replace(/\s+/g, ' ').toLowerCase() === uNorm ||
+        String(d.nim || '').trim() === uNorm
+      );
       const expectedPass = String(duta ? (duta.password_plain || duta.nim || '') : '').trim();
-      if (duta && expectedPass && p === expectedPass) {
+      if (duta && expectedPass && pTrim === expectedPass) {
         currentSession = {
           id: duta.id,
           duta_id: duta.id,
