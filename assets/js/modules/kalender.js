@@ -234,13 +234,14 @@ window.AdmisiModules.kalender = {
     }
 
     return `
-      <div class="border border-slate-200 rounded-xl overflow-hidden">
-        <div class="grid grid-cols-7 bg-slate-50 border-b border-slate-200">
-          ${this.DAY_NAMES.map((dn) => `
-            <div class="py-2 text-center text-[11px] font-bold text-indigo-700 border-r last:border-r-0 border-slate-200">${dn}</div>
-          `).join('')}
-        </div>
-        <div class="grid grid-cols-7">
+      <div class="border border-slate-200 rounded-xl overflow-x-auto">
+        <div class="min-w-[640px]">
+          <div class="grid grid-cols-7 bg-slate-50 border-b border-slate-200">
+            ${this.DAY_NAMES.map((dn) => `
+              <div class="py-2 text-center text-[11px] font-bold text-indigo-700 border-r last:border-r-0 border-slate-200">${dn}</div>
+            `).join('')}
+          </div>
+          <div class="grid grid-cols-7">
           ${cells.map((cell) => {
             const dayEvents = cell.dateStr ? events.filter((e) => e.date === cell.dateStr) : [];
             const isToday = cell.dateStr === todayStr;
@@ -262,6 +263,7 @@ window.AdmisiModules.kalender = {
               </div>
             `;
           }).join('')}
+          </div>
         </div>
       </div>
     `;

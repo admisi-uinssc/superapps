@@ -66,6 +66,13 @@ window.AdmisiApp = (function () {
         btn.classList.remove('active');
       }
     });
+    document.querySelectorAll('.mnav-item').forEach((btn) => {
+      if (btn.dataset.mnav === route) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
+    });
 
     // Close mobile sidebar if open
     toggleMobileSidebar(false);
@@ -179,6 +186,11 @@ window.AdmisiApp = (function () {
     const isSuper = window.AdmisiStore.isSuperAdmin();
     document.querySelectorAll('.nav-item').forEach((btn) => {
       const nav = btn.dataset.nav;
+      const allowed = isSuper || ADMIN_ALLOWED_ROUTES.includes(nav);
+      btn.classList.toggle('hidden', !allowed);
+    });
+    document.querySelectorAll('.mnav-item').forEach((btn) => {
+      const nav = btn.dataset.mnav;
       const allowed = isSuper || ADMIN_ALLOWED_ROUTES.includes(nav);
       btn.classList.toggle('hidden', !allowed);
     });

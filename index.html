@@ -2,9 +2,14 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#042417" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>Admisi Superapps — Control Tower & Operational Hub</title>
   <link rel="icon" type="image/png" href="assets/img/logo-admisi.png" />
+  <link rel="apple-touch-icon" href="assets/img/logo-admisi.png" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -235,18 +240,18 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <!-- Logged-in User Badge -->
-          <div class="flex items-center gap-2 bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5">
+          <div class="flex items-center gap-1.5 sm:gap-2 bg-slate-100 border border-slate-200 rounded-xl px-2 sm:px-3 py-1.5">
             <i id="header-role-icon" class="fa-solid fa-user-shield text-indigo-600 text-xs"></i>
-            <div class="text-xs leading-tight">
-              <span id="header-user-name" class="font-bold text-slate-800">User</span>
-              <span id="header-user-role" class="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold">Role</span>
+            <div class="text-xs leading-tight flex items-center">
+              <span id="header-user-name" class="font-bold text-slate-800 max-w-[78px] sm:max-w-none truncate">User</span>
+              <span id="header-user-role" class="ml-1 sm:ml-1.5 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold hidden sm:inline">Role</span>
             </div>
           </div>
 
           <!-- Logout Button -->
-          <button onclick="AdmisiApp.logout()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition cursor-pointer" title="Keluar dari Akun">
+          <button onclick="AdmisiApp.logout()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition cursor-pointer" title="Keluar dari Akun">
             <i class="fa-solid fa-right-from-bracket"></i>
             <span class="hidden sm:inline">Keluar</span>
           </button>
@@ -294,12 +299,12 @@
       </div>
 
       <!-- Dynamic Module Content -->
-      <main id="main-content" class="flex-1 p-4 lg:p-8 max-w-[1440px] w-full mx-auto">
+      <main id="main-content" class="flex-1 p-3.5 sm:p-5 lg:p-8 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto">
         <!-- Rendered dynamically by modules -->
       </main>
 
       <!-- Footer -->
-      <footer class="px-4 lg:px-8 py-4 border-t border-slate-200/80 text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2 print:hidden">
+      <footer class="px-4 lg:px-8 py-4 pb-24 lg:pb-4 border-t border-slate-200/80 text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2 print:hidden">
         <div>&copy; 2026 <span class="font-semibold text-slate-600">Admisi Superapps</span> &mdash; Develop by Oktaber</div>
         <div id="cloud-sync-status" class="flex items-center gap-1.5 font-semibold text-slate-500">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
@@ -308,6 +313,38 @@
       </footer>
     </div>
   </div>
+
+  <!-- Mobile / Tablet Bottom Navigation Bar -->
+  <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg flex items-center justify-around px-1 py-1.5 safe-bottom print:hidden">
+    <button data-mnav="dashboard" onclick="AdmisiApp.navigate('dashboard')" class="mnav-item flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold text-slate-500">
+      <i class="fa-solid fa-chart-pie text-sm mb-0.5"></i>
+      <span>Beranda</span>
+    </button>
+    <button data-mnav="keuangan" onclick="AdmisiApp.navigate('keuangan')" class="mnav-item flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold text-slate-500">
+      <i class="fa-solid fa-wallet text-sm mb-0.5"></i>
+      <span>RKKL</span>
+    </button>
+    <button data-mnav="persuratan" onclick="AdmisiApp.navigate('persuratan')" class="mnav-item flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold text-slate-500">
+      <i class="fa-solid fa-envelope-open-text text-sm mb-0.5"></i>
+      <span>Surat</span>
+    </button>
+    <button data-mnav="promosi" onclick="AdmisiApp.navigate('promosi')" class="mnav-item flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold text-slate-500">
+      <i class="fa-solid fa-bullhorn text-sm mb-0.5"></i>
+      <span>Promosi</span>
+    </button>
+    <button data-mnav="pengunjung" onclick="AdmisiApp.navigate('pengunjung')" class="mnav-item flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold text-slate-500">
+      <i class="fa-solid fa-users-viewfinder text-sm mb-0.5"></i>
+      <span>Tamu</span>
+    </button>
+    <button data-mnav="rekapwa" onclick="AdmisiApp.navigate('rekapwa')" class="mnav-item flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold text-slate-500">
+      <i class="fa-brands fa-whatsapp text-sm mb-0.5"></i>
+      <span>WA</span>
+    </button>
+    <button onclick="AdmisiApp.toggleMobileSidebar(true)" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold text-slate-500">
+      <i class="fa-solid fa-bars text-sm mb-0.5"></i>
+      <span>Menu</span>
+    </button>
+  </nav>
 
   <!-- Global Reusable Modal -->
   <div id="global-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs print:hidden">
