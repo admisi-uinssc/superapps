@@ -1,0 +1,484 @@
+window.AdmisiModules = window.AdmisiModules || {};
+
+window.AdmisiModules.persuratan = {
+  activeTab: 'masuk',
+
+  setTab(tab) {
+    this.activeTab = tab;
+    this.render();
+  },
+
+  render() {
+    const tabs = [
+      { id: 'masuk', label: 'Surat Masuk & Disposisi', icon: 'fa-inbox' },
+      { id: 'keluar', label: 'Surat Keluar & Penomoran', icon: 'fa-paper-plane' },
+      { id: 'laporan', label: 'Laporan Persuratan', icon: 'fa-chart-column' }
+    ];
+
+    const html = `
+      <div class="space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 print:hidden">
+          <div class="flex flex-wrap gap-2">
+            ${tabs.map((t) => `
+              <button onclick="AdmisiModules.persuratan.setTab('${t.id}')" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+                this.activeTab === t.id
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }">
+                <i class="fa-solid ${t.icon}"></i>
+                <span>${t.label}</span>
+              </button>
+            `).join('')}
+          </div>
+          <button onclick="AdmisiModules.persuratan.exportCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-2 transition cursor-pointer">
+            <i class="fa-solid fa-file-csv"></i>
+            <span>Ekspor Agenda (CSV)</span>
+          </button>
+        </div>
+
+        <div>
+          ${this.activeTab === 'masuk' ? this.renderMasukTab() : ''}
+          ${this.activeTab === 'keluar' ? this.renderKeluarTab() : ''}
+          ${this.activeTab === 'laporan' ? this.renderLaporanTab() : ''}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('main-content').innerHTML = html;
+    if (this.activeTab === 'laporan') {
+      window.AdmisiCharts.renderPersuratanMonthlyChart('persuratan-monthly-chart');
+    }
+  },
+
+  renderMasukTab() {
+    const db = window.AdmisiStore.getDB();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
+    const nextAgenda = window.AdmisiStore.getNextAgendaNumber();
+    const { escapeHtml } = window.AdmisiUtils;
+
+    return `
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <!-- Form Surat Masuk -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit print:hidden">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900">Catat Surat Masuk</h3>
+            <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-bold">${nextAgenda}</span>
+          </div>
+          <form onsubmit="AdmisiModules.persuratan.submitMasuk(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Surat Asal</label>
+              <input name="no_surat_asal" required placeholder="421.3/105/SMAN1/2026" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Terima</label>
+                <input name="tanggal_terima" type="date" value="2026-12-14" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+                <select name="kategori" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option>Permohonan Kunjungan Kampus</option>
+                  <option>Undangan Edufair</option>
+                  <option>Kerja Sama Beasiswa</option>
+                  <option>Administrasi Umum</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Pengirim / Instansi</label>
+              <input name="pengirim" required placeholder="SMAN 1 Bandung" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Perihal Surat</label>
+              <textarea name="perihal" rows="2" required placeholder="Ringkasan isi surat..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
+              <i class="fa-solid fa-plus mr-1.5"></i>Simpan Surat Masuk
+            </button>
+          </form>
+        </div>
+
+        <!-- Tabel Surat Masuk -->
+        <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <h3 class="text-sm font-bold text-slate-900 mb-4">Agenda Surat Masuk &amp; Lembar Disposisi</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                  <th class="pb-2.5 pr-3">No. Agenda &amp; Pengirim</th>
+                  <th class="pb-2.5 pr-3">Perihal</th>
+                  <th class="pb-2.5 pr-3">Status Disposisi</th>
+                  <th class="pb-2.5 text-right print:hidden">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${db.surat_masuk.map((s) => {
+                  const statusCls = s.disposisi_status === 'Selesai'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : s.disposisi_status === 'Dalam Proses'
+                      ? 'bg-amber-50 text-amber-700'
+                      : 'bg-rose-50 text-rose-700';
+
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-3 pr-3">
+                        <div class="font-bold text-indigo-700">${escapeHtml(s.no_agenda)}</div>
+                        <div class="font-semibold text-slate-800">${escapeHtml(s.pengirim)}</div>
+                        <div class="text-[11px] text-slate-400">${escapeHtml(s.no_surat_asal)} &bull; ${escapeHtml(s.tanggal_terima)}</div>
+                      </td>
+                      <td class="py-3 pr-3">
+                        <div class="font-medium text-slate-800">${escapeHtml(s.perihal)}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">PIC: ${escapeHtml(s.disposisi_pic)}</div>
+                        ${s.disposisi_catatan ? `<div class="text-[11px] italic text-slate-400 mt-0.5">"${escapeHtml(s.disposisi_catatan)}"</div>` : ''}
+                      </td>
+                      <td class="py-3 pr-3 whitespace-nowrap">
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${statusCls}">${escapeHtml(s.disposisi_status)}</span>
+                      </td>
+                      <td class="py-3 text-right whitespace-nowrap print:hidden">
+                        <div class="inline-flex items-center gap-1.5">
+                          ${roleCfg.canDisposisi ? `
+                            <button onclick="AdmisiModules.persuratan.openDisposisiModal('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition cursor-pointer">
+                              <i class="fa-solid fa-stamp mr-1"></i>Disposisi
+                            </button>
+                          ` : ''}
+                          <button onclick="AdmisiModules.promosi.scheduleFromSuratMasuk('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 text-[11px] font-semibold transition cursor-pointer" title="Buat Jadwal Sosialisasi / Kunjungan dari Surat Ini">
+                            <i class="fa-solid fa-calendar-plus mr-1"></i>Jadwalkan
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  renderKeluarTab() {
+    const db = window.AdmisiStore.getDB();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
+    const nextNo = window.AdmisiStore.getNextSuratKeluarNumber('2026-12-14');
+    const { escapeHtml } = window.AdmisiUtils;
+
+    return `
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <!-- Form Surat Keluar -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit print:hidden">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900">Buat Surat Keluar</h3>
+            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">Format Resmi Un.30</span>
+          </div>
+          <form onsubmit="AdmisiModules.persuratan.submitKeluar(event)" class="space-y-3">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-semibold text-slate-700">Nomor Surat (Otomatis / Input Manual)</label>
+                <button type="button" onclick="AdmisiModules.persuratan.fillAutoNomorKeluar()" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer">
+                  <i class="fa-solid fa-wand-magic-sparkles mr-0.5"></i>Auto
+                </button>
+              </div>
+              <input id="sk-nomor-input" name="nomor_surat" value="${escapeHtml(nextNo)}" required placeholder="B-0119/Un.30/L.II.6/PP.006/12/2026" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Surat</label>
+                <input id="sk-tanggal-input" name="tanggal_surat" type="date" value="2026-12-14" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Status Kirim</label>
+                <select name="status_kirim" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option>Menunggu Kirim</option>
+                  <option>Terkirim</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tujuan Surat</label>
+              <input name="tujuan" required placeholder="Kepala SMAN 3 Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Perihal</label>
+              <input name="perihal" required placeholder="Permohonan Izin Sosialisasi PMB" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Penandatangan</label>
+              <input name="penandatangan" value="Kepala Biro Admisi" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tautkan ke Kegiatan RKKL (Opsional)</label>
+              <select name="kegiatan_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="">-- Tidak Ditautkan --</option>
+                ${db.kegiatan_rab.map((k) => `<option value="${k.id}">${escapeHtml(k.nama_kegiatan)}</option>`).join('')}
+              </select>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
+              <i class="fa-solid fa-file-signature mr-1.5"></i>Simpan Surat Keluar
+            </button>
+          </form>
+        </div>
+
+        <!-- Tabel Surat Keluar -->
+        <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <h3 class="text-sm font-bold text-slate-900 mb-4">Daftar Surat Keluar &amp; Penomoran Otomatis</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                  <th class="pb-2.5 pr-3">Nomor Surat &amp; Tujuan</th>
+                  <th class="pb-2.5 pr-3">Perihal &amp; Kegiatan</th>
+                  <th class="pb-2.5 pr-3">Penandatangan</th>
+                  <th class="pb-2.5 pr-3 text-right">Status</th>
+                  <th class="pb-2.5 text-right print:hidden">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${db.surat_keluar.map((s) => {
+                  const keg = db.kegiatan_rab.find((k) => k.id === s.kegiatan_id);
+                  const sent = s.status_kirim === 'Terkirim';
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-3 pr-3">
+                        <div class="font-bold text-indigo-700">${escapeHtml(s.nomor_surat)}</div>
+                        <div class="font-semibold text-slate-800">${escapeHtml(s.tujuan)}</div>
+                        <div class="text-[11px] text-slate-400">${escapeHtml(s.tanggal_surat)}</div>
+                      </td>
+                      <td class="py-3 pr-3">
+                        <div class="font-medium text-slate-800">${escapeHtml(s.perihal)}</div>
+                        ${keg ? `<div class="text-[11px] text-emerald-600 mt-0.5"><i class="fa-solid fa-link mr-1"></i>${escapeHtml(keg.nama_kegiatan)}</div>` : ''}
+                      </td>
+                      <td class="py-3 pr-3 text-slate-600">${escapeHtml(s.penandatangan)}</td>
+                      <td class="py-3 pr-3 text-right whitespace-nowrap">
+                        ${roleCfg.canEdit ? `
+                          <button onclick="AdmisiModules.persuratan.toggleKirim('${s.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
+                            sent ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                          }" title="Klik untuk ubah status kirim">
+                            ${escapeHtml(s.status_kirim)}
+                          </button>
+                        ` : `
+                          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${sent ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+                            ${escapeHtml(s.status_kirim)}
+                          </span>
+                        `}
+                      </td>
+                      <td class="py-3 text-right whitespace-nowrap print:hidden">
+                        ${roleCfg.canEdit ? `
+                          <button onclick="AdmisiModules.persuratan.openEditKeluarModal('${s.id}')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer" title="Edit Surat Keluar">
+                            <i class="fa-solid fa-pen-to-square text-xs"></i>
+                          </button>
+                        ` : ''}
+                        ${roleCfg.canDelete ? `
+                          <button onclick="AdmisiModules.persuratan.deleteKeluar('${s.id}')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Hapus Surat Keluar">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                          </button>
+                        ` : ''}
+                        ${!roleCfg.canEdit && !roleCfg.canDelete ? `<span class="text-[11px] text-slate-300">-</span>` : ''}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  renderLaporanTab() {
+    const db = window.AdmisiStore.getDB();
+    const masukCount = db.surat_masuk.length;
+    const keluarCount = db.surat_keluar.length;
+    const selesaiDisposisi = db.surat_masuk.filter((s) => s.disposisi_status === 'Selesai').length;
+    const rasio = masukCount > 0 ? Math.round((selesaiDisposisi / masukCount) * 100) : 0;
+
+    return `
+      <div class="space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="text-xs font-semibold text-slate-500">Total Surat Masuk</div>
+            <div class="text-2xl font-extrabold text-indigo-600 mt-1">${masukCount}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="text-xs font-semibold text-slate-500">Total Surat Keluar</div>
+            <div class="text-2xl font-extrabold text-emerald-600 mt-1">${keluarCount}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="text-xs font-semibold text-slate-500">Rasio Penyelesaian Disposisi</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">${rasio}% <span class="text-xs font-medium text-slate-400">(${selesaiDisposisi}/${masukCount})</span></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">Tren Surat Masuk vs Surat Keluar Bulanan</h3>
+          <p class="text-xs text-slate-500 mb-4">Volume korespondensi resmi Admisi semester berjalan (Jul - Des 2026)</p>
+          <div class="h-72">
+            <canvas id="persuratan-monthly-chart"></canvas>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  openDisposisiModal(id) {
+    const db = window.AdmisiStore.getDB();
+    const sm = db.surat_masuk.find((s) => s.id === id);
+    if (!sm) return;
+    const { escapeHtml } = window.AdmisiUtils;
+
+    const body = `
+      <form onsubmit="AdmisiModules.persuratan.saveDisposisi(event, '${sm.id}')" class="space-y-3">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <div class="font-bold text-indigo-700">${escapeHtml(sm.no_agenda)} &bull; ${escapeHtml(sm.pengirim)}</div>
+          <div class="text-slate-700 mt-1">${escapeHtml(sm.perihal)}</div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Teruskan ke PIC / Unit</label>
+          <select name="disposisi_pic" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+            ${['Staf Layanan Admisi (Front Office)', 'Tim Promosi & Roadshow', 'Kepala Biro Admisi', 'Tim Keuangan & RKKL'].map((opt) =>
+              `<option ${sm.disposisi_pic === opt ? 'selected' : ''}>${opt}</option>`
+            ).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Status Disposisi</label>
+          <select name="disposisi_status" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+            ${['Belum Disposisi', 'Dalam Proses', 'Selesai'].map((opt) =>
+              `<option ${sm.disposisi_status === opt ? 'selected' : ''}>${opt}</option>`
+            ).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Instruksi / Catatan Pimpinan</label>
+          <textarea name="disposisi_catatan" rows="3" placeholder="Tuliskan instruksi tindak lanjut..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">${escapeHtml(sm.disposisi_catatan)}</textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Simpan Disposisi</button>
+        </div>
+      </form>
+    `;
+    window.AdmisiApp.openModal('Lembar Disposisi Digital', body);
+  },
+
+  saveDisposisi(e, id) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    window.AdmisiStore.updateDisposisi(id, fd.get('disposisi_pic'), fd.get('disposisi_status'), fd.get('disposisi_catatan'));
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Lembar disposisi berhasil diperbarui.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  submitMasuk(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    window.AdmisiStore.addSuratMasuk(Object.fromEntries(fd.entries()));
+    window.AdmisiApp.toast('Surat masuk baru berhasil dicatat.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  fillAutoNomorKeluar() {
+    const tgl = document.getElementById('sk-tanggal-input')?.value || '2026-12-14';
+    const input = document.getElementById('sk-nomor-input');
+    if (input) input.value = window.AdmisiStore.getNextSuratKeluarNumber(tgl);
+  },
+
+  openEditKeluarModal(id) {
+    const db = window.AdmisiStore.getDB();
+    const sk = db.surat_keluar.find((s) => s.id === id);
+    if (!sk) return;
+    const { escapeHtml } = window.AdmisiUtils;
+
+    const body = `
+      <form onsubmit="AdmisiModules.persuratan.submitEditKeluar(event, '${sk.id}')" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Surat</label>
+          <input name="nomor_surat" value="${escapeHtml(sk.nomor_surat)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-indigo-700" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Surat</label>
+            <input name="tanggal_surat" type="date" value="${escapeHtml(sk.tanggal_surat)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Status Kirim</label>
+            <select name="status_kirim" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              <option ${sk.status_kirim === 'Menunggu Kirim' ? 'selected' : ''}>Menunggu Kirim</option>
+              <option ${sk.status_kirim === 'Terkirim' ? 'selected' : ''}>Terkirim</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tujuan Surat</label>
+          <input name="tujuan" value="${escapeHtml(sk.tujuan)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Perihal</label>
+          <input name="perihal" value="${escapeHtml(sk.perihal)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Penandatangan</label>
+          <input name="penandatangan" value="${escapeHtml(sk.penandatangan)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tautkan ke Kegiatan RKKL (Opsional)</label>
+          <select name="kegiatan_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+            <option value="">-- Tidak Ditautkan --</option>
+            ${db.kegiatan_rab.map((k) => `<option value="${k.id}" ${sk.kegiatan_id === k.id ? 'selected' : ''}>${escapeHtml(k.nama_kegiatan)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Simpan Perubahan</button>
+        </div>
+      </form>
+    `;
+    window.AdmisiApp.openModal('Edit Surat Keluar', body);
+  },
+
+  submitEditKeluar(e, id) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = window.AdmisiStore.updateSuratKeluar(id, Object.fromEntries(fd.entries()));
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Surat keluar berhasil diperbarui.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  deleteKeluar(id) {
+    if (!confirm('Hapus surat keluar ini?')) return;
+    window.AdmisiStore.deleteSuratKeluar(id);
+    window.AdmisiApp.toast('Surat keluar dihapus.', 'info');
+    window.AdmisiApp.refreshAll();
+  },
+
+  submitKeluar(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    window.AdmisiStore.addSuratKeluar(Object.fromEntries(fd.entries()));
+    window.AdmisiApp.toast('Surat keluar berhasil disimpan.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  toggleKirim(id) {
+    window.AdmisiStore.toggleStatusSuratKeluar(id);
+    window.AdmisiApp.refreshAll();
+  },
+
+  exportCSV() {
+    const db = window.AdmisiStore.getDB();
+    const headers = ['Jenis', 'Nomor Agenda / Surat', 'Tanggal', 'Pengirim / Tujuan', 'Perihal', 'PIC / Penandatangan', 'Status'];
+    const rows = [
+      ...db.surat_masuk.map((s) => ['Surat Masuk', s.no_agenda, s.tanggal_terima, s.pengirim, s.perihal, s.disposisi_pic, s.disposisi_status]),
+      ...db.surat_keluar.map((s) => ['Surat Keluar', s.nomor_surat, s.tanggal_surat, s.tujuan, s.perihal, s.penandatangan, s.status_kirim])
+    ];
+    window.AdmisiUtils.exportCSV('Agenda_Persuratan_Admisi.csv', headers, rows);
+    window.AdmisiApp.toast('File Agenda_Persuratan_Admisi.csv berhasil diunduh.', 'success');
+  }
+};

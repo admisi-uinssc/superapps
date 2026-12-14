@@ -1,0 +1,1160 @@
+window.AdmisiModules = window.AdmisiModules || {};
+
+window.AdmisiModules.keuangan = {
+  activeTab: 'dashboard',
+  rabFilters: {
+    q: '',
+    fase: 'Semua',
+    status: 'Semua',
+    rkklId: 'Semua',
+    limit: 10
+  },
+
+  setTab(tab) {
+    this.activeTab = tab;
+    this.render();
+  },
+
+  render() {
+    const tabs = [
+      { id: 'dashboard', label: 'Dashboard RKKL', icon: 'fa-gauge-high' },
+      { id: 'master', label: 'Master RKKL & Pagu', icon: 'fa-layer-group' },
+      { id: 'rab', label: 'Pengajuan Kegiatan & RAB', icon: 'fa-file-invoice-dollar' },
+      { id: 'lra', label: 'Laporan Realisasi (LRA)', icon: 'fa-chart-line' }
+    ];
+
+    const html = `
+      <div class="space-y-5">
+        <!-- Sub-tabs Navigation -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 print:hidden">
+          <div class="flex flex-wrap gap-2">
+            ${tabs.map((t) => `
+              <button onclick="AdmisiModules.keuangan.setTab('${t.id}')" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+                this.activeTab === t.id
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }">
+                <i class="fa-solid ${t.icon}"></i>
+                <span>${t.label}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="AdmisiModules.keuangan.openNewKegiatanModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer">
+              <i class="fa-solid fa-plus"></i>
+              <span>Kegiatan Baru</span>
+            </button>
+            <button onclick="AdmisiModules.keuangan.exportLRA()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+              <i class="fa-solid fa-file-csv"></i>
+              <span>Ekspor CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab Body -->
+        <div id="keuangan-tab-body">
+          ${this.activeTab === 'dashboard' ? this.renderDashboardTab() : ''}
+          ${this.activeTab === 'master' ? this.renderMasterTab() : ''}
+          ${this.activeTab === 'rab' ? this.renderRabTab() : ''}
+          ${this.activeTab === 'lra' ? this.renderLraTab() : ''}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('main-content').innerHTML = html;
+
+    if (this.activeTab === 'dashboard') {
+      window.AdmisiCharts.renderRkklTrendLineChart('rkkl-dash-trend-chart');
+      window.AdmisiCharts.renderRkklStatusPieChart('rkkl-dash-status-pie');
+      window.AdmisiCharts.renderRkklAccountDoughnutChart('rkkl-dash-account-doughnut');
+    }
+  },
+
+  renderDashboardTab() {
+    const db = window.AdmisiStore.getDB();
+    const fin = window.AdmisiStore.getTotalKeuanganSummary();
+    const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+
+    // Sumber dana breakdown from master_rkkl
+    const paguRM = db.master_rkkl
+      .filter((r) => (r.sumber_dana || '').toUpperCase() !== 'BLU')
+      .reduce((s, r) => s + (Number(r.pagu_awal) || 0), 0);
+    const paguBLU = db.master_rkkl
+      .filter((r) => (r.sumber_dana || '').toUpperCase() === 'BLU')
+      .reduce((s, r) => s + (Number(r.pagu_awal) || 0), 0);
+
+    // Kegiatan breakdowns
+    const allKeg = db.kegiatan_rab;
+    const totalKeg = allKeg.length;
+    const kegMenunggu = allKeg.filter((k) => k.status_approval === 'Menunggu Persetujuan');
+    const kegDisetujui = allKeg.filter((k) => k.status_approval === 'Disetujui');
+    const kegDitolak = allKeg.filter((k) => k.status_approval === 'Revisi / Ditolak');
+    const kegSelesaiLpj = kegDisetujui.filter((k) => Number(k.nominal_realisasi) > 0);
+    const kegSedangProses = kegDisetujui.filter((k) => !(Number(k.nominal_realisasi) > 0));
+
+    const nomMenunggu = kegMenunggu.reduce((s, k) => s + (Number(k.nominal_rab) || 0), 0);
+    const nomDisetujui = kegDisetujui.reduce((s, k) => s + (Number(k.nominal_rab) || 0), 0);
+    const nomDitolak = kegDitolak.reduce((s, k) => s + (Number(k.nominal_rab) || 0), 0);
+    const nomTotalPengajuan = nomMenunggu + nomDisetujui + nomDitolak;
+
+    const nomDicairkan = kegSelesaiLpj.reduce((s, k) => s + (Number(k.nominal_realisasi) || 0), 0);
+    const nomBelumDicairkan = Math.max(nomDisetujui - nomDicairkan, 0);
+
+    // Sumber dana dicairkan
+    let cairRM = 0;
+    let cairBLU = 0;
+    kegSelesaiLpj.forEach((k) => {
+      const rkkl = db.master_rkkl.find((r) => r.id === k.rkkl_id);
+      if (rkkl && (rkkl.sumber_dana || '').toUpperCase() !== 'BLU') {
+        cairRM += Number(k.nominal_realisasi) || 0;
+      } else {
+        cairBLU += Number(k.nominal_realisasi) || 0;
+      }
+    });
+
+    const pctTerpakai = fin.totalPagu > 0 ? Math.min(Math.round((fin.totalKomitmen / fin.totalPagu) * 100), 100) : 0;
+    const pctMenunggu = totalKeg > 0 ? Math.round((kegMenunggu.length / totalKeg) * 100) : 0;
+    const pctSedang = totalKeg > 0 ? Math.round((kegSedangProses.length / totalKeg) * 100) : 0;
+    const pctSelesai = totalKeg > 0 ? Math.max(100 - pctMenunggu - pctSedang, 0) : 0;
+
+    const pctDisetujuiDariPengajuan = nomTotalPengajuan > 0 ? Math.round((nomDisetujui / nomTotalPengajuan) * 100) : 0;
+    const pctDitolakDariPengajuan = nomTotalPengajuan > 0 ? Math.round((nomDitolak / nomTotalPengajuan) * 100) : 0;
+    const pctDicairkanDariSetuju = nomDisetujui > 0 ? Math.round((nomDicairkan / nomDisetujui) * 100) : 0;
+    const pctBelumCairDariSetuju = nomDisetujui > 0 ? Math.round((nomBelumDicairkan / nomDisetujui) * 100) : 0;
+    const pctCairRM = nomDicairkan > 0 ? Math.round((cairRM / nomDicairkan) * 100) : 0;
+    const pctCairBLU = nomDicairkan > 0 ? Math.round((cairBLU / nomDicairkan) * 100) : 0;
+
+    return `
+      <div class="space-y-5">
+        <!-- 1. RINGKASAN ANGGARAN 2027 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="bg-gradient-to-r from-sky-50/80 via-indigo-50/50 to-white px-5 py-4 border-b border-slate-100">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-3">Ringkasan Anggaran 2027</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Total Pagu</div>
+                <div class="text-xl font-extrabold text-indigo-700 mt-0.5">${formatRupiah(fin.totalPagu)}</div>
+                <div class="text-[11px] text-slate-500 mt-1">RM/BOPTN: <span class="font-semibold">${formatRupiah(paguRM)}</span> &bull; BLU: <span class="font-semibold">${formatRupiah(paguBLU)}</span></div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Pagu Terpakai (Komitmen)</div>
+                <div class="text-xl font-extrabold text-amber-600 mt-0.5">${formatRupiah(fin.totalKomitmen)}</div>
+                <div class="text-[11px] text-slate-500 mt-1">Dari ${kegDisetujui.length} kegiatan disetujui</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Pencairan / Realisasi LPJ</div>
+                <div class="text-xl font-extrabold text-emerald-600 mt-0.5">${formatRupiah(fin.totalRealisasi)}</div>
+                <div class="text-[11px] text-slate-500 mt-1">Serapan ${fin.serapanPct}% dari total pagu</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Sisa Pagu Tersedia</div>
+                <div class="text-xl font-extrabold ${fin.totalSisa < 0 ? 'text-rose-600' : 'text-slate-900'} mt-0.5">${formatRupiah(fin.totalSisa)}</div>
+                <div class="text-[11px] text-slate-500 mt-1">Siap diajukan untuk kegiatan baru</div>
+              </div>
+            </div>
+
+            <!-- Full-width Budget Progress Bar -->
+            <div class="mt-4">
+              <div class="w-full h-2 bg-slate-200/80 rounded-full overflow-hidden flex">
+                <div class="h-full bg-indigo-600 transition-all duration-500" style="width: ${pctTerpakai}%"></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-500 mt-2">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-600"></span>Komitmen Disetujui (${pctTerpakai}%)</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Realisasi LPJ (${fin.serapanPct}%)</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Menunggu Review</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="px-5 py-3 bg-white flex flex-wrap items-center gap-6 text-xs">
+            <div>
+              <span class="text-[10px] font-bold uppercase text-slate-400 block">Menunggu Review</span>
+              <span class="font-bold text-amber-600">${formatRupiah(nomMenunggu)}</span>
+            </div>
+            <div>
+              <span class="text-[10px] font-bold uppercase text-slate-400 block">Total Pengajuan</span>
+              <span class="font-bold text-indigo-700">${formatRupiah(nomTotalPengajuan)}</span>
+            </div>
+            <div>
+              <span class="text-[10px] font-bold uppercase text-slate-400 block">Ditolak / Revisi</span>
+              <span class="font-bold text-rose-600">${formatRupiah(nomDitolak)}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. STATUS PELAKSANAAN KEGIATAN -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold text-slate-800">Status Pelaksanaan Kegiatan</h3>
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold">${totalKeg} Total Kegiatan</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">
+            <div class="h-full bg-amber-400 transition-all" style="width: ${pctMenunggu}%"></div>
+            <div class="h-full bg-indigo-500 transition-all" style="width: ${pctSedang}%"></div>
+            <div class="h-full bg-emerald-500 transition-all" style="width: ${pctSelesai}%"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-4 mt-4 text-center divide-x divide-slate-100">
+            <div>
+              <div class="text-[10px] font-bold uppercase text-slate-400">Menunggu Persetujuan</div>
+              <div class="text-lg font-extrabold text-amber-600 mt-0.5">${kegMenunggu.length}</div>
+            </div>
+            <div>
+              <div class="text-[10px] font-bold uppercase text-slate-400">Sedang Dilaksanakan</div>
+              <div class="text-lg font-extrabold text-indigo-600 mt-0.5">${kegSedangProses.length}</div>
+            </div>
+            <div>
+              <div class="text-[10px] font-bold uppercase text-slate-400">Telah Dilaksanakan (LPJ)</div>
+              <div class="text-lg font-extrabold text-emerald-600 mt-0.5">${kegSelesaiLpj.length}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. THREE-COLUMN FINANCIAL BREAKDOWN CARDS -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Card A: Dalam Proses / Pengajuan -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs relative overflow-hidden">
+            <i class="fa-regular fa-file-lines text-5xl text-slate-100 absolute right-4 top-4"></i>
+            <div class="text-[11px] font-bold uppercase text-slate-500">Dalam Proses Pengajuan</div>
+            <div class="text-xl font-extrabold text-slate-900 mt-1">${formatRupiah(nomMenunggu)}</div>
+            <div class="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
+              <div class="h-full bg-indigo-600 rounded-full" style="width: ${nomTotalPengajuan > 0 ? Math.round((nomMenunggu / nomTotalPengajuan) * 100) : 0}%"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mt-4 pt-3 border-t border-slate-100 text-xs">
+              <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Disetujui</div>
+                <div class="font-bold text-slate-800 mt-0.5">${formatRupiah(nomDisetujui)}</div>
+                <div class="flex items-center gap-2 mt-1">
+                  <div class="flex-1 h-1 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pctDisetujuiDariPengajuan}%"></div></div>
+                  <span class="text-[10px] font-bold text-emerald-600">${pctDisetujuiDariPengajuan}%</span>
+                </div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Ditolak / Revisi</div>
+                <div class="font-bold text-slate-800 mt-0.5">${formatRupiah(nomDitolak)}</div>
+                <div class="flex items-center gap-2 mt-1">
+                  <div class="flex-1 h-1 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-rose-500" style="width:${pctDitolakDariPengajuan}%"></div></div>
+                  <span class="text-[10px] font-bold text-rose-600">${pctDitolakDariPengajuan}%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card B: Total Disetujui -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs relative overflow-hidden">
+            <i class="fa-solid fa-stamp text-5xl text-slate-100 absolute right-4 top-4"></i>
+            <div class="text-[11px] font-bold uppercase text-slate-500">Total Disetujui</div>
+            <div class="text-xl font-extrabold text-slate-900 mt-1">${formatRupiah(nomDisetujui)}</div>
+            <div class="text-[11px] text-slate-400 mt-1">${kegDisetujui.length} kegiatan telah disetujui</div>
+            <div class="grid grid-cols-2 gap-3 mt-4 pt-3 border-t border-slate-100 text-xs">
+              <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Sudah Dicairkan</div>
+                <div class="font-bold text-slate-800 mt-0.5">${formatRupiah(nomDicairkan)}</div>
+                <div class="flex items-center gap-2 mt-1">
+                  <div class="flex-1 h-1 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pctDicairkanDariSetuju}%"></div></div>
+                  <span class="text-[10px] font-bold text-emerald-600">${pctDicairkanDariSetuju}%</span>
+                </div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Belum Dicairkan</div>
+                <div class="font-bold text-slate-800 mt-0.5">${formatRupiah(nomBelumDicairkan)}</div>
+                <div class="flex items-center gap-2 mt-1">
+                  <div class="flex-1 h-1 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-rose-500" style="width:${pctBelumCairDariSetuju}%"></div></div>
+                  <span class="text-[10px] font-bold text-rose-600">${pctBelumCairDariSetuju}%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card C: Sudah Dicairkan -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs relative overflow-hidden">
+            <i class="fa-solid fa-money-bill-wave text-5xl text-slate-100 absolute right-4 top-4"></i>
+            <div class="text-[11px] font-bold uppercase text-slate-500">Sudah Dicairkan (LPJ)</div>
+            <div class="text-xl font-extrabold text-emerald-600 mt-1">${formatRupiah(nomDicairkan)}</div>
+            <div class="text-[11px] text-slate-400 mt-1">${kegSelesaiLpj.length} kegiatan telah ber-LPJ</div>
+            <div class="grid grid-cols-2 gap-3 mt-4 pt-3 border-t border-slate-100 text-xs">
+              <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Sumber Dana RM</div>
+                <div class="font-bold text-slate-800 mt-0.5">${formatRupiah(cairRM)}</div>
+                <div class="flex items-center gap-2 mt-1">
+                  <div class="flex-1 h-1 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-indigo-500" style="width:${pctCairRM}%"></div></div>
+                  <span class="text-[10px] font-bold text-indigo-600">${pctCairRM}%</span>
+                </div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Sumber Dana BLU</div>
+                <div class="font-bold text-slate-800 mt-0.5">${formatRupiah(cairBLU)}</div>
+                <div class="flex items-center gap-2 mt-1">
+                  <div class="flex-1 h-1 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-sky-500" style="width:${pctCairBLU}%"></div></div>
+                  <span class="text-[10px] font-bold text-sky-600">${pctCairBLU}%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. FIVE MINI STATUS CARDS -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0"><i class="fa-solid fa-folder-open"></i></div>
+            <div><div class="text-[11px] text-slate-500 font-semibold">Total Kegiatan</div><div class="text-base font-extrabold text-slate-900">${totalKeg}</div></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><i class="fa-regular fa-clock"></i></div>
+            <div><div class="text-[11px] text-slate-500 font-semibold">Menunggu</div><div class="text-base font-extrabold text-amber-600">${kegMenunggu.length}</div></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-spinner"></i></div>
+            <div><div class="text-[11px] text-slate-500 font-semibold">Dalam Proses</div><div class="text-base font-extrabold text-indigo-600">${kegSedangProses.length}</div></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-circle-check"></i></div>
+            <div><div class="text-[11px] text-slate-500 font-semibold">Selesai (LPJ)</div><div class="text-base font-extrabold text-emerald-600">${kegSelesaiLpj.length}</div></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex items-center gap-3 col-span-2 sm:col-span-1">
+            <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-circle-xmark"></i></div>
+            <div><div class="text-[11px] text-slate-500 font-semibold">Ditolak</div><div class="text-base font-extrabold text-rose-600">${kegDitolak.length}</div></div>
+          </div>
+        </div>
+
+        <!-- 5. THREE CHARTS ROW -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <h3 class="text-xs font-bold text-slate-900 mb-3">Tren Pengajuan &amp; Serapan Anggaran</h3>
+            <div class="h-56">
+              <canvas id="rkkl-dash-trend-chart"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <h3 class="text-xs font-bold text-slate-900 mb-3">Distribusi Anggaran</h3>
+            <div class="h-56">
+              <canvas id="rkkl-dash-status-pie"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <h3 class="text-xs font-bold text-slate-900 mb-3">Distribusi Pagu per Akun</h3>
+            <div class="h-56">
+              <canvas id="rkkl-dash-account-doughnut"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. INFO BANNER -->
+        <div class="bg-sky-50/80 border border-sky-200/80 rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+          <div class="flex items-start sm:items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-clock-rotate-left text-sm"></i>
+            </div>
+            <div>
+              <div class="text-xs font-bold text-slate-900">Laporan Realisasi &amp; Waktu Proses Kegiatan</div>
+              <div class="text-[11px] text-slate-500">Pantau durasi berkas, verifikasi RAB, hingga realisasi kuitansi LPJ secara transparan dan akurat.</div>
+            </div>
+          </div>
+          <button onclick="AdmisiModules.keuangan.setTab('lra')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 transition cursor-pointer">
+            Lihat Laporan LRA &rarr;
+          </button>
+        </div>
+
+        <!-- 7. AKTIVITAS TERBARU TABLE -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-xs font-bold text-slate-900">Aktivitas Terbaru</h3>
+            <button onclick="AdmisiModules.keuangan.setTab('rab')" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer print:hidden">Lihat semuanya &rarr;</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] font-bold text-slate-400 uppercase">
+                  <th class="pb-2.5 pr-3">No. Pengajuan</th>
+                  <th class="pb-2.5 pr-3">Nama Kegiatan</th>
+                  <th class="pb-2.5 pr-3 text-right">Nominal RAB</th>
+                  <th class="pb-2.5 pr-3 text-right">Status</th>
+                  <th class="pb-2.5 text-right print:hidden">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${allKeg.slice(0, 6).map((k) => {
+                  const isLpj = k.status_approval === 'Disetujui' && Number(k.nominal_realisasi) > 0;
+                  const statusLabel = isLpj
+                    ? 'Disetujui untuk Pencairan'
+                    : k.status_approval === 'Disetujui'
+                      ? 'Disetujui untuk Dilaksanakan'
+                      : k.status_approval === 'Revisi / Ditolak'
+                        ? 'Dibatalkan'
+                        : k.status_approval;
+                  const dotColor = k.status_approval === 'Disetujui'
+                    ? 'bg-emerald-500'
+                    : k.status_approval === 'Revisi / Ditolak'
+                      ? 'bg-rose-500'
+                      : 'bg-amber-500';
+                  const pillCls = k.status_approval === 'Disetujui'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : k.status_approval === 'Revisi / Ditolak'
+                      ? 'bg-rose-50 text-rose-700'
+                      : 'bg-amber-50 text-amber-700';
+
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-3 pr-3 font-bold text-slate-700 whitespace-nowrap">${escapeHtml(k.nomor_pengajuan || k.id)}</td>
+                      <td class="py-3 pr-3 font-semibold text-slate-800">${escapeHtml(k.nama_kegiatan)}</td>
+                      <td class="py-3 pr-3 text-right font-bold text-slate-800 whitespace-nowrap">${formatRupiah(k.nominal_rab)}</td>
+                      <td class="py-3 pr-3 text-right whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${pillCls}">
+                          <span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span>
+                          ${escapeHtml(statusLabel)}
+                        </span>
+                      </td>
+                      <td class="py-3 text-right whitespace-nowrap print:hidden">
+                        <button onclick="AdmisiModules.keuangan.openKegiatanDetailModal('${k.id}')" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-[11px] font-semibold cursor-pointer">
+                          <i class="fa-regular fa-eye mr-1"></i>Detail
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  renderMasterTab() {
+    const db = window.AdmisiStore.getDB();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
+    const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+
+    return `
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <!-- Form Tambah Master RKKL -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit print:hidden">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">Tambah Pos Anggaran RKKL</h3>
+          <p class="text-xs text-slate-500 mb-4">Khusus peran Admin &amp; Keuangan.</p>
+          ${!roleCfg.canManageMasterRKKL ? `
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+              <i class="fa-solid fa-lock mr-1.5"></i>Peran <strong>${escapeHtml(roleCfg.label)}</strong> hanya dapat melihat Master RKKL. Ubah peran ke <strong>Admin</strong> atau <strong>Keuangan</strong> untuk menambah akun.
+            </div>
+          ` : `
+            <form onsubmit="AdmisiModules.keuangan.submitMaster(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Akun</label>
+                <input name="kode_akun" required placeholder="Contoh: 521219" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Akun Belanja</label>
+                <input name="nama_akun" required placeholder="Contoh: Belanja Sewa Venue Expo" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Program / Output</label>
+                  <input name="program_output" required placeholder="2132.BGC.001.052 (QR)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Sumber Dana</label>
+                  <input name="sumber_dana" value="BLU" required placeholder="BLU / BOPTN" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Pagu Awal (Rp)</label>
+                  <input name="pagu_awal" type="number" min="100000" required placeholder="25000000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tahun</label>
+                  <input name="tahun_anggaran" type="number" value="2027" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
+                <i class="fa-solid fa-plus mr-1.5"></i>Simpan Akun RKKL
+              </button>
+            </form>
+          `}
+        </div>
+
+        <!-- Tabel Master RKKL -->
+        <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <h3 class="text-sm font-bold text-slate-900 mb-4">Daftar Pagu &amp; Sisa Anggaran RKKL Real-Time</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                  <th class="pb-2.5 pr-3">Kode &amp; Akun</th>
+                  <th class="pb-2.5 pr-3 text-right">Pagu Awal</th>
+                  <th class="pb-2.5 pr-3 text-right">Komitmen RAB</th>
+                  <th class="pb-2.5 pr-3 text-right">Realisasi LPJ</th>
+                  <th class="pb-2.5 pr-3 text-right">Sisa Pagu</th>
+                  <th class="pb-2.5 text-right print:hidden">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${db.master_rkkl.map((r) => {
+                  const m = window.AdmisiStore.getRkklMetrics(r.id);
+                  const compCount = Array.isArray(r.detail_komponen) ? r.detail_komponen.length : 0;
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-3 pr-3">
+                        <div class="flex items-center gap-2">
+                          <span class="font-bold text-indigo-700">${escapeHtml(r.kode_akun)}</span>
+                          ${r.sumber_dana ? `<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-bold">${escapeHtml(r.sumber_dana)}</span>` : ''}
+                        </div>
+                        <div class="font-semibold text-slate-800">${escapeHtml(r.nama_akun)}</div>
+                        <div class="text-[11px] text-slate-400">${escapeHtml(r.program_output)} (${r.tahun_anggaran})</div>
+                        <button onclick="AdmisiModules.keuangan.openRkklDetail('${r.id}')" class="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer print:hidden">
+                          <i class="fa-solid fa-list-ul text-[10px]"></i>
+                          <span>${compCount > 0 ? `Kelola ${compCount} Komponen` : '+ Tambah Komponen'}</span>
+                        </button>
+                      </td>
+                      <td class="py-3 pr-3 text-right font-semibold text-slate-700 whitespace-nowrap">${formatRupiah(m.paguAwal)}</td>
+                      <td class="py-3 pr-3 text-right text-indigo-600 font-semibold whitespace-nowrap">${formatRupiah(m.komitmenRab)}</td>
+                      <td class="py-3 pr-3 text-right text-emerald-600 font-semibold whitespace-nowrap">${formatRupiah(m.realisasiLpj)}</td>
+                      <td class="py-3 pr-3 text-right font-extrabold whitespace-nowrap ${m.sisaPagu <= 0 ? 'text-rose-600' : 'text-slate-900'}">${formatRupiah(m.sisaPagu)}</td>
+                      <td class="py-3 text-right whitespace-nowrap print:hidden">
+                        ${roleCfg.canManageMasterRKKL ? `
+                          <button onclick="AdmisiModules.keuangan.openEditMasterModal('${r.id}')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer" title="Edit Akun &amp; Pagu">
+                            <i class="fa-solid fa-pen-to-square text-xs"></i>
+                          </button>
+                          <button onclick="AdmisiModules.keuangan.deleteMaster('${r.id}')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Hapus Akun">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                          </button>
+                        ` : `<span class="text-[11px] text-slate-300">-</span>`}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  getStatusDisplay(k) {
+    if (k.status_approval === 'Revisi / Ditolak') {
+      return { label: 'Dibatalkan', dot: 'bg-rose-500', pill: 'bg-rose-50 text-rose-700' };
+    }
+    if (k.status_approval === 'Menunggu Persetujuan') {
+      return { label: 'Menunggu Persetujuan', dot: 'bg-amber-500', pill: 'bg-amber-50 text-amber-700' };
+    }
+    if (k.fase === 'Selesai') {
+      return { label: 'Selesai', dot: 'bg-slate-700', pill: 'bg-slate-100 text-slate-700' };
+    }
+    if (Number(k.nominal_realisasi) > 0) {
+      return { label: 'Disetujui untuk Pencairan', dot: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-700' };
+    }
+    return { label: 'Disetujui untuk Dilaksanakan', dot: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-700' };
+  },
+
+  setRabFilter(key, val) {
+    this.rabFilters[key] = key === 'limit' ? Number(val) : val;
+    this.render();
+  },
+
+  renderRabTab() {
+    const db = window.AdmisiStore.getDB();
+    const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+    const f = this.rabFilters;
+
+    const filtered = db.kegiatan_rab.filter((k) => {
+      const q = f.q.toLowerCase();
+      const matchQ = !q ||
+        (k.nama_kegiatan || '').toLowerCase().includes(q) ||
+        (k.nomor_pengajuan || '').toLowerCase().includes(q) ||
+        (k.pic || '').toLowerCase().includes(q);
+      const matchFase = f.fase === 'Semua' || (k.fase || 'Pra-Kegiatan') === f.fase;
+      const stDisplay = this.getStatusDisplay(k).label;
+      const matchStatus = f.status === 'Semua' || stDisplay === f.status;
+      const matchRkkl = f.rkklId === 'Semua' || k.rkkl_id === f.rkklId;
+      return matchQ && matchFase && matchStatus && matchRkkl;
+    });
+
+    const visibleList = filtered.slice(0, f.limit || 10);
+
+    return `
+      <div class="space-y-4">
+        <!-- Header Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Kegiatan 2027</h3>
+            <p class="text-xs text-slate-500">Daftar pengajuan kegiatan &amp; RAB Pusat Admisi dan Promosi</p>
+          </div>
+          <div class="flex items-center gap-2 print:hidden">
+            <button onclick="AdmisiModules.keuangan.setTab('dashboard')" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-reply mr-1.5"></i>Kembali
+            </button>
+            <button onclick="AdmisiModules.keuangan.openNewKegiatanModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-plus mr-1.5"></i>Kegiatan Baru
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs print:hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <input type="text" value="${escapeHtml(f.q)}" oninput="AdmisiModules.keuangan.setRabFilter('q', this.value)" placeholder="Cari nama / nomor pengajuan..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <select onchange="AdmisiModules.keuangan.setRabFilter('fase', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              <option value="Semua" ${f.fase === 'Semua' ? 'selected' : ''}>- Semua Fase -</option>
+              ${['Pra-Kegiatan', 'Pelaksanaan', 'Pencairan / LPJ', 'Selesai', 'Dibatalkan'].map((opt) =>
+                `<option value="${opt}" ${f.fase === opt ? 'selected' : ''}>${opt}</option>`
+              ).join('')}
+            </select>
+            <select onchange="AdmisiModules.keuangan.setRabFilter('status', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              <option value="Semua" ${f.status === 'Semua' ? 'selected' : ''}>- Semua Status -</option>
+              ${['Menunggu Persetujuan', 'Disetujui untuk Dilaksanakan', 'Disetujui untuk Pencairan', 'Selesai', 'Dibatalkan'].map((opt) =>
+                `<option value="${opt}" ${f.status === opt ? 'selected' : ''}>${opt}</option>`
+              ).join('')}
+            </select>
+            <select onchange="AdmisiModules.keuangan.setRabFilter('rkklId', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              <option value="Semua" ${f.rkklId === 'Semua' ? 'selected' : ''}>- Semua Akun RKKL -</option>
+              ${db.master_rkkl.map((r) =>
+                `<option value="${r.id}" ${f.rkklId === r.id ? 'selected' : ''}>${escapeHtml(r.kode_akun)} - ${escapeHtml(r.nama_akun)}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </div>
+
+        <!-- Table Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex items-center justify-between gap-2 mb-4 print:hidden">
+            <div class="flex items-center gap-2 text-xs text-slate-500">
+              <span>Show</span>
+              <select onchange="AdmisiModules.keuangan.setRabFilter('limit', this.value)" class="px-2 py-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700">
+                ${[10, 25, 50].map((n) => `<option value="${n}" ${f.limit === n ? 'selected' : ''}>${n}</option>`).join('')}
+              </select>
+              <span>entries</span>
+            </div>
+            <div class="text-xs text-slate-400">Menampilkan ${visibleList.length} dari ${filtered.length} kegiatan</div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] font-bold text-slate-400 uppercase">
+                  <th class="pb-2.5 pr-3">Nomor Pengajuan</th>
+                  <th class="pb-2.5 pr-3">Tgl Pengajuan</th>
+                  <th class="pb-2.5 pr-3">Nama Kegiatan</th>
+                  <th class="pb-2.5 pr-3">Status</th>
+                  <th class="pb-2.5 text-right print:hidden">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${visibleList.length === 0 ? `
+                  <tr><td colspan="5" class="py-8 text-center text-slate-400">Tidak ada kegiatan yang sesuai filter.</td></tr>
+                ` : visibleList.map((k) => {
+                  const rkkl = db.master_rkkl.find((r) => r.id === k.rkkl_id);
+                  const st = this.getStatusDisplay(k);
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-3.5 pr-3 font-bold text-slate-700 whitespace-nowrap">${escapeHtml(k.nomor_pengajuan || k.id)}</td>
+                      <td class="py-3.5 pr-3 text-slate-600 whitespace-nowrap">${escapeHtml(k.tanggal_pelaksanaan)}</td>
+                      <td class="py-3.5 pr-3">
+                        <div class="font-bold text-slate-900 uppercase">${escapeHtml(k.nama_kegiatan)}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">
+                          <span class="font-semibold text-indigo-600">${rkkl ? escapeHtml(rkkl.kode_akun) : '-'}</span> &bull; PIC: ${escapeHtml(k.pic)} &bull; RAB: <span class="font-bold text-slate-700">${formatRupiah(k.nominal_rab)}</span>
+                        </div>
+                      </td>
+                      <td class="py-3.5 pr-3 whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${st.pill}">
+                          <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>
+                          ${escapeHtml(st.label)}
+                        </span>
+                      </td>
+                      <td class="py-3.5 text-right whitespace-nowrap print:hidden">
+                        <button onclick="AdmisiModules.keuangan.openKegiatanDetailModal('${k.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer">
+                          <i class="fa-regular fa-eye mr-1"></i>Detail
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  openNewKegiatanModal() {
+    const db = window.AdmisiStore.getDB();
+    const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+    const unit = db.unit_settings || {};
+    const picSuggestions = [...(unit.operator || []), ...(unit.penanggung_jawab || [])];
+
+    const body = `
+      <form onsubmit="AdmisiModules.keuangan.submitRab(event)" class="space-y-3">
+        <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 text-[11px] text-indigo-700">
+          <i class="fa-solid fa-shield-check mr-1"></i>Sistem otomatis menolak apabila nominal RAB melebihi <strong>Sisa Pagu</strong> akun RKKL yang dipilih.
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Pos Anggaran RKKL</label>
+          <select name="rkkl_id" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            ${db.master_rkkl.map((r) => {
+              const m = window.AdmisiStore.getRkklMetrics(r.id);
+              return `<option value="${r.id}">${escapeHtml(r.kode_akun)} - ${escapeHtml(r.nama_akun)} (Sisa: ${formatRupiah(m.sisaPagu)})</option>`;
+            }).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kegiatan</label>
+          <input name="nama_kegiatan" required placeholder="Contoh: Kegiatan Sosialisasi PMB Wilayah Jawa Barat" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tgl Pelaksanaan / Pengajuan</label>
+            <input name="tanggal_pelaksanaan" type="date" value="2027-02-15" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">PIC Kegiatan</label>
+            <input name="pic" list="pic-suggestions" required placeholder="Nama PIC" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <datalist id="pic-suggestions">
+              ${picSuggestions.map((p) => `<option value="${escapeHtml(p)}">`).join('')}
+            </datalist>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Rincian RAB</label>
+          <textarea name="rincian_rab" rows="2" required placeholder="Detail item kebutuhan anggaran..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nominal RAB (Rp)</label>
+          <input name="nominal_rab" type="number" min="10000" required placeholder="8500000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+            <i class="fa-solid fa-paper-plane mr-1.5"></i>Ajukan Kegiatan &amp; RAB
+          </button>
+        </div>
+      </form>
+    `;
+    window.AdmisiApp.openModal('Ajukan Kegiatan & RAB Baru', body);
+  },
+
+  openKegiatanDetailModal(id) {
+    const db = window.AdmisiStore.getDB();
+    const k = db.kegiatan_rab.find((x) => x.id === id);
+    if (!k) return;
+    const rkkl = db.master_rkkl.find((r) => r.id === k.rkkl_id);
+    const roleCfg = window.AdmisiStore.getRoleConfig();
+    const st = this.getStatusDisplay(k);
+    const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+
+    const body = `
+      <div class="space-y-4 text-xs">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-bold text-indigo-700">${escapeHtml(k.nomor_pengajuan || k.id)}</div>
+            <div class="text-sm font-extrabold text-slate-900 mt-0.5">${escapeHtml(k.nama_kegiatan)}</div>
+          </div>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${st.pill}">
+            <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>
+            ${escapeHtml(st.label)}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl border border-slate-200">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Akun RKKL</div>
+            <div class="font-bold text-slate-800 mt-0.5">${rkkl ? `${escapeHtml(rkkl.kode_akun)} - ${escapeHtml(rkkl.nama_akun)}` : '-'}</div>
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Tanggal &amp; PIC</div>
+            <div class="font-bold text-slate-800 mt-0.5">${escapeHtml(k.tanggal_pelaksanaan)} &bull; ${escapeHtml(k.pic)}</div>
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Nominal RAB</div>
+            <div class="text-sm font-extrabold text-indigo-700 mt-0.5">${formatRupiah(k.nominal_rab)}</div>
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Realisasi LPJ</div>
+            <div class="text-sm font-extrabold text-emerald-600 mt-0.5">${formatRupiah(k.nominal_realisasi)}</div>
+            ${k.nomor_kuitansi_lpj ? `<div class="text-[10px] text-slate-400">${escapeHtml(k.nomor_kuitansi_lpj)}</div>` : ''}
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl border border-slate-200">
+          <div class="text-[10px] font-bold uppercase text-slate-400 mb-1">Rincian RAB</div>
+          <div class="text-slate-700">${escapeHtml(k.rincian_rab)}</div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div class="flex items-center gap-2">
+            ${k.status_approval === 'Menunggu Persetujuan' && roleCfg.canApproveRAB ? `
+              <button onclick="AdmisiApp.closeModal(); AdmisiModules.keuangan.approve('${k.id}', 'Disetujui')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-check mr-1"></i>Setujui
+              </button>
+              <button onclick="AdmisiApp.closeModal(); AdmisiModules.keuangan.approve('${k.id}', 'Revisi / Ditolak')" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-xmark mr-1"></i>Tolak
+              </button>
+            ` : ''}
+            ${k.status_approval === 'Disetujui' && roleCfg.canRecordLPJ ? `
+              <button onclick="AdmisiApp.closeModal(); AdmisiModules.keuangan.setTab('lra');" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-receipt mr-1"></i>Catat / Update LPJ
+              </button>
+            ` : ''}
+          </div>
+          <button onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Tutup</button>
+        </div>
+      </div>
+    `;
+    window.AdmisiApp.openModal('Detail Kegiatan & Pengajuan RAB', body);
+  },
+
+  renderLraTab() {
+    const db = window.AdmisiStore.getDB();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
+    const approvedList = db.kegiatan_rab.filter((k) => k.status_approval === 'Disetujui');
+    const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+
+    return `
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <!-- Form Pencatatan LPJ -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit print:hidden">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">Catat Realisasi &amp; Kuitansi LPJ</h3>
+          <p class="text-xs text-slate-500 mb-4">Pilih kegiatan yang telah disetujui untuk mencatat realisasi aktual.</p>
+          ${!roleCfg.canRecordLPJ ? `
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+              Peran <strong>${escapeHtml(roleCfg.label)}</strong> hanya memiliki akses baca pada form input LPJ.
+            </div>
+          ` : `
+            <form onsubmit="AdmisiModules.keuangan.submitLpj(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kegiatan Disetujui</label>
+                <select name="kegiatan_id" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  ${approvedList.map((k) => `
+                    <option value="${k.id}">${escapeHtml(k.nama_kegiatan)} (RAB: ${formatRupiah(k.nominal_rab)})</option>
+                  `).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nominal Realisasi Aktual (Rp)</label>
+                <input name="nominal_realisasi" type="number" min="0" required placeholder="17500000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Kuitansi LPJ</label>
+                <input name="nomor_kuitansi_lpj" required placeholder="LPJ/ADM/2026/004" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
+                <i class="fa-solid fa-receipt mr-1.5"></i>Simpan Realisasi LPJ
+              </button>
+            </form>
+          `}
+        </div>
+
+        <!-- Tabel LRA -->
+        <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <h3 class="text-sm font-bold text-slate-900 mb-4">Laporan Realisasi Anggaran (LRA)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                  <th class="pb-2.5 pr-3">Kegiatan &amp; No. LPJ</th>
+                  <th class="pb-2.5 pr-3 text-right">RAB</th>
+                  <th class="pb-2.5 pr-3 text-right">Realisasi</th>
+                  <th class="pb-2.5 pr-3 text-right">Varians</th>
+                  <th class="pb-2.5 text-right">Serapan</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${approvedList.map((k) => {
+                  const real = Number(k.nominal_realisasi) || 0;
+                  const varians = k.nominal_rab - real;
+                  const pct = k.nominal_rab > 0 ? Math.round((real / k.nominal_rab) * 100) : 0;
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-3 pr-3">
+                        <div class="font-bold text-slate-900">${escapeHtml(k.nama_kegiatan)}</div>
+                        <div class="text-[11px] text-slate-500">${k.nomor_kuitansi_lpj ? escapeHtml(k.nomor_kuitansi_lpj) : '<span class="text-amber-600">Belum ada kuitansi LPJ</span>'}</div>
+                      </td>
+                      <td class="py-3 pr-3 text-right font-semibold text-slate-700 whitespace-nowrap">${formatRupiah(k.nominal_rab)}</td>
+                      <td class="py-3 pr-3 text-right font-bold text-emerald-600 whitespace-nowrap">${formatRupiah(real)}</td>
+                      <td class="py-3 pr-3 text-right font-semibold ${varians >= 0 ? 'text-slate-600' : 'text-rose-600'} whitespace-nowrap">${formatRupiah(varians)}</td>
+                      <td class="py-3 text-right font-bold text-indigo-600 whitespace-nowrap">${pct}%</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  submitMaster(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    window.AdmisiStore.addMasterRkkl(Object.fromEntries(fd.entries()));
+    window.AdmisiApp.toast('Akun RKKL baru berhasil ditambahkan.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  submitRab(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = window.AdmisiStore.addKegiatanRAB(Object.fromEntries(fd.entries()));
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Pengajuan kegiatan & RAB berhasil dikirim.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  approve(id, status) {
+    const res = window.AdmisiStore.updateKegiatanStatus(id, status);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast(`Status pengajuan diubah menjadi ${status}.`, 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  submitLpj(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = window.AdmisiStore.recordLPJ(
+      fd.get('kegiatan_id'),
+      fd.get('nominal_realisasi'),
+      fd.get('nomor_kuitansi_lpj')
+    );
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Realisasi LPJ berhasil dicatat.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  openEditMasterModal(id) {
+    const db = window.AdmisiStore.getDB();
+    const r = db.master_rkkl.find((x) => x.id === id);
+    if (!r) return;
+    const { escapeHtml } = window.AdmisiUtils;
+
+    const body = `
+      <form onsubmit="AdmisiModules.keuangan.submitEditMaster(event, '${r.id}')" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Akun</label>
+            <input name="kode_akun" value="${escapeHtml(r.kode_akun)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Sumber Dana</label>
+            <input name="sumber_dana" value="${escapeHtml(r.sumber_dana || 'BLU')}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Akun Belanja</label>
+          <input name="nama_akun" value="${escapeHtml(r.nama_akun)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Program / Output</label>
+          <input name="program_output" value="${escapeHtml(r.program_output)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Pagu Awal (Rp)</label>
+            <input name="pagu_awal" type="number" min="0" value="${Number(r.pagu_awal) || 0}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tahun Anggaran</label>
+            <input name="tahun_anggaran" type="number" value="${Number(r.tahun_anggaran) || 2027}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Simpan Perubahan</button>
+        </div>
+      </form>
+    `;
+    window.AdmisiApp.openModal(`Edit Akun RKKL ${r.kode_akun}`, body);
+  },
+
+  submitEditMaster(e, id) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = window.AdmisiStore.updateMasterRkkl(id, Object.fromEntries(fd.entries()));
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Akun RKKL berhasil diperbarui.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  deleteMaster(id) {
+    if (!confirm('Hapus akun RKKL ini?')) return;
+    const res = window.AdmisiStore.deleteMasterRkkl(id);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Akun RKKL dihapus.', 'info');
+    window.AdmisiApp.refreshAll();
+  },
+
+  openRkklDetail(id) {
+    const db = window.AdmisiStore.getDB();
+    const rkkl = db.master_rkkl.find((r) => r.id === id);
+    if (!rkkl) return;
+    const roleCfg = window.AdmisiStore.getRoleConfig();
+    const canEdit = roleCfg.canManageMasterRKKL;
+    const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+    const items = rkkl.detail_komponen || [];
+
+    const rowTemplate = (c = { item: '', volume: '', harga_satuan: 0, jumlah: 0 }) => `
+      <tr class="rkkl-comp-row border-b border-slate-100">
+        <td class="py-1.5 pr-2">
+          <input type="text" data-field="item" value="${escapeHtml(c.item)}" ${canEdit ? '' : 'readonly'} placeholder="Nama komponen..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </td>
+        <td class="py-1.5 pr-2 w-24">
+          <input type="text" data-field="volume" value="${escapeHtml(c.volume)}" ${canEdit ? '' : 'readonly'} placeholder="1 THN" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </td>
+        <td class="py-1.5 pr-2 w-32">
+          <input type="number" min="0" data-field="harga_satuan" value="${Number(c.harga_satuan) || 0}" ${canEdit ? '' : 'readonly'} class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-right focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </td>
+        <td class="py-1.5 pr-2 w-32">
+          <input type="number" min="0" data-field="jumlah" value="${Number(c.jumlah) || 0}" ${canEdit ? '' : 'readonly'} oninput="AdmisiModules.keuangan.recalcComponentTotal()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-right font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </td>
+        ${canEdit ? `
+          <td class="py-1.5 text-center w-8">
+            <button type="button" onclick="this.closest('tr').remove(); AdmisiModules.keuangan.recalcComponentTotal();" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer" title="Hapus Baris">
+              <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+          </td>
+        ` : ''}
+      </tr>
+    `;
+
+    const body = `
+      <div class="space-y-3">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-indigo-700">${escapeHtml(rkkl.kode_akun)} &mdash; ${escapeHtml(rkkl.nama_akun)}</div>
+            <div class="text-slate-500 mt-0.5">${escapeHtml(rkkl.program_output)}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-[11px] text-slate-400">Total Komponen</div>
+            <div id="rkkl-comp-total" class="text-sm font-extrabold text-emerald-600">${formatRupiah(rkkl.pagu_awal)}</div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                <th class="pb-2 pr-2">Rincian Item</th>
+                <th class="pb-2 pr-2">Volume</th>
+                <th class="pb-2 pr-2 text-right">Harga Satuan</th>
+                <th class="pb-2 pr-2 text-right">Jumlah Biaya</th>
+                ${canEdit ? '<th class="pb-2"></th>' : ''}
+              </tr>
+            </thead>
+            <tbody id="rkkl-comp-tbody">
+              ${items.length > 0 ? items.map((c) => rowTemplate(c)).join('') : (canEdit ? rowTemplate() : '<tr><td colspan="4" class="py-4 text-center text-slate-400">Belum ada komponen.</td></tr>')}
+            </tbody>
+          </table>
+        </div>
+
+        ${canEdit ? `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="AdmisiModules.keuangan.addComponentRow()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-plus mr-1"></i>Tambah Baris
+              </button>
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                <input id="rkkl-sync-pagu" type="checkbox" checked class="rounded border-slate-300 text-indigo-600" />
+                <span>Sinkronkan Pagu Akun</span>
+              </label>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Tutup</button>
+              <button type="button" onclick="AdmisiModules.keuangan.saveComponents('${rkkl.id}')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Simpan Komponen</button>
+            </div>
+          </div>
+        ` : `
+          <div class="flex justify-end pt-2">
+            <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Tutup</button>
+          </div>
+        `}
+      </div>
+    `;
+    window.AdmisiApp.openModal(`Komponen RKKL ${rkkl.kode_akun}`, body);
+    this.recalcComponentTotal();
+  },
+
+  addComponentRow() {
+    const tbody = document.getElementById('rkkl-comp-tbody');
+    if (!tbody) return;
+    const tr = document.createElement('tr');
+    tr.className = 'rkkl-comp-row border-b border-slate-100';
+    tr.innerHTML = `
+      <td class="py-1.5 pr-2"><input type="text" data-field="item" placeholder="Nama komponen..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" /></td>
+      <td class="py-1.5 pr-2 w-24"><input type="text" data-field="volume" placeholder="1 UNIT" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" /></td>
+      <td class="py-1.5 pr-2 w-32"><input type="number" min="0" data-field="harga_satuan" value="0" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-right focus:outline-none focus:ring-2 focus:ring-indigo-500" /></td>
+      <td class="py-1.5 pr-2 w-32"><input type="number" min="0" data-field="jumlah" value="0" oninput="AdmisiModules.keuangan.recalcComponentTotal()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-right font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" /></td>
+      <td class="py-1.5 text-center w-8"><button type="button" onclick="this.closest('tr').remove(); AdmisiModules.keuangan.recalcComponentTotal();" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"><i class="fa-solid fa-xmark text-xs"></i></button></td>
+    `;
+    tbody.appendChild(tr);
+  },
+
+  recalcComponentTotal() {
+    const rows = document.querySelectorAll('#rkkl-comp-tbody .rkkl-comp-row');
+    let total = 0;
+    rows.forEach((tr) => {
+      const val = Number(tr.querySelector('[data-field="jumlah"]')?.value) || 0;
+      total += val;
+    });
+    const el = document.getElementById('rkkl-comp-total');
+    if (el) el.textContent = window.AdmisiUtils.formatRupiah(total);
+  },
+
+  saveComponents(id) {
+    const rows = document.querySelectorAll('#rkkl-comp-tbody .rkkl-comp-row');
+    const components = [];
+    rows.forEach((tr) => {
+      components.push({
+        item: tr.querySelector('[data-field="item"]')?.value || '',
+        volume: tr.querySelector('[data-field="volume"]')?.value || '',
+        harga_satuan: tr.querySelector('[data-field="harga_satuan"]')?.value || 0,
+        jumlah: tr.querySelector('[data-field="jumlah"]')?.value || 0
+      });
+    });
+    const syncPagu = document.getElementById('rkkl-sync-pagu')?.checked ?? true;
+    const res = window.AdmisiStore.saveRkklComponents(id, components, syncPagu);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Komponen RKKL berhasil disimpan.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  exportLRA() {
+    const db = window.AdmisiStore.getDB();
+    const headers = ['Kode Akun', 'Nama Kegiatan', 'PIC', 'Tanggal', 'Status Approval', 'Nominal RAB', 'Realisasi LPJ', 'Varians', 'No Kuitansi LPJ'];
+    const rows = db.kegiatan_rab.map((k) => {
+      const rkkl = db.master_rkkl.find((r) => r.id === k.rkkl_id);
+      const real = Number(k.nominal_realisasi) || 0;
+      return [
+        rkkl ? rkkl.kode_akun : '-',
+        k.nama_kegiatan,
+        k.pic,
+        k.tanggal_pelaksanaan,
+        k.status_approval,
+        k.nominal_rab,
+        real,
+        k.nominal_rab - real,
+        k.nomor_kuitansi_lpj || '-'
+      ];
+    });
+    window.AdmisiUtils.exportCSV('Laporan_Realisasi_Anggaran_RKKL.csv', headers, rows);
+    window.AdmisiApp.toast('File Laporan_Realisasi_Anggaran_RKKL.csv berhasil diunduh.', 'success');
+  }
+};

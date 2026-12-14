@@ -1,0 +1,235 @@
+window.AdmisiModules = window.AdmisiModules || {};
+
+window.AdmisiModules.pengunjung = {
+  STATUS_LIST: ['Baru Konsultasi', 'Perlu Follow-up', 'Ambil Formulir', 'Sudah Mendaftar'],
+
+  statusBadge(status) {
+    const map = {
+      'Sudah Mendaftar': 'bg-emerald-50 text-emerald-700',
+      'Ambil Formulir': 'bg-indigo-50 text-indigo-700',
+      'Perlu Follow-up': 'bg-amber-50 text-amber-700',
+      'Baru Konsultasi': 'bg-slate-100 text-slate-700'
+    };
+    const cls = map[status] || 'bg-slate-100 text-slate-700';
+    return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${cls}">${window.AdmisiUtils.escapeHtml(status)}</span>`;
+  },
+
+  getTopField(list, field) {
+    if (!list.length) return '-';
+    const counts = {};
+    list.forEach((x) => {
+      const k = x[field] || '-';
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+  },
+
+  render() {
+    const db = window.AdmisiStore.getDB();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
+    const visitors = db.pengunjung_admisi;
+    const total = visitors.length;
+    const followUp = visitors.filter((v) => v.status_prospek === 'Perlu Follow-up').length;
+    const converted = visitors.filter((v) => v.status_prospek === 'Sudah Mendaftar').length;
+    const convRate = total > 0 ? Math.round((converted / total) * 100) : 0;
+    const topSchool = this.getTopField(visitors, 'asal_sekolah');
+    const topSource = this.getTopField(visitors, 'sumber_informasi');
+    const { escapeHtml, formatWaLink } = window.AdmisiUtils;
+
+    const html = `
+      <div class="space-y-6">
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Total Kunjungan</div>
+            <div class="text-xl font-extrabold text-slate-900 mt-1">${total}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Perlu Follow-up</div>
+            <div class="text-xl font-extrabold text-amber-600 mt-1">${followUp}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Sudah Mendaftar</div>
+            <div class="text-xl font-extrabold text-emerald-600 mt-1">${converted}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Rasio Konversi</div>
+            <div class="text-xl font-extrabold text-indigo-600 mt-1">${convRate}%</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Sekolah Terbanyak</div>
+            <div class="text-xs font-extrabold text-slate-800 mt-1.5 truncate" title="${escapeHtml(topSchool)}">${escapeHtml(topSchool)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Sumber Utama</div>
+            <div class="text-xs font-extrabold text-indigo-700 mt-1.5 truncate">${escapeHtml(topSource)}</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Form Quick Check-in -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit print:hidden">
+            <h3 class="text-sm font-bold text-slate-900 mb-1">Quick Check-in Buku Tamu Digital</h3>
+            <p class="text-xs text-slate-500 mb-4">Catat pengunjung meja layanan admisi &amp; prospek pendaftar.</p>
+            <form onsubmit="AdmisiModules.pengunjung.submit(event)" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
+                  <input name="tanggal_kunjungan" type="date" value="2026-12-14" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp</label>
+                  <input name="nomor_wa" required placeholder="081234567890" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+                <input name="nama_lengkap" required placeholder="Nama pengunjung..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+                  <select name="kategori" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                    <option>Calon Mahasiswa/Siswa</option>
+                    <option>Orang Tua/Wali</option>
+                    <option>Guru/Sekolah</option>
+                    <option>Umum</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Sumber Info</label>
+                  <select name="sumber_informasi" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                    <option>Instagram</option>
+                    <option>TikTok</option>
+                    <option>Website</option>
+                    <option>Roadshow Sekolah</option>
+                    <option>Teman/Keluarga</option>
+                    <option>Spanduk</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Asal Sekolah</label>
+                  <input name="asal_sekolah" required placeholder="SMAN 1 Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Kota</label>
+                  <input name="kota" required placeholder="Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Keperluan</label>
+                  <select name="keperluan" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                    <option>Konsultasi Prodi</option>
+                    <option>Info Biaya &amp; Beasiswa</option>
+                    <option>Ambil Formulir</option>
+                    <option>Campus Tour</option>
+                    <option>Kerja Sama</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Status Prospek</label>
+                  <select name="status_prospek" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                    ${this.STATUS_LIST.map((st) => `<option>${st}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Petugas PIC</label>
+                <input name="petugas_pic" value="Rina Marlina" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Konsultasi</label>
+                <textarea name="catatan_konsultasi" rows="2" placeholder="Minat prodi, pertanyaan beasiswa..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"></textarea>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
+                <i class="fa-solid fa-user-check mr-1.5"></i>Check-in Pengunjung
+              </button>
+            </form>
+          </div>
+
+          <!-- Tabel Daftar Pengunjung -->
+          <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <h3 class="text-sm font-bold text-slate-900">Daftar Pengunjung &amp; Mini-CRM Prospek</h3>
+              <button onclick="AdmisiModules.pengunjung.exportCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer print:hidden">
+                <i class="fa-solid fa-file-csv"></i>
+                <span>Ekspor CSV</span>
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                    <th class="pb-2.5 pr-3">Pengunjung &amp; Asal</th>
+                    <th class="pb-2.5 pr-3">Keperluan &amp; Sumber</th>
+                    <th class="pb-2.5 pr-3">Status Prospek</th>
+                    <th class="pb-2.5 text-right print:hidden">Follow-up</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-xs">
+                  ${visitors.map((v) => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-3 pr-3">
+                        <div class="font-bold text-slate-900">${escapeHtml(v.nama_lengkap)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(v.kategori)} &bull; ${escapeHtml(v.asal_sekolah)} (${escapeHtml(v.kota)})</div>
+                        <div class="text-[11px] text-slate-400">${escapeHtml(v.tanggal_kunjungan)} &bull; PIC: ${escapeHtml(v.petugas_pic)}</div>
+                      </td>
+                      <td class="py-3 pr-3">
+                        <div class="font-semibold text-slate-800">${escapeHtml(v.keperluan)}</div>
+                        <div class="text-[11px] text-indigo-600 font-medium">Sumber: ${escapeHtml(v.sumber_informasi)}</div>
+                        ${v.catatan_konsultasi ? `<div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(v.catatan_konsultasi)}</div>` : ''}
+                      </td>
+                      <td class="py-3 pr-3 whitespace-nowrap">
+                        ${roleCfg.canEdit ? `
+                          <select onchange="AdmisiModules.pengunjung.changeStatus('${v.id}', this.value)" class="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-bold bg-white cursor-pointer">
+                            ${this.STATUS_LIST.map((st) => `<option value="${st}" ${v.status_prospek === st ? 'selected' : ''}>${st}</option>`).join('')}
+                          </select>
+                        ` : this.statusBadge(v.status_prospek)}
+                      </td>
+                      <td class="py-3 text-right whitespace-nowrap print:hidden">
+                        <a href="${formatWaLink(v.nomor_wa, v.nama_lengkap, v.keperluan)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold transition">
+                          <i class="fa-brands fa-whatsapp text-sm"></i>
+                          <span>WhatsApp</span>
+                        </a>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('main-content').innerHTML = html;
+  },
+
+  submit(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    window.AdmisiStore.addPengunjung(Object.fromEntries(fd.entries()));
+    window.AdmisiApp.toast('Data pengunjung berhasil dicatat.', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  changeStatus(id, status) {
+    window.AdmisiStore.updateStatusProspek(id, status);
+    window.AdmisiApp.toast(`Status prospek diubah menjadi "${status}".`, 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  exportCSV() {
+    const db = window.AdmisiStore.getDB();
+    const headers = ['Tanggal', 'Nama Lengkap', 'No WA', 'Kategori', 'Asal Sekolah', 'Kota', 'Keperluan', 'Sumber Info', 'PIC', 'Status Prospek', 'Catatan'];
+    const rows = db.pengunjung_admisi.map((v) => [
+      v.tanggal_kunjungan, v.nama_lengkap, v.nomor_wa, v.kategori, v.asal_sekolah, v.kota, v.keperluan, v.sumber_informasi, v.petugas_pic, v.status_prospek, v.catatan_konsultasi
+    ]);
+    window.AdmisiUtils.exportCSV('Laporan_Pengunjung_Admisi.csv', headers, rows);
+    window.AdmisiApp.toast('File Laporan_Pengunjung_Admisi.csv berhasil diunduh.', 'success');
+  }
+};
