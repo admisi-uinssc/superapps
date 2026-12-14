@@ -255,13 +255,11 @@ window.AdmisiApp = (function () {
     }
 
     const nameEl = document.getElementById('sidebar-role-name');
-    const descEl = document.getElementById('sidebar-role-desc');
     const avatarEl = document.getElementById('sidebar-role-avatar');
     const printRole = document.getElementById('print-role');
     const printDate = document.getElementById('print-date');
 
     if (nameEl) nameEl.textContent = session ? session.name : cfg.label;
-    if (descEl) descEl.textContent = cfg.desc;
     if (avatarEl) {
       avatarEl.className = `w-8 h-8 rounded-lg ${cfg.color} flex items-center justify-center font-bold text-xs shrink-0`;
       avatarEl.innerHTML = `<i class="fa-solid ${cfg.icon}"></i>`;
