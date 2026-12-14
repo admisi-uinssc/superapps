@@ -1,0 +1,24 @@
+{
+  "name": "Admisi Superapps — UINSSC",
+  "short_name": "Admisi UINSSC",
+  "description": "Control Tower & Operational Hub Pusat Admisi dan Promosi UIN Siber Syekh Nurjati Cirebon",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#042417",
+  "theme_color": "#065232",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "assets/img/logo-admisi.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/img/logo-admisi.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

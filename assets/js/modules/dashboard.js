@@ -32,6 +32,15 @@ window.AdmisiModules.dashboard = {
     const pmb26Total = pmb26Span + pmb26Um + pmb26Man;
     const pmb27Total = sumJalurDaftar(pmb27, 'span') + sumJalurDaftar(pmb27, 'um') + sumJalurDaftar(pmb27, 'mandiri');
 
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayDate = new Date(todayStr + 'T00:00:00');
+    const upcomingJadwal = (db.jadwal_sosialisasi || []).filter((j) => {
+      if (j.status === 'Selesai' || !j.tanggal) return false;
+      const target = new Date(j.tanggal + 'T00:00:00');
+      const diffDays = Math.round((target - todayDate) / 86400000);
+      return diffDays >= 0 && diffDays <= 3;
+    }).sort((a, b) => (a.tanggal || '').localeCompare(b.tanggal || ''));
+
     const html = `
       <div class="space-y-6">
         <!-- Welcome Banner -->
@@ -53,6 +62,27 @@ window.AdmisiModules.dashboard = {
             </button>
           </div>
         </div>
+
+        ${upcomingJadwal.length > 0 ? `
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-bell"></i>
+              </div>
+              <div>
+                <div class="text-xs font-extrabold text-amber-900">Pengingat Jadwal Sosialisasi / Promosi (H-3 s.d. Hari-H)</div>
+                <div class="text-[11px] text-amber-800 mt-1 space-y-0.5">
+                  ${upcomingJadwal.slice(0, 3).map((j) => `
+                    <div>&bull; <strong>${escapeHtml(j.tanggal)}</strong> (${escapeHtml(j.waktu || '-')}) — <strong>${escapeHtml(j.judul)}</strong> di ${escapeHtml(j.lokasi || '-')} (PIC: ${escapeHtml(j.pic || '-')})</div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+            <button onclick="AdmisiApp.navigate('promosi'); AdmisiModules.promosi.setTab('jadwal');" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 cursor-pointer">
+              Lihat Jadwal &rarr;
+            </button>
+          </div>
+        ` : ''}
 
         <!-- 4 Main KPI Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

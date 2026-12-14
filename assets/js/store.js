@@ -1085,7 +1085,10 @@ window.AdmisiStore = (function () {
       spi: Array.isArray(payload.spi) ? payload.spi : db.unit_settings.spi,
       operator: Array.isArray(payload.operator) ? payload.operator : db.unit_settings.operator,
       penanggung_jawab: Array.isArray(payload.penanggung_jawab) ? payload.penanggung_jawab : db.unit_settings.penanggung_jawab,
-      gdrive_webhook_url: (payload.gdrive_webhook_url !== undefined ? String(payload.gdrive_webhook_url) : (db.unit_settings.gdrive_webhook_url || '')).trim()
+      gdrive_webhook_url: (payload.gdrive_webhook_url !== undefined ? String(payload.gdrive_webhook_url) : (db.unit_settings.gdrive_webhook_url || '')).trim(),
+      ttd_jabatan: (payload.ttd_jabatan !== undefined ? String(payload.ttd_jabatan) : (db.unit_settings.ttd_jabatan || 'Kepala Pusat Admisi dan Promosi')).trim(),
+      ttd_nip: (payload.ttd_nip !== undefined ? String(payload.ttd_nip) : (db.unit_settings.ttd_nip || '')).trim(),
+      ttd_image_data: payload.ttd_image_data !== undefined ? payload.ttd_image_data : (db.unit_settings.ttd_image_data || '')
     };
     pushNotification('Pengaturan Unit Disimpan', `Profil & personel ${db.unit_settings.nama_unit} diperbarui.`, 'pengaturan');
     save();

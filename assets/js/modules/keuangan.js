@@ -337,6 +337,32 @@ window.AdmisiModules.keuangan = {
           </div>
         </div>
 
+        <!-- 4B. REKAP PROGRES TRACKING PENGAJUAN BERKAS -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-xs font-bold text-slate-800">Rekap Progres Tracking Pengajuan Berkas</h3>
+              <p class="text-[11px] text-slate-400">Klik tahap untuk melihat daftar pengajuan berkas pada tahap tersebut</p>
+            </div>
+            <button onclick="AdmisiModules.keuangan.setRabFilter('tracking', 'Semua'); AdmisiModules.keuangan.setTab('rab');" class="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer">Lihat Semua &rarr;</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            ${this.TRACKING_STAGES.map((stage) => {
+              const count = allKeg.filter((k) => this.getTrackingDisplay(k).label === stage).length;
+              const tr = this.getTrackingDisplay({ status_berkas: stage });
+              return `
+                <button type="button" onclick="AdmisiModules.keuangan.rabFilters.tracking = '${stage}'; AdmisiModules.keuangan.setTab('rab');" class="text-left p-3 rounded-xl border hover:shadow-xs transition cursor-pointer ${tr.badge}">
+                  <div class="flex items-center justify-between gap-1">
+                    <i class="fa-solid ${tr.icon} text-xs"></i>
+                    <span class="text-base font-extrabold">${count}</span>
+                  </div>
+                  <div class="text-[10px] font-bold mt-1.5 leading-tight">${escapeHtml(stage)}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
         <!-- 5. THREE CHARTS ROW -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">

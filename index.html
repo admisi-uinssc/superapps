@@ -10,6 +10,7 @@
   <title>Admisi Superapps — Control Tower & Operational Hub</title>
   <link rel="icon" type="image/png" href="assets/img/logo-admisi.png" />
   <link rel="apple-touch-icon" href="assets/img/logo-admisi.png" />
+  <link rel="manifest" href="manifest.json" />
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -404,5 +405,12 @@
   <script src="assets/js/modules/users.js"></script>
   <script src="assets/js/modules/audit.js"></script>
   <script src="assets/js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>

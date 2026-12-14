@@ -1094,6 +1094,7 @@ window.AdmisiModules.pmb = {
             </tr>
           </tbody>
         </table>
+        ${window.AdmisiUtils.buildPrintSignatureHtml()}
         <script>window.onload = () => { window.print(); };</script>
       </body>
       </html>
@@ -1260,6 +1261,7 @@ window.AdmisiModules.pmb = {
             }).join('')}
           </tbody>
         </table>
+        ${window.AdmisiUtils.buildPrintSignatureHtml()}
         <script>window.onload = () => { window.print(); };</script>
       </body>
       </html>

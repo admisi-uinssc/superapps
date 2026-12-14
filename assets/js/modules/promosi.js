@@ -391,7 +391,7 @@ window.AdmisiModules.promosi = {
           @media print { body { margin: 10px; } }
         </style>
       </head>
-      <body>${content}</body>
+      <body>${content}${window.AdmisiUtils.buildPrintSignatureHtml()}</body>
       </html>
     `);
     w.document.close();

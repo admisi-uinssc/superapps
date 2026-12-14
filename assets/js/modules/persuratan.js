@@ -813,7 +813,7 @@ window.AdmisiModules.persuratan = {
           @media print { body { margin: 12px; } }
         </style>
       </head>
-      <body>${content}</body>
+      <body>${content}${window.AdmisiUtils.buildPrintSignatureHtml()}</body>
       </html>
     `);
     w.document.close();

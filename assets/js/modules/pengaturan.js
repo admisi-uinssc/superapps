@@ -87,6 +87,29 @@ window.AdmisiModules.pengaturan = {
                   <input type="url" value="${escapeHtml(s.gdrive_webhook_url || '')}" oninput="AdmisiModules.pengaturan.updateField('gdrive_webhook_url', this.value)" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-mono" />
                   <p class="text-[10px] text-slate-400 mt-1">Setiap berkas yang di-upload otomatis tersimpan ke Google Drive jika URL ini diisi &amp; disimpan.</p>
                 </div>
+                <div class="pt-2 border-t border-slate-100 space-y-2">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tanda Tangan Cetak Resmi</div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jabatan Penandatangan</label>
+                      <input type="text" value="${escapeHtml(s.ttd_jabatan || 'Kepala Pusat Admisi dan Promosi')}" oninput="AdmisiModules.pengaturan.updateField('ttd_jabatan', this.value)" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">NIP Pimpinan</label>
+                      <input type="text" value="${escapeHtml(s.ttd_nip || '')}" oninput="AdmisiModules.pengaturan.updateField('ttd_nip', this.value)" placeholder="19xxxxxxxx..." class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Upload Scan TTD / Stempel (PNG/JPG, maks 300 KB)</label>
+                    <input type="file" accept=".png,.jpg,.jpeg" onchange="AdmisiModules.pengaturan.handleTtdUpload(event)" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-indigo-50 file:text-indigo-700 cursor-pointer" />
+                    ${s.ttd_image_data ? `
+                      <div class="mt-2 flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200">
+                        <img src="${s.ttd_image_data}" alt="Preview TTD" class="h-10 object-contain" />
+                        <button type="button" onclick="AdmisiModules.pengaturan.clearTtdImage()" class="text-[11px] text-rose-600 font-bold cursor-pointer">Hapus TTD</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
               </div>
             ` : `
               <div class="mt-5 p-3 rounded-xl bg-slate-50 border border-slate-100 text-[11px] text-slate-400 text-left">
@@ -316,6 +339,26 @@ window.AdmisiModules.pengaturan = {
     this.initDraft();
     window.AdmisiApp.toast('Pengaturan Unit Kerja & Pejabat berhasil disimpan.', 'success');
     window.AdmisiApp.refreshAll();
+  },
+
+  async handleTtdUpload(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const res = await window.AdmisiUtils.readFileForAttachment(file, 300);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    if (!this.draft) this.initDraft();
+    this.draft.ttd_image_data = res.data;
+    this.render();
+    window.AdmisiApp.toast('Scan TTD dimuat. Klik Simpan Perubahan untuk menyimpan.', 'info');
+  },
+
+  clearTtdImage() {
+    if (!this.draft) this.initDraft();
+    this.draft.ttd_image_data = '';
+    this.render();
   },
 
   async backupToGoogleDrive() {
