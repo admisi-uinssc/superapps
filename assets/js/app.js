@@ -240,20 +240,20 @@ window.AdmisiApp = (function () {
     if (errEl) errEl.classList.add('hidden');
 
     if (selectedPortal === 'superadmin') {
-      tabSuper.className = 'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer bg-[#042417] text-[#f3d48b] shadow-sm';
-      tabAdmin.className = 'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer text-slate-600 hover:text-slate-900';
-      banner.className = 'mt-3 p-3 rounded-xl border border-[#B8862D]/40 bg-[#fdf9ef] text-[#5c410d] text-xs flex items-start gap-2.5';
-      banner.innerHTML = `<i class="fa-solid fa-user-shield text-[#B8862D] mt-0.5"></i><div><strong>Portal Super Admin:</strong> Akses penuh untuk mengelola RKKL, edit/hapus data, approval RAB, disposisi, dan pengaturan unit.</div>`;
-      btn.className = 'w-full py-2.5 rounded-xl bg-gradient-to-r from-[#042417] via-[#00873E] to-[#B8862D] hover:opacity-95 text-white text-xs font-bold shadow-md transition cursor-pointer';
-      btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i>Masuk sebagai Super Admin';
+      tabSuper.className = 'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer bg-[#042417]/80 text-[#f3d48b] shadow-sm backdrop-blur-xs';
+      tabAdmin.className = 'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer text-slate-700 hover:text-slate-900 bg-white/30 hover:bg-white/50';
+      banner.className = 'mt-3 p-3 rounded-xl border border-[#B8862D]/40 bg-[#fdf9ef]/75 text-[#5c410d] text-xs flex items-start gap-2.5 backdrop-blur-xs';
+      banner.innerHTML = `<i class="fa-solid fa-user-shield text-[#B8862D] mt-0.5"></i><div><strong>Portal Login Admin:</strong> Akses penuh untuk mengelola RKKL, edit/hapus data, approval RAB, disposisi, dan pengaturan unit.</div>`;
+      btn.className = 'w-full py-2.5 rounded-xl bg-gradient-to-r from-[#042417]/85 via-[#00873E]/85 to-[#B8862D]/85 hover:opacity-95 text-white text-xs font-bold shadow-md transition cursor-pointer backdrop-blur-xs';
+      btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i>Masuk sebagai Admin';
       hint.innerHTML = 'Demo: <code>superadmin</code> / <code>superadmin123</code>';
     } else {
-      tabAdmin.className = 'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer bg-[#00873E] text-white shadow-sm';
-      tabSuper.className = 'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer text-slate-600 hover:text-slate-900';
-      banner.className = 'mt-3 p-3 rounded-xl border border-emerald-200 bg-emerald-50/80 text-emerald-950 text-xs flex items-start gap-2.5';
-      banner.innerHTML = `<i class="fa-solid fa-cloud-arrow-up text-[#00873E] mt-0.5"></i><div><strong>Portal Admin Biasa (Uploader):</strong> Khusus untuk menginput dan mengupload data baru. Tidak dapat mengedit, mengubah status, atau menghapus data.</div>`;
-      btn.className = 'w-full py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold shadow-md transition cursor-pointer';
-      btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i>Masuk sebagai Admin Biasa';
+      tabAdmin.className = 'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer bg-[#00873E]/80 text-white shadow-sm backdrop-blur-xs';
+      tabSuper.className = 'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer text-slate-700 hover:text-slate-900 bg-white/30 hover:bg-white/50';
+      banner.className = 'mt-3 p-3 rounded-xl border border-emerald-200/80 bg-emerald-50/75 text-emerald-950 text-xs flex items-start gap-2.5 backdrop-blur-xs';
+      banner.innerHTML = `<i class="fa-solid fa-crown text-[#00873E] mt-0.5"></i><div><strong>Portal Login Duta:</strong> Khusus Duta Kampus &amp; penginput data (absensi, laporan harian, dan upload data baru).</div>`;
+      btn.className = 'w-full py-2.5 rounded-xl bg-[#00873E]/85 hover:bg-[#00873E]/95 text-white text-xs font-bold shadow-md transition cursor-pointer backdrop-blur-xs';
+      btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1.5"></i>Masuk sebagai Duta';
       hint.innerHTML = 'Demo: <code>admin</code> / <code>admin123</code>';
     }
   }
