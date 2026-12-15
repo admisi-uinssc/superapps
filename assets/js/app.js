@@ -75,6 +75,105 @@ window.AdmisiApp = (function () {
     { id: 'audit', label: 'Audit Log', icon: 'fa-solid fa-clipboard-list', accent: 'from-[#042417] to-[#8f661c]' }
   ];
 
+  let _launcherClockTimer = null;
+
+  function updateLauncherClock() {
+    const el = document.getElementById('launcher-live-clock');
+    if (!el) return;
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+    const timeStr = now.toLocaleTimeString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    });
+    el.textContent = `${dateStr} • ${timeStr} WIB`;
+  }
+
+  function getLauncherBadge(id) {
+    const db = window.AdmisiStore.getDB();
+    const today = new Date().toISOString().slice(0, 10);
+    if (id === 'keuangan') {
+      const n = (db.kegiatan_rab || []).filter((k) => k.status_approval === 'Menunggu Persetujuan').length;
+      return n > 0 ? { count: n, cls: 'bg-amber-500 text-white' } : null;
+    }
+    if (id === 'persuratan') {
+      const n = (db.surat_masuk || []).filter((s) => s.disposisi_status !== 'Selesai').length;
+      return n > 0 ? { count: n, cls: 'bg-rose-500 text-white' } : null;
+    }
+    if (id === 'pengunjung') {
+      const n = (db.pengunjung_admisi || []).filter((v) => v.status_prospek === 'Perlu Follow-up').length;
+      return n > 0 ? { count: n, cls: 'bg-indigo-600 text-white' } : null;
+    }
+    if (id === 'duta') {
+      const n = (db.duta_absensi || []).filter((a) => a.tanggal === today && a.status === 'Hadir').length;
+      return n > 0 ? { count: `${n} Hadir`, cls: 'bg-emerald-600 text-white' } : null;
+    }
+    if (id === 'kalender') {
+      const n = (db.jadwal_sosialisasi || []).filter((j) => j.tanggal === today).length +
+        (db.kegiatan_rab || []).filter((k) => (k.tanggal_mulai || k.tanggal) === today).length;
+      return n > 0 ? { count: n, cls: 'bg-[#B8862D] text-white' } : null;
+    }
+    return null;
+  }
+
+  function getTodayAgendaBanner() {
+    const db = window.AdmisiStore.getDB();
+    const today = new Date().toISOString().slice(0, 10);
+    const { escapeHtml } = window.AdmisiUtils;
+    const agendas = [];
+    (db.jadwal_sosialisasi || []).filter((j) => j.tanggal === today).forEach((j) => {
+      agendas.push({ text: `Sosialisasi: ${j.judul || j.sekolah || 'Kegiatan'}`, route: 'persuratan' });
+    });
+    (db.kegiatan_rab || []).filter((k) => (k.tanggal_mulai || k.tanggal) === today).forEach((k) => {
+      agendas.push({ text: `RKKL: ${k.nama_kegiatan || 'Kegiatan'}`, route: 'keuangan' });
+    });
+
+    if (agendas.length > 0) {
+      const first = agendas[0];
+      const extra = agendas.length > 1 ? ` (+${agendas.length - 1} lainnya)` : '';
+      return `
+        <div class="max-w-2xl mx-auto px-3.5 py-2 rounded-2xl bg-amber-50/90 backdrop-blur-md border border-amber-300/80 text-amber-950 text-[11px] sm:text-xs flex items-center justify-between gap-2 shadow-sm">
+          <div class="flex items-center gap-2 min-w-0">
+            <i class="fa-solid fa-calendar-day text-amber-600 shrink-0"></i>
+            <span class="font-bold truncate">Agenda Hari Ini: ${escapeHtml(first.text)}${extra}</span>
+          </div>
+          <button type="button" onclick="AdmisiApp.navigate('${isRouteAllowed(first.route) ? first.route : 'duta'}')" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold shrink-0 cursor-pointer">Lihat</button>
+        </div>
+      `;
+    }
+
+    const pendingDisp = (db.surat_masuk || []).filter((s) => s.disposisi_status !== 'Selesai').length;
+    if (pendingDisp > 0 && isRouteAllowed('persuratan')) {
+      return `
+        <div class="max-w-2xl mx-auto px-3.5 py-2 rounded-2xl bg-white/85 backdrop-blur-md border border-white/60 text-slate-800 text-[11px] sm:text-xs flex items-center justify-between gap-2 shadow-sm">
+          <div class="flex items-center gap-2 min-w-0">
+            <i class="fa-solid fa-envelope-open-text text-[#00873E] shrink-0"></i>
+            <span class="font-semibold truncate">Info Hari Ini: Ada <strong>${pendingDisp}</strong> surat masuk menunggu disposisi/tindak lanjut.</span>
+          </div>
+          <button type="button" onclick="AdmisiApp.navigate('persuratan')" class="px-2.5 py-1 rounded-lg bg-[#065232] hover:bg-[#042417] text-white text-[10px] font-bold shrink-0 cursor-pointer">Buka</button>
+        </div>
+      `;
+    }
+    return '';
+  }
+
+  function filterLauncherModules(query = '') {
+    const q = String(query || '').trim().toLowerCase();
+    document.querySelectorAll('#launcher-grid .launcher-card').forEach((card) => {
+      const label = (card.getAttribute('data-label') || '').toLowerCase();
+      card.classList.toggle('hidden', Boolean(q) && !label.includes(q));
+    });
+  }
+
   function renderLauncherScreen() {
     const main = document.getElementById('main-content');
     if (!main) return;
@@ -88,32 +187,54 @@ window.AdmisiApp = (function () {
     }
 
     main.innerHTML = `
-      <div class="max-w-6xl mx-auto space-y-5 sm:space-y-8 py-1 sm:py-4">
+      <div class="max-w-6xl mx-auto space-y-4 sm:space-y-6 py-1 sm:py-3">
         <!-- Centered Brand Hero Header -->
-        <div class="text-center space-y-2 sm:space-y-2.5">
+        <div class="text-center space-y-2">
           <div class="w-14 h-14 sm:w-20 sm:h-20 mx-auto rounded-2xl bg-white/90 backdrop-blur-md border border-[#B8862D]/50 p-2 sm:p-2.5 shadow-lg flex items-center justify-center">
             <img src="assets/img/logo-admisi.png" alt="Logo Admisi" class="w-full h-full object-contain" />
           </div>
           <div>
             <h2 class="text-lg sm:text-2xl font-extrabold text-white tracking-tight drop-shadow-sm">Admisi Superapps</h2>
           </div>
-          <div class="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/60 text-[11px] sm:text-xs font-bold text-emerald-900 shadow-sm max-w-full truncate">
-            <span class="truncate">Selamat Datang, ${escapeHtml(session?.name || 'Pengguna')}</span>
+          <div class="flex flex-col items-center gap-1.5">
+            <div class="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/60 text-[11px] sm:text-xs font-bold text-emerald-900 shadow-sm max-w-full truncate">
+              <span class="truncate">Selamat Datang, ${escapeHtml(session?.name || 'Pengguna')}</span>
+            </div>
+            <div id="launcher-live-clock" class="text-[11px] sm:text-xs font-semibold text-emerald-100 drop-shadow-xs"></div>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-          ${items.map((m) => `
-            <button type="button" onclick="AdmisiApp.navigate('${m.id}')" class="group bg-white/85 hover:bg-white/95 active:scale-[0.98] backdrop-blur-md rounded-2xl border border-white/60 p-3.5 sm:p-5 flex flex-col items-center justify-center text-center gap-2.5 sm:gap-3.5 shadow-md hover:shadow-xl hover:border-emerald-400 hover:-translate-y-0.5 transition-all cursor-pointer min-h-[122px] sm:min-h-[152px]">
-              <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#065232]/12 via-[#00873E]/15 to-[#B8862D]/25 border border-[#B8862D]/35 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
-                <i class="${m.icon} text-xl sm:text-2xl bg-gradient-to-br ${m.accent} bg-clip-text text-transparent"></i>
-              </div>
-              <span class="text-[11px] sm:text-xs font-extrabold text-slate-800 group-hover:text-[#065232] leading-snug">${escapeHtml(m.label)}</span>
-            </button>
-          `).join('')}
+        ${getTodayAgendaBanner()}
+
+        <!-- Quick Search -->
+        <div class="max-w-md mx-auto">
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="search" oninput="AdmisiApp.filterLauncherModules(this.value)" placeholder="Cari modul layanan (mis. PMB, Surat, Duta)..." class="w-full pl-9 pr-4 py-2.5 rounded-2xl bg-white/85 focus:bg-white backdrop-blur-md border border-white/60 text-xs font-medium text-slate-800 placeholder:text-slate-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div id="launcher-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
+          ${items.map((m) => {
+            const badge = getLauncherBadge(m.id);
+            return `
+              <button type="button" data-label="${escapeHtml(m.label)}" onclick="AdmisiApp.navigate('${m.id}')" class="launcher-card relative group bg-white/85 hover:bg-white/95 active:scale-[0.98] backdrop-blur-md rounded-2xl border border-white/60 p-3.5 sm:p-5 flex flex-col items-center justify-center text-center gap-2.5 sm:gap-3.5 shadow-md hover:shadow-xl hover:border-emerald-400 hover:-translate-y-0.5 transition-all cursor-pointer min-h-[122px] sm:min-h-[152px]">
+                ${badge ? `<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold shadow-xs ${badge.cls}">${escapeHtml(String(badge.count))}</span>` : ''}
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#065232]/12 via-[#00873E]/15 to-[#B8862D]/25 border border-[#B8862D]/35 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
+                  <i class="${m.icon} text-xl sm:text-2xl bg-gradient-to-br ${m.accent} bg-clip-text text-transparent"></i>
+                </div>
+                <span class="text-[11px] sm:text-xs font-extrabold text-slate-800 group-hover:text-[#065232] leading-snug">${escapeHtml(m.label)}</span>
+              </button>
+            `;
+          }).join('')}
         </div>
       </div>
     `;
+
+    updateLauncherClock();
+    if (!_launcherClockTimer) {
+      _launcherClockTimer = setInterval(updateLauncherClock, 1000);
+    }
   }
 
   function isRouteAllowed(route) {
@@ -1155,6 +1276,7 @@ window.AdmisiApp = (function () {
     triggerPwaInstall,
     openInstallModal,
     dismissInstallBanner,
-    markPwaInstalled
+    markPwaInstalled,
+    filterLauncherModules
   };
 })();
