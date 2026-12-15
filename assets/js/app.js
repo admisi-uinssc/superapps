@@ -877,12 +877,17 @@ window.AdmisiApp = (function () {
     refreshAll();
   }
 
-  // Close notification dropdown when clicking outside
+  // Close notification & external link dropdowns when clicking outside
   document.addEventListener('click', (e) => {
     const dd = document.getElementById('notif-dropdown');
     const btn = document.getElementById('btn-notifications');
     if (dd && !dd.classList.contains('hidden') && !dd.contains(e.target) && btn && !btn.contains(e.target)) {
       dd.classList.add('hidden');
+    }
+    const extDd = document.getElementById('ext-links-dropdown');
+    const extBtn = document.getElementById('btn-ext-links');
+    if (extDd && !extDd.classList.contains('hidden') && !extDd.contains(e.target) && extBtn && !extBtn.contains(e.target)) {
+      extDd.classList.add('hidden');
     }
   });
 
