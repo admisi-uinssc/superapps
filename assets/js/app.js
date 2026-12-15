@@ -23,10 +23,6 @@ window.AdmisiApp = (function () {
       title: 'Rekap Link Sosialisasi & Promosi',
       subtitle: 'Repositori Tautan Kampanye Multi-Platform & Metrik Tayangan'
     },
-    sosmed: {
-      title: 'Social Media Hub',
-      subtitle: 'Kelola & Publish Konten Instagram, TikTok, YouTube, Facebook & WhatsApp Channel'
-    },
     pengunjung: {
       title: 'Laporan Pengunjung Admisi',
       subtitle: 'Buku Tamu Digital, Atribusi Sumber Informasi & Mini-CRM Prospek'
@@ -61,15 +57,14 @@ window.AdmisiApp = (function () {
     }
   };
 
-  const ADMIN_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'sosmed', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
-  const DUTA_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'sosmed', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
+  const ADMIN_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
+  const DUTA_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
 
   const LAUNCHER_MODULES = [
     { id: 'dashboard', label: 'Dashboard Eksekutif', icon: 'fa-solid fa-chart-pie', accent: 'from-[#065232] to-[#B8862D]' },
     { id: 'keuangan', label: 'Keuangan & RKKL', icon: 'fa-solid fa-wallet', accent: 'from-[#046c32] to-[#B8862D]' },
     { id: 'persuratan', label: 'Persuratan & Agenda', icon: 'fa-solid fa-envelope-open-text', accent: 'from-[#065232] to-[#d99b26]' },
     { id: 'promosi', label: 'Rekap Link Promosi', icon: 'fa-solid fa-bullhorn', accent: 'from-[#00873E] to-[#B8862D]' },
-    { id: 'sosmed', label: 'Social Media Hub', icon: 'fa-solid fa-share-nodes', accent: 'from-[#065232] to-[#00873E]' },
     { id: 'pengunjung', label: 'Pengunjung & Survey', icon: 'fa-solid fa-users-viewfinder', accent: 'from-[#00873E] to-[#c99636]' },
     { id: 'rekapwa', label: 'Rekap WA & Share', icon: 'fa-brands fa-whatsapp', accent: 'from-[#059669] to-[#B8862D]' },
     { id: 'pmb', label: 'Rekap PMB', icon: 'fa-solid fa-graduation-cap', accent: 'from-[#042417] to-[#B8862D]' },
