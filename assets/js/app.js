@@ -105,8 +105,6 @@ window.AdmisiApp = (function () {
           </div>
           <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/60 text-xs font-bold text-emerald-900 shadow-sm">
             <span>Selamat Datang, ${escapeHtml(session?.name || 'Pengguna')}</span>
-            <span class="text-emerald-500">&bull;</span>
-            <span>${items.length} Modul</span>
           </div>
         </div>
 
