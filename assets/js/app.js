@@ -152,7 +152,8 @@ window.AdmisiApp = (function () {
       }
     }
 
-    // Update active nav state
+    // Update active nav state & show only Beranda + active module in sidebar
+    updateSidebarVisibility();
     document.querySelectorAll('.nav-item').forEach((btn) => {
       if (btn.dataset.nav === route) {
         btn.classList.add('active');
@@ -529,28 +530,17 @@ window.AdmisiApp = (function () {
   }
 
   function updateSidebarVisibility() {
-    const isSuper = window.AdmisiStore.isSuperAdmin();
-    const isDuta = Boolean(window.AdmisiStore.getDutaSessionId());
     document.querySelectorAll('.nav-item').forEach((btn) => {
       const nav = btn.dataset.nav;
-      btn.classList.toggle('hidden', !isRouteAllowed(nav));
+      const show = nav === 'launcher' || (currentRoute !== 'launcher' && nav === currentRoute && isRouteAllowed(nav));
+      btn.classList.toggle('hidden', !show);
     });
     document.querySelectorAll('.mnav-item').forEach((btn) => {
       const nav = btn.dataset.mnav;
       btn.classList.toggle('hidden', !isRouteAllowed(nav));
     });
     const sysHeader = document.getElementById('sidebar-sys-header');
-    if (sysHeader) sysHeader.classList.toggle('hidden', !isSuper);
-
-    const dutaBtn = document.querySelector('.nav-item[data-nav="duta"]');
-    const persuratanBtn = document.querySelector('.nav-item[data-nav="persuratan"]');
-    if (dutaBtn && dutaBtn.parentNode) {
-      if (isDuta && persuratanBtn) {
-        dutaBtn.parentNode.insertBefore(dutaBtn, persuratanBtn);
-      } else if (sysHeader) {
-        dutaBtn.parentNode.insertBefore(dutaBtn, sysHeader);
-      }
-    }
+    if (sysHeader) sysHeader.classList.add('hidden');
   }
 
   function updateSidebarBadges() {
