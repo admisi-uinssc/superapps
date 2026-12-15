@@ -1358,25 +1358,25 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
     const preview = document.getElementById('duta-cam-preview');
     const placeholder = document.getElementById('duta-cam-placeholder');
     const canvas = document.createElement('canvas');
-    canvas.width = 480;
-    canvas.height = 360;
+    canvas.width = 320;
+    canvas.height = 240;
     const ctx = canvas.getContext('2d');
     ctx.drawImage(sourceEl, 0, 0, canvas.width, canvas.height);
 
     ctx.fillStyle = 'rgba(4, 36, 23, 0.72)';
-    ctx.fillRect(0, canvas.height - 38, canvas.width, 38);
+    ctx.fillRect(0, canvas.height - 32, canvas.width, 32);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 12px Arial';
+    ctx.font = 'bold 10px Arial';
     const sel = document.getElementById('duta-abs-select');
     const tipe = document.getElementById('duta-abs-tipe')?.value === 'pulang' ? 'PULANG' : 'MASUK';
     const dutaName = sel ? sel.options[sel.selectedIndex]?.text.split(' (')[0] : 'Duta';
     const nowStr = new Date().toLocaleString('id-ID');
     const gpsText = this._gpsState ? `${this._gpsState.lat.toFixed(5)}, ${this._gpsState.lng.toFixed(5)} (${Math.round(this._gpsState.dist)}m)` : 'GPS Menunggu';
-    ctx.fillText(`[${tipe}] ${dutaName}`, 10, canvas.height - 21);
-    ctx.font = '11px Arial';
-    ctx.fillText(`${nowStr} | ${gpsText}`, 10, canvas.height - 7);
+    ctx.fillText(`[${tipe}] ${dutaName}`, 8, canvas.height - 18);
+    ctx.font = '9px Arial';
+    ctx.fillText(`${nowStr} | ${gpsText}`, 8, canvas.height - 6);
 
-    this._capturedPhoto = canvas.toDataURL('image/jpeg', 0.75);
+    this._capturedPhoto = canvas.toDataURL('image/jpeg', 0.55);
     if (preview) {
       preview.src = this._capturedPhoto;
       preview.classList.remove('hidden');
@@ -1409,72 +1409,96 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
 
   async submitDigitalAbsen(e) {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const dutaId = fd.get('duta_id');
-    const tipe = fd.get('tipe');
+    const form = e.target;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
 
-    if (tipe === 'pulang') {
-      const alreadyHasReport = this.hasLaporanOnDate(dutaId, this.absensiDate);
-      const uraian = (fd.get('uraian_kegiatan') || '').trim();
-      if (!alreadyHasReport && !uraian) {
-        window.AdmisiApp.toast('Silakan isi laporan harian terlebih dahulu sebelum absen pulang!', 'warning');
-        document.getElementById('duta-checkout-uraian')?.focus();
+    try {
+      const fd = new FormData(form);
+      const dutaId = fd.get('duta_id');
+      const tipe = fd.get('tipe') || 'masuk';
+      const targetDate = this.absensiDate || new Date().toISOString().slice(0, 10);
+
+      if (!dutaId) {
+        window.AdmisiApp.toast('Data Duta Kampus tidak ditemukan. Silakan login ulang.', 'error');
         return;
       }
-    }
 
-    if (!this._gpsState) {
-      window.AdmisiApp.toast('Koordinat GPS belum terdeteksi. Klik Refresh GPS dan izinkan lokasi.', 'error');
-      return;
-    }
-    if (!this._gpsState.valid) {
-      window.AdmisiApp.toast(`Lokasi Anda berjarak ${Math.round(this._gpsState.dist)}m dari Gedung Siber UINSSC (maks ${this.MAX_RADIUS_M}m).`, 'error');
-      return;
-    }
-    if (!this._capturedPhoto) {
-      window.AdmisiApp.toast('Silakan klik Ambil Foto Wajah terlebih dahulu.', 'error');
-      return;
-    }
+      if (tipe === 'pulang') {
+        const alreadyHasReport = this.hasLaporanOnDate(dutaId, targetDate);
+        const uraian = (fd.get('uraian_kegiatan') || '').trim();
+        if (!alreadyHasReport && !uraian) {
+          window.AdmisiApp.toast('Silakan isi laporan harian terlebih dahulu sebelum absen pulang!', 'warning');
+          document.getElementById('duta-checkout-uraian')?.focus();
+          return;
+        }
+      }
 
-    if (tipe === 'pulang' && !this.hasLaporanOnDate(dutaId, this.absensiDate)) {
-      const fileInput = e.target.querySelector('input[name="laporan_file"]');
-      const file = fileInput && fileInput.files ? fileInput.files[0] : null;
-      const attach = await window.AdmisiStore.uploadAttachment(file, 'duta_kampus');
-      if (!attach.ok) {
-        window.AdmisiApp.toast(attach.message, 'error');
+      if (!this._gpsState) {
+        window.AdmisiApp.toast('Koordinat GPS belum terdeteksi. Klik Refresh GPS dan izinkan lokasi.', 'error');
         return;
       }
-      window.AdmisiStore.addDutaLaporan({
+      if (!this._gpsState.valid) {
+        window.AdmisiApp.toast(`Lokasi Anda berjarak ${Math.round(this._gpsState.dist)}m dari Gedung Siber UINSSC (maks ${this.MAX_RADIUS_M}m).`, 'error');
+        return;
+      }
+      if (!this._capturedPhoto) {
+        window.AdmisiApp.toast('Silakan klik Ambil Foto Wajah terlebih dahulu.', 'error');
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Menyimpan Absensi...';
+      }
+
+      if (tipe === 'pulang' && !this.hasLaporanOnDate(dutaId, targetDate)) {
+        const fileInput = form.querySelector('input[name="laporan_file"]');
+        const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+        const attach = await window.AdmisiStore.uploadAttachment(file, 'duta_kampus');
+        if (!attach.ok) {
+          window.AdmisiApp.toast(attach.message, 'error');
+          return;
+        }
+        window.AdmisiStore.addDutaLaporan({
+          duta_id: dutaId,
+          tanggal: targetDate,
+          jam_mulai: fd.get('jam_mulai') || '08:00',
+          jam_selesai: new Date().toTimeString().slice(0, 5),
+          lokasi_tugas: fd.get('lokasi_tugas') || 'Ruang Layanan Admisi Gedung Siber',
+          uraian_kegiatan: fd.get('uraian_kegiatan'),
+          output_capaian: fd.get('output_capaian') || '',
+          berkas_nama: attach.nama,
+          berkas_data: attach.data
+        });
+      }
+
+      const res = window.AdmisiStore.recordDutaFaceAbsensi({
         duta_id: dutaId,
-        tanggal: this.absensiDate,
-        jam_mulai: fd.get('jam_mulai') || '08:00',
-        jam_selesai: new Date().toTimeString().slice(0, 5),
-        lokasi_tugas: fd.get('lokasi_tugas') || 'Ruang Layanan Admisi Gedung Siber',
-        uraian_kegiatan: fd.get('uraian_kegiatan'),
-        output_capaian: fd.get('output_capaian') || '',
-        berkas_nama: attach.nama,
-        berkas_data: attach.data
+        tanggal: targetDate,
+        tipe,
+        lat: this._gpsState.lat,
+        lng: this._gpsState.lng,
+        jarak_m: this._gpsState.dist,
+        foto_data: this._capturedPhoto,
+        keterangan: fd.get('keterangan')
       });
+      if (!res.ok) {
+        window.AdmisiApp.toast(res.message, 'error');
+        return;
+      }
+      this.stopCameraStream();
+      window.AdmisiApp.closeModal();
+      window.AdmisiApp.toast(`Absen ${tipe === 'pulang' ? 'Pulang & Laporan Harian' : 'Masuk'} berhasil direkam!`, 'success');
+      this.render();
+    } catch (err) {
+      window.AdmisiApp.toast('Gagal menyimpan absensi: ' + (err.message || err), 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = origBtnHtml;
+      }
     }
-
-    const res = window.AdmisiStore.recordDutaFaceAbsensi({
-      duta_id: dutaId,
-      tanggal: this.absensiDate,
-      tipe,
-      lat: this._gpsState.lat,
-      lng: this._gpsState.lng,
-      jarak_m: this._gpsState.dist,
-      foto_data: this._capturedPhoto,
-      keterangan: fd.get('keterangan')
-    });
-    if (!res.ok) {
-      window.AdmisiApp.toast(res.message, 'error');
-      return;
-    }
-    this.stopCameraStream();
-    window.AdmisiApp.closeModal();
-    window.AdmisiApp.toast(`Absen ${tipe === 'pulang' ? 'Pulang & Laporan Harian' : 'Masuk'} berhasil direkam!`, 'success');
-    this.render();
   },
 
   async submitLaporan(e) {

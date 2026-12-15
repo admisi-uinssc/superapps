@@ -1725,6 +1725,20 @@ window.AdmisiStore = (function () {
     const safeName = (duta.nama_lengkap || duta_id).replace(/[^a-zA-Z0-9_-]/g, '_');
     syncDataUrlToGoogleDrive(foto_data, 'duta_absensi_foto', `${tgl}_${tipe}_${safeName}.jpg`, 'image/jpeg');
 
+    // Jaga ukuran dokumen duta_absensi di bawah batas 1MB Firestore dengan memangkas foto lama jika > 700KB
+    try {
+      if (JSON.stringify(db.duta_absensi).length > 700000) {
+        for (let i = db.duta_absensi.length - 1; i >= 0; i--) {
+          if (db.duta_absensi[i].id === rec.id) continue;
+          if (db.duta_absensi[i].foto_masuk || db.duta_absensi[i].foto_pulang) {
+            delete db.duta_absensi[i].foto_masuk;
+            delete db.duta_absensi[i].foto_pulang;
+          }
+          if (JSON.stringify(db.duta_absensi).length <= 650000) break;
+        }
+      }
+    } catch (_) {}
+
     pushNotification(
       `Absen ${tipe === 'pulang' ? 'Pulang' : 'Masuk'} Duta`,
       `${duta.nama_lengkap} (${timeNow} • ${Math.round(jarak_m || 0)}m dari Gedung Siber)`,
