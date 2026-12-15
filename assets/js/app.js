@@ -180,10 +180,20 @@ window.AdmisiApp = (function () {
 
   function submitGuestbook(e) {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    window.AdmisiStore.addPengunjung(Object.fromEntries(fd.entries()));
-    document.getElementById('guestbook-form')?.classList.add('hidden');
-    document.getElementById('guestbook-success')?.classList.remove('hidden');
+    try {
+      const fd = new FormData(e.target);
+      const data = Object.fromEntries(fd.entries());
+      window.AdmisiStore.addPengunjung({
+        kategori: 'Calon Mahasiswa',
+        petugas_pic: 'Buku Tamu QR',
+        catatan_konsultasi: '',
+        ...data
+      });
+      document.getElementById('guestbook-form')?.classList.add('hidden');
+      document.getElementById('guestbook-success')?.classList.remove('hidden');
+    } catch (err) {
+      toast('Gagal mengirim buku tamu: ' + (err.message || err), 'error');
+    }
   }
 
   function resetGuestbook() {

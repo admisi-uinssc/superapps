@@ -1127,20 +1127,20 @@ window.AdmisiStore = (function () {
   }
 
   // --- Pengunjung ---
-  function addPengunjung(payload) {
+  function addPengunjung(payload = {}) {
     const item = {
       id: 'vis-' + Date.now(),
-      tanggal_kunjungan: payload.tanggal_kunjungan,
-      nama_lengkap: payload.nama_lengkap.trim(),
-      nomor_wa: payload.nomor_wa.trim(),
-      kategori: payload.kategori,
-      asal_sekolah: payload.asal_sekolah.trim(),
-      kota: payload.kota.trim(),
-      keperluan: payload.keperluan,
-      sumber_informasi: payload.sumber_informasi,
-      petugas_pic: payload.petugas_pic.trim(),
-      status_prospek: payload.status_prospek,
-      catatan_konsultasi: payload.catatan_konsultasi.trim()
+      tanggal_kunjungan: payload.tanggal_kunjungan || new Date().toISOString().slice(0, 10),
+      nama_lengkap: String(payload.nama_lengkap || '').trim(),
+      nomor_wa: String(payload.nomor_wa || '').trim(),
+      kategori: payload.kategori || 'Calon Mahasiswa',
+      asal_sekolah: String(payload.asal_sekolah || '').trim(),
+      kota: String(payload.kota || '').trim(),
+      keperluan: String(payload.keperluan || '').trim(),
+      sumber_informasi: payload.sumber_informasi || 'Datang Langsung',
+      petugas_pic: String(payload.petugas_pic || 'Buku Tamu QR').trim(),
+      status_prospek: payload.status_prospek || 'Baru Konsultasi',
+      catatan_konsultasi: String(payload.catatan_konsultasi || '').trim()
     };
     db.pengunjung_admisi.unshift(item);
     pushNotification('Pengunjung Check-in', `${item.nama_lengkap} (${item.asal_sekolah})`, 'pengunjung');
