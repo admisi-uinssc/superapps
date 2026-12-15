@@ -228,6 +228,14 @@ window.AdmisiApp = (function () {
             `;
           }).join('')}
         </div>
+        ${!detectDeviceInfo().isInstalled ? `
+          <div class="flex justify-center pt-1">
+            <button type="button" onclick="AdmisiApp.triggerPwaInstall()" class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/85 hover:bg-white backdrop-blur-md border border-white/60 text-emerald-900 text-xs font-bold shadow-sm cursor-pointer">
+              <i class="${detectDeviceInfo().isIOS ? 'fa-brands fa-apple text-sm' : detectDeviceInfo().isAndroid ? 'fa-brands fa-android text-emerald-600 text-sm' : 'fa-solid fa-download'}"></i>
+              <span>${detectDeviceInfo().isIOS ? 'Install Aplikasi di iPhone / iPad' : detectDeviceInfo().isAndroid ? 'Install Aplikasi di Android' : 'Install Aplikasi di Laptop / PC'}</span>
+            </button>
+          </div>
+        ` : ''}
       </div>
     `;
 
@@ -1029,8 +1037,8 @@ window.AdmisiApp = (function () {
   function detectDeviceInfo() {
     const ua = navigator.userAgent || '';
     const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
-    const isIOS = /iPhone|iPad|iPod/i.test(ua) || isIPadOS;
-    const isAndroid = /Android/i.test(ua);
+    const isIOS = /iPhone|iPad|iPod|CriOS|FxiOS|EdgiOS/i.test(ua) || isIPadOS;
+    const isAndroid = !isIOS && (/Android/i.test(ua) || (/Linux/i.test(navigator.platform || '') && navigator.maxTouchPoints > 1));
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true ||
       document.referrer.startsWith('android-app://');
@@ -1054,6 +1062,8 @@ window.AdmisiApp = (function () {
   function updateInstallUi() {
     const info = detectDeviceInfo();
     const headerBtn = document.getElementById('header-install-btn');
+    const headerIcon = document.getElementById('header-install-icon');
+    const headerLabel = document.getElementById('header-install-label');
     const loginBtn = document.getElementById('login-install-btn');
     const loginLabel = document.getElementById('login-install-label');
     const banner = document.getElementById('pwa-install-banner');
@@ -1065,6 +1075,17 @@ window.AdmisiApp = (function () {
       if (loginBtn) loginBtn.classList.add('hidden');
       if (banner) banner.classList.add('hidden');
       return;
+    }
+
+    if (headerIcon) {
+      headerIcon.className = info.isIOS
+        ? 'fa-brands fa-apple text-sm'
+        : info.isAndroid
+          ? 'fa-brands fa-android text-emerald-700 text-sm'
+          : 'fa-solid fa-download';
+    }
+    if (headerLabel) {
+      headerLabel.textContent = info.isIOS ? 'Install iPhone' : info.isAndroid ? 'Install Android' : 'Install App';
     }
 
     if (loginLabel) {
