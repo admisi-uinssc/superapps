@@ -204,10 +204,6 @@ window.AdmisiModules.pengunjung = {
             <div class="flex items-center justify-between gap-3 mb-4">
               <h3 class="text-sm font-bold text-slate-900">Daftar Pengunjung &amp; Mini-CRM Prospek</h3>
               <div class="flex flex-wrap items-center gap-2 print:hidden">
-                <button onclick="AdmisiModules.pengunjung.openQrModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
-                  <i class="fa-solid fa-qrcode"></i>
-                  <span>QR Buku Tamu</span>
-                </button>
                 <button onclick="AdmisiModules.pengunjung.exportExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
                   <i class="fa-solid fa-file-excel"></i>
                   <span>Ekspor Excel (.xlsx)</span>
