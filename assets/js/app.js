@@ -96,24 +96,24 @@ window.AdmisiApp = (function () {
       <div class="max-w-6xl mx-auto space-y-8 py-2 sm:py-4">
         <!-- Centered Brand Hero Header -->
         <div class="text-center space-y-2.5">
-          <div class="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-2xl bg-white border border-[#B8862D]/40 p-2.5 shadow-md flex items-center justify-center">
+          <div class="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-2xl bg-white/90 backdrop-blur-md border border-[#B8862D]/50 p-2.5 shadow-lg flex items-center justify-center">
             <img src="assets/img/logo-admisi.png" alt="Logo Admisi" class="w-full h-full object-contain" />
           </div>
           <div>
-            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Admisi Superapps</h2>
-            <p class="text-xs sm:text-sm text-slate-500 font-medium">Pusat Admisi dan Promosi &bull; UIN Siber Syekh Nurjati Cirebon</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight drop-shadow-sm">Admisi Superapps</h2>
+            <p class="text-xs sm:text-sm text-emerald-100 font-medium drop-shadow-xs">Pusat Admisi dan Promosi &bull; UIN Siber Syekh Nurjati Cirebon</p>
           </div>
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/60 text-xs font-bold text-emerald-900 shadow-sm">
             <span>Selamat Datang, ${escapeHtml(session?.name || 'Pengguna')}</span>
-            <span class="text-emerald-400">&bull;</span>
+            <span class="text-emerald-500">&bull;</span>
             <span>${items.length} Modul</span>
           </div>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
           ${items.map((m) => `
-            <button type="button" onclick="AdmisiApp.navigate('${m.id}')" class="group bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col items-center justify-center text-center gap-3.5 shadow-xs hover:shadow-lg hover:border-emerald-500/60 hover:-translate-y-0.5 transition-all cursor-pointer min-h-[152px]">
-              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#065232]/10 via-[#00873E]/12 to-[#B8862D]/25 border border-[#B8862D]/35 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
+            <button type="button" onclick="AdmisiApp.navigate('${m.id}')" class="group bg-white/80 hover:bg-white/95 backdrop-blur-md rounded-2xl border border-white/60 p-5 flex flex-col items-center justify-center text-center gap-3.5 shadow-md hover:shadow-xl hover:border-emerald-400 hover:-translate-y-0.5 transition-all cursor-pointer min-h-[152px]">
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#065232]/12 via-[#00873E]/15 to-[#B8862D]/25 border border-[#B8862D]/35 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
                 <i class="${m.icon} text-2xl bg-gradient-to-br ${m.accent} bg-clip-text text-transparent"></i>
               </div>
               <span class="text-xs font-extrabold text-slate-800 group-hover:text-[#065232] leading-snug">${escapeHtml(m.label)}</span>
@@ -535,6 +535,27 @@ window.AdmisiApp = (function () {
     const sidebar = document.getElementById('sidebar');
     const mobileNav = document.getElementById('mobile-bottom-nav');
     const mobileMenuBtn = document.querySelector('button[onclick="AdmisiApp.toggleMobileSidebar(true)"]');
+    const workspace = document.getElementById('main-workspace');
+    const footer = workspace?.querySelector('footer');
+
+    if (workspace) {
+      if (isLauncher) {
+        workspace.style.backgroundImage = "linear-gradient(135deg, rgba(3, 29, 19, 0.58), rgba(6, 51, 33, 0.42), rgba(15, 23, 42, 0.55)), url('assets/img/gedung-siber.jpg')";
+        workspace.style.backgroundSize = 'cover';
+        workspace.style.backgroundPosition = 'center';
+        workspace.style.backgroundAttachment = 'fixed';
+      } else {
+        workspace.style.backgroundImage = '';
+        workspace.style.backgroundSize = '';
+        workspace.style.backgroundPosition = '';
+        workspace.style.backgroundAttachment = '';
+      }
+    }
+    if (footer) {
+      footer.classList.toggle('bg-white/80', isLauncher);
+      footer.classList.toggle('backdrop-blur-md', isLauncher);
+      footer.classList.toggle('bg-white', !isLauncher);
+    }
 
     if (sidebar) {
       sidebar.classList.toggle('hidden', isLauncher);
