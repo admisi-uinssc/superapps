@@ -742,7 +742,7 @@ window.AdmisiApp = (function () {
     updateInstallUi();
 
     const info = detectDeviceInfo();
-    if (!info.isInstalled) {
+    if (!info.isInstalled && !isGuestbookMode()) {
       const dismissedAt = Number(localStorage.getItem('admisi_pwa_dismissed_at') || 0);
       const threeDays = 3 * 24 * 60 * 60 * 1000;
       if (!dismissedAt || Date.now() - dismissedAt > threeDays) {
