@@ -93,8 +93,36 @@ html, body {
   }
 }
 
+/* Static Desktop Sidebar Layout */
+@media (min-width: 1024px) {
+  #app-shell {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  #sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    flex-shrink: 0;
+  }
+
+  #main-workspace {
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+}
+
 /* Print Optimization */
 @media print {
+  #app-shell,
+  #main-workspace {
+    height: auto !important;
+    overflow: visible !important;
+  }
   body {
     background: #ffffff !important;
     color: #0f172a !important;
