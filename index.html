@@ -177,6 +177,11 @@
       <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1.5 custom-scrollbar">
         <div class="sidebar-label px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#d9b360]/80">Menu Utama</div>
 
+        <button data-nav="launcher" onclick="AdmisiApp.navigate('launcher')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
+          <i class="fa-solid fa-grip w-5 text-center text-base"></i>
+          <span class="sidebar-label truncate">Beranda Ikon (Menu)</span>
+        </button>
+
         <button data-nav="dashboard" onclick="AdmisiApp.navigate('dashboard')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all">
           <i class="fa-solid fa-chart-pie w-5 text-center text-base"></i>
           <span class="sidebar-label truncate">Dashboard Eksekutif</span>
@@ -274,6 +279,10 @@
         <div class="flex items-center gap-3 min-w-0">
           <button onclick="AdmisiApp.toggleMobileSidebar(true)" class="lg:hidden w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-100">
             <i class="fa-solid fa-bars"></i>
+          </button>
+          <button id="btn-back-launcher" type="button" onclick="AdmisiApp.navigate('launcher')" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold shrink-0 transition cursor-pointer" title="Kembali ke Menu Utama">
+            <i class="fa-solid fa-arrow-left"></i>
+            <span class="hidden sm:inline">Menu Utama</span>
           </button>
           <div class="min-w-0">
             <h1 id="page-title" class="text-base sm:text-lg font-bold text-slate-900 truncate">Dashboard Eksekutif</h1>

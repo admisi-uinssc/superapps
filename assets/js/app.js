@@ -1,8 +1,12 @@
 window.AdmisiApp = (function () {
-  let currentRoute = 'dashboard';
+  let currentRoute = 'launcher';
   let selectedPortal = 'admin'; // 'admin' | 'superadmin'
 
   const ROUTE_META = {
+    launcher: {
+      title: 'Menu Utama Superapps',
+      subtitle: 'Pilih Modul Layanan Pusat Admisi dan Promosi UIN Siber Syekh Nurjati Cirebon'
+    },
     dashboard: {
       title: 'Dashboard Eksekutif',
       subtitle: 'Control Tower KPI Real-Time Lintas Modul Admisi & Promosi'
@@ -57,8 +61,67 @@ window.AdmisiApp = (function () {
     }
   };
 
-  const ADMIN_ALLOWED_ROUTES = ['persuratan', 'promosi', 'sosmed', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
-  const DUTA_ALLOWED_ROUTES = ['persuratan', 'promosi', 'sosmed', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
+  const ADMIN_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'sosmed', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
+  const DUTA_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'sosmed', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
+
+  const LAUNCHER_MODULES = [
+    { id: 'dashboard', label: 'Dashboard Eksekutif', icon: 'fa-solid fa-chart-pie', accent: 'from-[#065232] to-[#B8862D]' },
+    { id: 'keuangan', label: 'Keuangan & RKKL', icon: 'fa-solid fa-wallet', accent: 'from-[#046c32] to-[#B8862D]' },
+    { id: 'persuratan', label: 'Persuratan & Agenda', icon: 'fa-solid fa-envelope-open-text', accent: 'from-[#065232] to-[#d99b26]' },
+    { id: 'promosi', label: 'Rekap Link Promosi', icon: 'fa-solid fa-bullhorn', accent: 'from-[#00873E] to-[#B8862D]' },
+    { id: 'sosmed', label: 'Social Media Hub', icon: 'fa-solid fa-share-nodes', accent: 'from-[#065232] to-[#00873E]' },
+    { id: 'pengunjung', label: 'Pengunjung & Survey', icon: 'fa-solid fa-users-viewfinder', accent: 'from-[#00873E] to-[#c99636]' },
+    { id: 'rekapwa', label: 'Rekap WA & Share', icon: 'fa-brands fa-whatsapp', accent: 'from-[#059669] to-[#B8862D]' },
+    { id: 'pmb', label: 'Rekap PMB', icon: 'fa-solid fa-graduation-cap', accent: 'from-[#042417] to-[#B8862D]' },
+    { id: 'duta', label: 'Duta Kampus', icon: 'fa-solid fa-crown', accent: 'from-[#B8862D] to-[#065232]' },
+    { id: 'kalender', label: 'Kalender Kegiatan', icon: 'fa-solid fa-calendar-days', accent: 'from-[#065232] to-[#d4a23d]' },
+    { id: 'pengaturan', label: 'Pengaturan Unit', icon: 'fa-solid fa-sliders', accent: 'from-[#042417] to-[#00873E]' },
+    { id: 'users', label: 'Pengaturan User', icon: 'fa-solid fa-users-gear', accent: 'from-[#065232] to-[#B8862D]' },
+    { id: 'audit', label: 'Audit Log', icon: 'fa-solid fa-clipboard-list', accent: 'from-[#042417] to-[#8f661c]' }
+  ];
+
+  function renderLauncherScreen() {
+    const main = document.getElementById('main-content');
+    if (!main) return;
+    const isDuta = Boolean(window.AdmisiStore.getDutaSessionId());
+    const session = window.AdmisiStore.getSession();
+    const { escapeHtml } = window.AdmisiUtils;
+
+    let items = LAUNCHER_MODULES.filter((m) => isRouteAllowed(m.id));
+    if (isDuta) {
+      items = [...items.filter((m) => m.id === 'duta'), ...items.filter((m) => m.id !== 'duta')];
+    }
+
+    main.innerHTML = `
+      <div class="space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 p-2 flex items-center justify-center shrink-0">
+              <img src="assets/img/logo-admisi.png" alt="Logo Admisi" class="w-full h-full object-contain" />
+            </div>
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Selamat Datang, ${escapeHtml(session?.name || 'Pengguna')}</h2>
+              <p class="text-xs text-slate-500">Pilih ikon modul layanan di bawah untuk membuka halaman kerja.</p>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 self-start sm:self-auto">
+            <i class="fa-solid fa-grid-2"></i>${items.length} Modul Tersedia
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          ${items.map((m) => `
+            <button type="button" onclick="AdmisiApp.navigate('${m.id}')" class="group bg-white rounded-2xl border border-slate-200/90 p-5 flex flex-col items-center justify-center text-center gap-3.5 shadow-xs hover:shadow-lg hover:border-emerald-500/60 hover:-translate-y-0.5 transition-all cursor-pointer min-h-[152px]">
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#065232]/10 via-[#00873E]/12 to-[#B8862D]/25 border border-[#B8862D]/35 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
+                <i class="${m.icon} text-2xl bg-gradient-to-br ${m.accent} bg-clip-text text-transparent"></i>
+              </div>
+              <span class="text-xs font-extrabold text-slate-800 group-hover:text-[#065232] leading-snug">${escapeHtml(m.label)}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
 
   function isRouteAllowed(route) {
     if (window.AdmisiStore.isSuperAdmin()) return true;
@@ -67,16 +130,27 @@ window.AdmisiApp = (function () {
   }
 
   function navigate(route) {
-    if (!ROUTE_META[route]) route = 'dashboard';
+    if (!ROUTE_META[route]) route = 'launcher';
     if (!isRouteAllowed(route)) {
-      route = window.AdmisiStore.getDutaSessionId() ? 'duta' : 'persuratan';
+      route = 'launcher';
     }
     currentRoute = route;
 
-    // Update header titles
+    // Update header titles & back-to-launcher button
     document.getElementById('page-title').textContent = ROUTE_META[route].title;
     document.getElementById('page-subtitle').textContent = ROUTE_META[route].subtitle;
     document.getElementById('print-subtitle').textContent = ROUTE_META[route].title + ' — ' + ROUTE_META[route].subtitle;
+
+    const backBtn = document.getElementById('btn-back-launcher');
+    if (backBtn) {
+      if (route === 'launcher') {
+        backBtn.classList.add('hidden');
+        backBtn.classList.remove('inline-flex');
+      } else {
+        backBtn.classList.remove('hidden');
+        backBtn.classList.add('inline-flex');
+      }
+    }
 
     // Update active nav state
     document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -98,6 +172,10 @@ window.AdmisiApp = (function () {
     toggleMobileSidebar(false);
 
     // Render active module
+    if (route === 'launcher') {
+      renderLauncherScreen();
+      return;
+    }
     const mod = window.AdmisiModules[route];
     if (mod && typeof mod.render === 'function') {
       mod.render();
@@ -428,9 +506,7 @@ window.AdmisiApp = (function () {
 
     if (errEl) errEl.classList.add('hidden');
     e.target.reset();
-    if (res.session && res.session.duta_id) {
-      currentRoute = 'duta';
-    }
+    currentRoute = 'launcher';
     toast(`Selamat datang, ${res.session.name}!`, 'success');
     checkAuthAndRender();
   }
