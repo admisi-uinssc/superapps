@@ -596,34 +596,82 @@ window.AdmisiModules.pengunjung = {
     const qrCanvas = document.querySelector('#pengunjung-qr-box canvas');
     const qrImg = document.querySelector('#pengunjung-qr-box img');
     const dataUrl = qrCanvas ? qrCanvas.toDataURL('image/png') : (qrImg ? qrImg.src : '');
-    const w = window.open('', '_blank', 'width=700,height=850');
+    const logoUrl = `${window.location.origin}/assets/img/logo-admisi.png`;
+    const w = window.open('', '_blank', 'width=820,height=1050');
     if (!w) {
       window.AdmisiApp.toast('Pop-up diblokir browser.', 'warning');
       return;
     }
     w.document.write(`
       <!DOCTYPE html>
-      <html>
+      <html lang="id">
       <head>
-        <title>Poster QR Buku Tamu Admisi UINSSC</title>
+        <meta charset="UTF-8" />
+        <title>Poster A4 QR Buku Tamu Admisi UINSSC</title>
         <style>
-          body { font-family: Arial, sans-serif; text-align: center; padding: 40px 24px; color: #0f172a; }
-          .card { max-width: 440px; margin: 0 auto; border: 3px solid #065232; border-radius: 24px; padding: 32px 24px; }
-          h1 { font-size: 20px; margin: 0 0 6px; color: #065232; }
-          p { font-size: 13px; color: #475569; margin: 0 0 24px; }
-          img.qr { width: 240px; height: 240px; margin: 0 auto 20px; display: block; }
-          .url { font-size: 11px; color: #64748b; word-break: break-all; }
+          @page { size: A4 portrait; margin: 12mm; }
+          * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif; margin: 0; padding: 16px; background: #f8fafc; color: #0f172a; display: flex; justify-content: center; }
+          .poster { width: 100%; max-width: 680px; background: #ffffff; border: 4px solid #065232; border-radius: 28px; overflow: hidden; box-shadow: 0 20px 45px rgba(4, 36, 23, 0.12); }
+          .header { background: linear-gradient(135deg, #042417 0%, #065232 60%, #8f661c 100%); color: #ffffff; padding: 34px 28px 28px; text-align: center; border-bottom: 5px solid #B8862D; }
+          .logo-box { width: 84px; height: 84px; margin: 0 auto 14px; background: #ffffff; border-radius: 20px; padding: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,0.18); }
+          .logo-box img { width: 100%; height: 100%; object-fit: contain; }
+          .header h1 { font-size: 26px; font-weight: 800; margin: 0 0 6px; letter-spacing: 0.4px; }
+          .header p { font-size: 13px; color: #e2e8f0; margin: 0; font-weight: 600; letter-spacing: 0.3px; }
+          .body { padding: 34px 32px 28px; text-align: center; }
+          .badge { display: inline-block; padding: 6px 16px; border-radius: 999px; background: #ecfdf5; border: 1.5px solid #10b981; color: #065f46; font-size: 12px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 18px; }
+          .qr-frame { display: inline-block; padding: 20px; border-radius: 24px; background: #ffffff; border: 3px solid #B8862D; box-shadow: 0 10px 28px rgba(184, 134, 45, 0.15); margin-bottom: 18px; }
+          .qr-frame img.qr { width: 280px; height: 280px; display: block; }
+          .cta { font-size: 18px; font-weight: 800; color: #042417; margin: 4px 0 18px; }
+          .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; text-align: left; margin-bottom: 22px; }
+          .step { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 14px; }
+          .step-num { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; background: #065232; color: #ffffff; font-size: 11px; font-weight: 800; margin-bottom: 6px; }
+          .step-title { font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 2px; }
+          .step-desc { font-size: 11px; color: #475569; line-height: 1.35; }
+          .footer { background: #f1f5f9; padding: 14px 24px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #475569; text-align: center; }
+          .url { font-family: monospace; font-size: 10.5px; color: #065232; word-break: break-all; margin-top: 4px; font-weight: 700; }
+          @media print { body { background: #ffffff; padding: 0; } .poster { box-shadow: none; max-width: 100%; } }
         </style>
       </head>
       <body>
-        <div class="card">
-          <h1>BUKU TAMU LAYANAN ADMISI</h1>
-          <p>PUSAT ADMISI DAN PROMOSI<br/>UIN SIBER SYEKH NURJATI CIREBON</p>
-          ${dataUrl ? `<img class="qr" src="${dataUrl}" />` : ''}
-          <p style="font-weight:700;color:#0f172a;margin-bottom:8px;">Silakan Scan QR Code untuk Mengisi Daftar Hadir Pengunjung</p>
-          <div class="url">${guestUrl}</div>
+        <div class="poster">
+          <div class="header">
+            <div class="logo-box"><img src="${logoUrl}" alt="Logo Admisi UINSSC" /></div>
+            <h1>BUKU TAMU LAYANAN ADMISI</h1>
+            <p>PUSAT ADMISI DAN PROMOSI &bull; UIN SIBER SYEKH NURJATI CIREBON</p>
+          </div>
+          <div class="body">
+            <div class="badge">Scan QR Code Pengunjung</div>
+            <div>
+              <div class="qr-frame">
+                ${dataUrl ? `<img class="qr" src="${dataUrl}" alt="QR Buku Tamu" />` : ''}
+              </div>
+            </div>
+            <div class="cta">Silakan Scan untuk Mengisi Daftar Hadir Pengunjung</div>
+            <div class="steps">
+              <div class="step">
+                <div class="step-num">1</div>
+                <div class="step-title">Buka Kamera / Scanner</div>
+                <div class="step-desc">Arahkan kamera HP atau aplikasi QR Scanner ke kode di atas.</div>
+              </div>
+              <div class="step">
+                <div class="step-num">2</div>
+                <div class="step-title">Isi Form Singkat</div>
+                <div class="step-desc">Lengkapi nama, asal sekolah/instansi, nomor WA, dan keperluan.</div>
+              </div>
+              <div class="step">
+                <div class="step-num">3</div>
+                <div class="step-title">Kirim Data</div>
+                <div class="step-desc">Tekan tombol Kirim Data Buku Tamu hingga muncul tanda berhasil.</div>
+              </div>
+            </div>
+          </div>
+          <div class="footer">
+            <div>Gedung Siber UIN Siber Syekh Nurjati Cirebon &bull; Layanan Admisi &amp; Promosi</div>
+            <div class="url">${guestUrl}</div>
+          </div>
         </div>
-        <script>window.onload = () => { window.print(); };</script>
+        <script>window.onload = () => { setTimeout(() => window.print(), 250); };</script>
       </body>
       </html>
     `);
