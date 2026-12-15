@@ -4,8 +4,8 @@ window.AdmisiApp = (function () {
 
   const ROUTE_META = {
     launcher: {
-      title: 'Menu Utama Superapps',
-      subtitle: 'Pilih Modul Layanan Pusat Admisi dan Promosi UIN Siber Syekh Nurjati Cirebon'
+      title: 'Pusat Admisi dan Promosi',
+      subtitle: 'UIN Siber Syekh Nurjati Cirebon'
     },
     dashboard: {
       title: 'Dashboard Eksekutif',
@@ -101,7 +101,6 @@ window.AdmisiApp = (function () {
           </div>
           <div>
             <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight drop-shadow-sm">Admisi Superapps</h2>
-            <p class="text-xs sm:text-sm text-emerald-100 font-medium drop-shadow-xs">Pusat Admisi dan Promosi &bull; UIN Siber Syekh Nurjati Cirebon</p>
           </div>
           <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/60 text-xs font-bold text-emerald-900 shadow-sm">
             <span>Selamat Datang, ${escapeHtml(session?.name || 'Pengguna')}</span>
