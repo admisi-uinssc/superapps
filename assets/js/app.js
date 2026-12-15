@@ -93,27 +93,27 @@ window.AdmisiApp = (function () {
     }
 
     main.innerHTML = `
-      <div class="max-w-6xl mx-auto space-y-8 py-2 sm:py-4">
+      <div class="max-w-6xl mx-auto space-y-5 sm:space-y-8 py-1 sm:py-4">
         <!-- Centered Brand Hero Header -->
-        <div class="text-center space-y-2.5">
-          <div class="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-2xl bg-white/90 backdrop-blur-md border border-[#B8862D]/50 p-2.5 shadow-lg flex items-center justify-center">
+        <div class="text-center space-y-2 sm:space-y-2.5">
+          <div class="w-14 h-14 sm:w-20 sm:h-20 mx-auto rounded-2xl bg-white/90 backdrop-blur-md border border-[#B8862D]/50 p-2 sm:p-2.5 shadow-lg flex items-center justify-center">
             <img src="assets/img/logo-admisi.png" alt="Logo Admisi" class="w-full h-full object-contain" />
           </div>
           <div>
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight drop-shadow-sm">Admisi Superapps</h2>
+            <h2 class="text-lg sm:text-2xl font-extrabold text-white tracking-tight drop-shadow-sm">Admisi Superapps</h2>
           </div>
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/60 text-xs font-bold text-emerald-900 shadow-sm">
-            <span>Selamat Datang, ${escapeHtml(session?.name || 'Pengguna')}</span>
+          <div class="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-white/60 text-[11px] sm:text-xs font-bold text-emerald-900 shadow-sm max-w-full truncate">
+            <span class="truncate">Selamat Datang, ${escapeHtml(session?.name || 'Pengguna')}</span>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
           ${items.map((m) => `
-            <button type="button" onclick="AdmisiApp.navigate('${m.id}')" class="group bg-white/80 hover:bg-white/95 backdrop-blur-md rounded-2xl border border-white/60 p-5 flex flex-col items-center justify-center text-center gap-3.5 shadow-md hover:shadow-xl hover:border-emerald-400 hover:-translate-y-0.5 transition-all cursor-pointer min-h-[152px]">
-              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#065232]/12 via-[#00873E]/15 to-[#B8862D]/25 border border-[#B8862D]/35 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
-                <i class="${m.icon} text-2xl bg-gradient-to-br ${m.accent} bg-clip-text text-transparent"></i>
+            <button type="button" onclick="AdmisiApp.navigate('${m.id}')" class="group bg-white/85 hover:bg-white/95 active:scale-[0.98] backdrop-blur-md rounded-2xl border border-white/60 p-3.5 sm:p-5 flex flex-col items-center justify-center text-center gap-2.5 sm:gap-3.5 shadow-md hover:shadow-xl hover:border-emerald-400 hover:-translate-y-0.5 transition-all cursor-pointer min-h-[122px] sm:min-h-[152px]">
+              <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#065232]/12 via-[#00873E]/15 to-[#B8862D]/25 border border-[#B8862D]/35 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
+                <i class="${m.icon} text-xl sm:text-2xl bg-gradient-to-br ${m.accent} bg-clip-text text-transparent"></i>
               </div>
-              <span class="text-xs font-extrabold text-slate-800 group-hover:text-[#065232] leading-snug">${escapeHtml(m.label)}</span>
+              <span class="text-[11px] sm:text-xs font-extrabold text-slate-800 group-hover:text-[#065232] leading-snug">${escapeHtml(m.label)}</span>
             </button>
           `).join('')}
         </div>
@@ -533,6 +533,7 @@ window.AdmisiApp = (function () {
     const mobileNav = document.getElementById('mobile-bottom-nav');
     const mobileMenuBtn = document.querySelector('button[onclick="AdmisiApp.toggleMobileSidebar(true)"]');
     const workspace = document.getElementById('main-workspace');
+    const mainContent = document.getElementById('main-content');
     const footer = workspace?.querySelector('footer');
 
     if (workspace) {
@@ -540,7 +541,7 @@ window.AdmisiApp = (function () {
         workspace.style.backgroundImage = "linear-gradient(135deg, rgba(3, 29, 19, 0.58), rgba(6, 51, 33, 0.42), rgba(15, 23, 42, 0.55)), url('assets/img/gedung-siber.jpg')";
         workspace.style.backgroundSize = 'cover';
         workspace.style.backgroundPosition = 'center';
-        workspace.style.backgroundAttachment = 'fixed';
+        workspace.style.backgroundAttachment = window.innerWidth >= 1024 ? 'fixed' : 'scroll';
       } else {
         workspace.style.backgroundImage = '';
         workspace.style.backgroundSize = '';
@@ -548,10 +549,16 @@ window.AdmisiApp = (function () {
         workspace.style.backgroundAttachment = '';
       }
     }
+    if (mainContent) {
+      mainContent.classList.toggle('pb-6', isLauncher);
+      mainContent.classList.toggle('pb-24', !isLauncher);
+    }
     if (footer) {
       footer.classList.toggle('bg-white/80', isLauncher);
       footer.classList.toggle('backdrop-blur-md', isLauncher);
       footer.classList.toggle('bg-white', !isLauncher);
+      footer.classList.toggle('pb-4', isLauncher);
+      footer.classList.toggle('pb-24', !isLauncher);
     }
 
     if (sidebar) {
