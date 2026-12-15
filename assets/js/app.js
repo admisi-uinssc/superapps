@@ -93,20 +93,21 @@ window.AdmisiApp = (function () {
     }
 
     main.innerHTML = `
-      <div class="space-y-6">
-        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 p-2 flex items-center justify-center shrink-0">
-              <img src="assets/img/logo-admisi.png" alt="Logo Admisi" class="w-full h-full object-contain" />
-            </div>
-            <div>
-              <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Selamat Datang, ${escapeHtml(session?.name || 'Pengguna')}</h2>
-              <p class="text-xs text-slate-500">Pilih ikon modul layanan di bawah untuk membuka halaman kerja.</p>
-            </div>
+      <div class="max-w-6xl mx-auto space-y-8 py-2 sm:py-4">
+        <!-- Centered Brand Hero Header -->
+        <div class="text-center space-y-2.5">
+          <div class="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-2xl bg-white border border-[#B8862D]/40 p-2.5 shadow-md flex items-center justify-center">
+            <img src="assets/img/logo-admisi.png" alt="Logo Admisi" class="w-full h-full object-contain" />
           </div>
-          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 self-start sm:self-auto">
-            <i class="fa-solid fa-grid-2"></i>${items.length} Modul Tersedia
-          </span>
+          <div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Admisi Superapps</h2>
+            <p class="text-xs sm:text-sm text-slate-500 font-medium">Pusat Admisi dan Promosi &bull; UIN Siber Syekh Nurjati Cirebon</p>
+          </div>
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+            <span>Selamat Datang, ${escapeHtml(session?.name || 'Pengguna')}</span>
+            <span class="text-emerald-400">&bull;</span>
+            <span>${items.length} Modul</span>
+          </div>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
@@ -530,9 +531,25 @@ window.AdmisiApp = (function () {
   }
 
   function updateSidebarVisibility() {
+    const isLauncher = currentRoute === 'launcher';
+    const sidebar = document.getElementById('sidebar');
+    const mobileNav = document.getElementById('mobile-bottom-nav');
+    const mobileMenuBtn = document.querySelector('button[onclick="AdmisiApp.toggleMobileSidebar(true)"]');
+
+    if (sidebar) {
+      sidebar.classList.toggle('hidden', isLauncher);
+      sidebar.classList.toggle('lg:hidden', isLauncher);
+    }
+    if (mobileNav) {
+      mobileNav.classList.toggle('hidden', isLauncher);
+    }
+    if (mobileMenuBtn) {
+      mobileMenuBtn.classList.toggle('hidden', isLauncher);
+    }
+
     document.querySelectorAll('.nav-item').forEach((btn) => {
       const nav = btn.dataset.nav;
-      const show = nav === 'launcher' || (currentRoute !== 'launcher' && nav === currentRoute && isRouteAllowed(nav));
+      const show = nav === 'launcher' || (!isLauncher && nav === currentRoute && isRouteAllowed(nav));
       btn.classList.toggle('hidden', !show);
     });
     document.querySelectorAll('.mnav-item').forEach((btn) => {
