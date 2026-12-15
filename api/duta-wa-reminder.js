@@ -31,10 +31,10 @@ function normalizeWa(phone) {
 
 async function fetchDutaNumbersFromFirestore() {
   const projectId = process.env.FIREBASE_PROJECT_ID || 'admisisuperapps';
-  const apiKey = process.env.FIREBASE_WEB_API_KEY || '';
+  const apiKey = process.env.FIREBASE_WEB_API_KEY || 'AIzaSyAIC9oXg1Y-0DAhFG93o-d7UiI_5gBkn9g';
   let idToken = process.env.FIREBASE_ID_TOKEN || '';
 
-  // Jika Anonymous Auth aktif & FIREBASE_WEB_API_KEY tersedia, ambil idToken sementara
+  // Ambil idToken Anonymous Auth jika Anonymous Auth aktif di Firebase
   if (!idToken && apiKey) {
     const authRes = await fetch(
       `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(apiKey)}`,
@@ -53,7 +53,7 @@ async function fetchDutaNumbersFromFirestore() {
   const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/admisi_db/duta_kampus`;
   const headers = idToken ? { Authorization: `Bearer ${idToken}` } : {};
   const res = await fetch(url, { headers });
-  if (!res.ok) return [];
+  if (!res.ok) return { numbers: [], source: 'firestore_error', status: res.status };
 
   const doc = await res.json();
   const values = doc?.fields?.payload?.arrayValue?.values || [];
@@ -62,7 +62,7 @@ async function fetchDutaNumbersFromFirestore() {
     .map(normalizeWa)
     .filter(Boolean);
 
-  return Array.from(new Set(numbers));
+  return { numbers: Array.from(new Set(numbers)), source: 'firestore' };
 }
 
 async function sendViaGateway(numbers, message, override = {}) {
@@ -166,21 +166,38 @@ module.exports = async function handler(req, res) {
 
   const message = (body?.message || '').trim() || (slot === 'pagi' ? msgPagi : msgSore);
 
+  const dryrun = req.query?.dryrun === '1' || req.query?.dryrun === 'true';
   let numbers = Array.isArray(body?.targets)
     ? body.targets.map(normalizeWa).filter(Boolean)
     : [];
+  let source = numbers.length > 0 ? 'request' : '';
   if (numbers.length === 0) {
-    numbers = await fetchDutaNumbersFromFirestore();
+    const fsRes = await fetchDutaNumbersFromFirestore();
+    if (fsRes.numbers.length > 0) {
+      numbers = fsRes.numbers;
+      source = fsRes.source;
+    }
   }
   if (numbers.length === 0 && process.env.DUTA_WA_NUMBERS) {
     numbers = process.env.DUTA_WA_NUMBERS.split(',').map(normalizeWa).filter(Boolean);
+    if (numbers.length > 0) source = 'env';
+  }
+
+  if (dryrun) {
+    return res.status(200).json({
+      ok: numbers.length > 0,
+      dryrun: true,
+      source: source || 'none',
+      recipientCount: numbers.length,
+      hasToken: Boolean(process.env.WA_GATEWAY_TOKEN || process.env.FONNTE_TOKEN),
+    });
   }
 
   if (numbers.length === 0) {
     return res.status(200).json({
       ok: false,
       slot,
-      error: 'Tidak ada nomor WA Duta ditemukan (pastikan DUTA_WA_NUMBERS atau akses Firestore sudah dikonfigurasi).',
+      error: 'Tidak ada nomor WA Duta ditemukan (pastikan Anonymous Auth Firebase aktif atau DUTA_WA_NUMBERS diisi).',
     });
   }
 

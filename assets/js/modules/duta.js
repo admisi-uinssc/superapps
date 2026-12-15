@@ -735,9 +735,12 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
                 Test Sore
               </button>
             </div>
-            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[10px] text-slate-600 leading-relaxed">
-              <strong>Info Otomatisasi 24/7:</strong> Jadwal server Vercel sudah aktif di <code class="font-mono">/api/duta-wa-reminder</code> (07:30 &amp; 16:00 WIB, Senin–Jumat). Agar terkirim walau browser ditutup, tambahkan <code class="font-mono">FONNTE_TOKEN</code> &amp; <code class="font-mono">DUTA_WA_NUMBERS</code> di Vercel Environment Variables.
-              <button type="button" onclick="AdmisiModules.duta.copyEnvWaNumbers()" class="ml-1 text-emerald-700 font-bold underline cursor-pointer">Salin format DUTA_WA_NUMBERS</button>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[10px] text-slate-600 leading-relaxed space-y-1">
+              <div><strong>Sinkronisasi Otomatis Server 24/7:</strong> Jadwal Vercel (<code class="font-mono">07:30</code> &amp; <code class="font-mono">16:00 WIB</code>, Senin–Jumat) otomatis membaca nomor WA Duta dari Firestore (jika <em>Anonymous Auth</em> Firebase aktif) atau <code class="font-mono">DUTA_WA_NUMBERS</code> di Vercel.</div>
+              <div class="flex flex-wrap items-center gap-3">
+                <button type="button" onclick="AdmisiModules.duta.checkServerWaSync()" class="text-indigo-700 font-bold underline cursor-pointer">Cek Status Sinkronisasi Server</button>
+                <button type="button" onclick="AdmisiModules.duta.copyEnvWaNumbers()" class="text-emerald-700 font-bold underline cursor-pointer">Salin format DUTA_WA_NUMBERS</button>
+              </div>
             </div>
           </div>
         </div>
@@ -898,6 +901,26 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
     const unique = Array.from(new Set(nums));
     navigator.clipboard?.writeText(unique.join(','));
     window.AdmisiApp.toast(`${unique.length} nomor format 628xxx disalin untuk DUTA_WA_NUMBERS!`, 'success');
+  },
+
+  async checkServerWaSync() {
+    try {
+      const res = await fetch('/api/duta-wa-reminder?dryrun=1&force=1');
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        window.AdmisiApp.toast('Gagal mengecek endpoint server.', 'error');
+        return;
+      }
+      if (json.source === 'firestore') {
+        window.AdmisiApp.toast(`Sinkronisasi Otomatis Aktif! Server membaca ${json.recipientCount} nomor WA langsung dari Firestore (Token Fonnte: ${json.hasToken ? 'Siap' : 'Belum diset'}).`, 'success');
+      } else if (json.source === 'env') {
+        window.AdmisiApp.toast(`Server memakai DUTA_WA_NUMBERS (${json.recipientCount} nomor). Aktifkan Anonymous Auth di Firebase agar otomatis tanpa update Vercel.`, 'info');
+      } else {
+        window.AdmisiApp.toast('Belum ada nomor terbaca di server. Aktifkan Anonymous Auth di Firebase atau isi DUTA_WA_NUMBERS di Vercel.', 'warning');
+      }
+    } catch (err) {
+      window.AdmisiApp.toast(`Gagal cek sinkronisasi: ${err.message}`, 'error');
+    }
   },
 
   async sendAutoWaReminder(slot = 'pagi', isTest = false) {
