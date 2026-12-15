@@ -29,6 +29,7 @@ window.AdmisiStore = (function () {
     'duta_kampus',
     'duta_absensi',
     'duta_laporan',
+    'survey_kepuasan',
     'notifications'
   ];
 
@@ -80,6 +81,10 @@ window.AdmisiStore = (function () {
       }
       if (!parsed.duta_laporan) {
         parsed.duta_laporan = [];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
+      if (!parsed.survey_kepuasan) {
+        parsed.survey_kepuasan = [];
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
       if (!parsed.auth_users) {
@@ -1178,6 +1183,36 @@ window.AdmisiStore = (function () {
     return { ok: true, data: item };
   }
 
+  function addSurveyKepuasan(payload = {}) {
+    if (!Array.isArray(db.survey_kepuasan)) db.survey_kepuasan = [];
+    const item = {
+      id: 'srv-' + Date.now(),
+      tanggal: payload.tanggal || new Date().toISOString().slice(0, 10),
+      waktu: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+      nama_responden: String(payload.nama_responden || 'Anonim').trim() || 'Anonim',
+      petugas_layanan: String(payload.petugas_layanan || '').trim(),
+      layanan_petugas: Math.min(5, Math.max(1, Number(payload.layanan_petugas) || 5)),
+      kemudahan_info_pmb: Math.min(5, Math.max(1, Number(payload.kemudahan_info_pmb) || 5)),
+      saran: String(payload.saran || '').trim(),
+      created_at: new Date().toISOString()
+    };
+    db.survey_kepuasan.unshift(item);
+    pushNotification('Survey Kepuasan Baru', `${item.nama_responden} (Admin ${item.layanan_petugas}/5, PMB ${item.kemudahan_info_pmb}/5)`, 'pengunjung');
+    save();
+    return { ok: true, data: item };
+  }
+
+  function deleteSurveyKepuasan(id) {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data survey.' };
+    }
+    if (!Array.isArray(db.survey_kepuasan)) db.survey_kepuasan = [];
+    db.survey_kepuasan = db.survey_kepuasan.filter((s) => s.id !== id);
+    logActivity('pengunjung', 'Hapus Survey Kepuasan', `ID ${id}`);
+    save();
+    return { ok: true };
+  }
+
   function updateStatusProspek(id, status) {
     const vis = db.pengunjung_admisi.find((v) => v.id === id);
     if (!vis) return;
@@ -1807,6 +1842,8 @@ window.AdmisiStore = (function () {
     syncAbsensiDayToGoogleDrive,
     recordDutaFaceAbsensi,
     addDutaLaporan,
-    deleteDutaLaporan
+    deleteDutaLaporan,
+    addSurveyKepuasan,
+    deleteSurveyKepuasan
   };
 })();

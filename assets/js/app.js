@@ -108,6 +108,10 @@ window.AdmisiApp = (function () {
     return new URLSearchParams(window.location.search).get('mode') === 'buku-tamu';
   }
 
+  function isSurveyMode() {
+    return new URLSearchParams(window.location.search).get('mode') === 'survey-layanan';
+  }
+
   function renderGuestbookScreen() {
     const guestEl = document.getElementById('guestbook-screen');
     if (!guestEl) return;
@@ -205,8 +209,122 @@ window.AdmisiApp = (function () {
     document.getElementById('guestbook-success')?.classList.add('hidden');
   }
 
+  function renderSurveyScreen() {
+    const el = document.getElementById('survey-screen');
+    if (!el) return;
+    const renderStars = (field, defaultVal = 5) => `
+      <input type="hidden" id="survey-val-${field}" name="${field}" value="${defaultVal}" />
+      <div class="flex items-center gap-2 mt-1.5" id="survey-stars-${field}">
+        ${[1, 2, 3, 4, 5].map((n) => `
+          <button type="button" onclick="AdmisiApp.setSurveyStar('${field}', ${n})" data-star="${n}" class="w-10 h-10 rounded-xl border border-amber-300 bg-amber-50 text-amber-500 text-lg flex items-center justify-center transition cursor-pointer hover:scale-105">
+            <i class="fa-solid fa-star"></i>
+          </button>
+        `).join('')}
+        <span id="survey-label-${field}" class="ml-1 text-[11px] font-bold text-emerald-700">Sangat Puas (5/5)</span>
+      </div>
+    `;
+    el.innerHTML = `
+      <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-emerald-900/15 overflow-hidden">
+        <div class="bg-gradient-to-r from-[#042417] via-[#065232] to-[#8f661c] p-6 text-white text-center">
+          <img src="assets/img/logo-admisi.png" alt="Logo Admisi" class="w-16 h-16 mx-auto rounded-2xl bg-white p-1.5 shadow-md object-contain mb-3" />
+          <h1 class="text-lg font-extrabold tracking-tight">Survey Kepuasan Layanan Admisi</h1>
+          <p class="text-xs text-emerald-100 mt-1">Pusat Admisi dan Promosi &bull; UIN Siber Syekh Nurjati Cirebon</p>
+        </div>
+        <form id="survey-form" onsubmit="AdmisiApp.submitSurvey(event)" class="p-6 space-y-4 text-xs">
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 text-[11px] leading-relaxed">
+            Terima kasih telah berkunjung. Mohon luangkan waktu sejenak sebelum pulang untuk menilai pelayanan petugas kami &amp; kemudahan informasi PMB.
+          </div>
+          <div>
+            <label class="block font-bold text-slate-800">1. Kepuasan Terhadap Layanan Petugas / Admin Admisi *</label>
+            ${renderStars('layanan_petugas', 5)}
+          </div>
+          <div>
+            <label class="block font-bold text-slate-800">2. Kemudahan Mengakses Informasi PMB *</label>
+            ${renderStars('kemudahan_info_pmb', 5)}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Nama Anda (Opsional)</label>
+              <input name="nama_responden" placeholder="Contoh: Ahmad / Anonim" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Petugas yang Melayani (Opsional)</label>
+              <input name="petugas_layanan" placeholder="Nama petugas / Duta" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Saran, Kesan &amp; Masukan (Opsional)</label>
+            <textarea name="saran" rows="3" placeholder="Tuliskan masukan agar layanan kami semakin baik..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"></textarea>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold text-xs shadow-md transition cursor-pointer">
+            <i class="fa-solid fa-paper-plane mr-1.5"></i>Kirim Penilaian Survey
+          </button>
+        </form>
+        <div id="survey-success" class="hidden p-8 text-center space-y-3">
+          <div class="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl">
+            <i class="fa-solid fa-heart"></i>
+          </div>
+          <h2 class="text-base font-extrabold text-slate-900">Terima Kasih Atas Penilaian Anda!</h2>
+          <p class="text-xs text-slate-500">Masukan Anda membantu Pusat Admisi &amp; Promosi UINSSC memberikan pelayanan yang lebih baik.</p>
+          <button type="button" onclick="AdmisiApp.resetSurvey()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+            Isi Survey Lagi
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function setSurveyStar(field, val) {
+    const input = document.getElementById(`survey-val-${field}`);
+    if (input) input.value = String(val);
+    const wrap = document.getElementById(`survey-stars-${field}`);
+    if (wrap) {
+      wrap.querySelectorAll('button[data-star]').forEach((btn) => {
+        const star = Number(btn.getAttribute('data-star'));
+        if (star <= val) {
+          btn.className = 'w-10 h-10 rounded-xl border border-amber-300 bg-amber-50 text-amber-500 text-lg flex items-center justify-center transition cursor-pointer hover:scale-105';
+        } else {
+          btn.className = 'w-10 h-10 rounded-xl border border-slate-200 bg-slate-50 text-slate-300 text-lg flex items-center justify-center transition cursor-pointer hover:scale-105';
+        }
+      });
+    }
+    const lbl = document.getElementById(`survey-label-${field}`);
+    const labels = {
+      1: 'Kurang Sekali (1/5)',
+      2: 'Kurang (2/5)',
+      3: 'Cukup (3/5)',
+      4: 'Puas (4/5)',
+      5: 'Sangat Puas (5/5)'
+    };
+    if (lbl) lbl.textContent = labels[val] || `${val}/5`;
+  }
+
+  function submitSurvey(e) {
+    e.preventDefault();
+    try {
+      const fd = new FormData(e.target);
+      window.AdmisiStore.addSurveyKepuasan(Object.fromEntries(fd.entries()));
+      document.getElementById('survey-form')?.classList.add('hidden');
+      document.getElementById('survey-success')?.classList.remove('hidden');
+    } catch (err) {
+      toast('Gagal mengirim survey: ' + (err.message || err), 'error');
+    }
+  }
+
+  function resetSurvey() {
+    const form = document.getElementById('survey-form');
+    if (form) {
+      form.reset();
+      form.classList.remove('hidden');
+      setSurveyStar('layanan_petugas', 5);
+      setSurveyStar('kemudahan_info_pmb', 5);
+    }
+    document.getElementById('survey-success')?.classList.add('hidden');
+  }
+
   function checkAuthAndRender() {
     const guestScreen = document.getElementById('guestbook-screen');
+    const surveyScreen = document.getElementById('survey-screen');
     const session = window.AdmisiStore.getSession();
     const loginScreen = document.getElementById('login-screen');
     const appShell = document.getElementById('app-shell');
@@ -216,6 +334,19 @@ window.AdmisiApp = (function () {
         guestScreen.classList.remove('hidden');
         renderGuestbookScreen();
       }
+      if (surveyScreen) surveyScreen.classList.add('hidden');
+      loginScreen.classList.add('hidden');
+      appShell.classList.add('hidden');
+      appShell.classList.remove('flex');
+      return;
+    }
+
+    if (isSurveyMode()) {
+      if (surveyScreen) {
+        surveyScreen.classList.remove('hidden');
+        renderSurveyScreen();
+      }
+      if (guestScreen) guestScreen.classList.add('hidden');
       loginScreen.classList.add('hidden');
       appShell.classList.add('hidden');
       appShell.classList.remove('flex');
@@ -223,6 +354,7 @@ window.AdmisiApp = (function () {
     }
 
     if (guestScreen) guestScreen.classList.add('hidden');
+    if (surveyScreen) surveyScreen.classList.add('hidden');
 
     if (!session) {
       loginScreen.classList.remove('hidden');
@@ -752,7 +884,7 @@ window.AdmisiApp = (function () {
     updateInstallUi();
 
     const info = detectDeviceInfo();
-    if (!info.isInstalled && !isGuestbookMode()) {
+    if (!info.isInstalled && !isGuestbookMode() && !isSurveyMode()) {
       const dismissedAt = Number(localStorage.getItem('admisi_pwa_dismissed_at') || 0);
       const threeDays = 3 * 24 * 60 * 60 * 1000;
       if (!dismissedAt || Date.now() - dismissedAt > threeDays) {
@@ -905,6 +1037,9 @@ window.AdmisiApp = (function () {
     resetSimulation,
     submitGuestbook,
     resetGuestbook,
+    setSurveyStar,
+    submitSurvey,
+    resetSurvey,
     openMyProfileModal,
     previewProfileAvatar,
     clearProfileAvatar,

@@ -2,8 +2,14 @@ window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.pengunjung = {
   STATUS_LIST: ['Baru Konsultasi', 'Perlu Follow-up', 'Ambil Formulir', 'Sudah Mendaftar'],
+  activeTab: 'tamu', // 'tamu' | 'survey'
   dateFrom: '',
   dateTo: '',
+
+  setTab(tab) {
+    this.activeTab = tab;
+    this.render();
+  },
 
   setDateFilter(field, val) {
     this[field] = val;
@@ -52,9 +58,35 @@ window.AdmisiModules.pengunjung = {
     const topSchool = this.getTopField(visitors, 'asal_sekolah');
     const topSource = this.getTopField(visitors, 'sumber_informasi');
     const { escapeHtml, formatWaLink } = window.AdmisiUtils;
+    const surveys = window.AdmisiStore.getDB().survey_kepuasan || [];
 
     const html = `
       <div class="space-y-6">
+        <!-- Tab Switcher + Quick QR Actions -->
+        <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div class="inline-flex rounded-xl bg-white border border-slate-200 p-1 shadow-xs gap-1">
+            <button type="button" onclick="AdmisiModules.pengunjung.setTab('tamu')" class="px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition cursor-pointer ${this.activeTab === 'tamu' ? 'bg-[#065232] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'}">
+              <i class="fa-solid fa-users-viewfinder"></i>
+              <span>Buku Tamu &amp; Prospek</span>
+            </button>
+            <button type="button" onclick="AdmisiModules.pengunjung.setTab('survey')" class="px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition cursor-pointer ${this.activeTab === 'survey' ? 'bg-[#065232] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'}">
+              <i class="fa-solid fa-star"></i>
+              <span>Survey Kepuasan (${surveys.length})</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="AdmisiModules.pengunjung.openQrModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+              <i class="fa-solid fa-qrcode"></i>
+              <span>QR Buku Tamu</span>
+            </button>
+            <button type="button" onclick="AdmisiModules.pengunjung.openSurveyQrModal()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+              <i class="fa-solid fa-star-half-stroke"></i>
+              <span>QR Survey Kepuasan</span>
+            </button>
+          </div>
+        </div>
+
+        ${this.activeTab === 'survey' ? this.renderSurveyTab() : `
         <!-- Stats Cards -->
         <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
@@ -312,6 +344,7 @@ window.AdmisiModules.pengunjung = {
           <!-- Template Resmi Buku Tamu / Daftar Pengunjung -->
           ${this.buildOfficialTableHtml()}
         </div>
+        `}
       </div>
     `;
 
@@ -669,6 +702,248 @@ window.AdmisiModules.pengunjung = {
           <div class="footer">
             <div>Gedung Siber UIN Siber Syekh Nurjati Cirebon &bull; Layanan Admisi &amp; Promosi</div>
             <div class="url">${guestUrl}</div>
+          </div>
+        </div>
+        <script>window.onload = () => { setTimeout(() => window.print(), 250); };</script>
+      </body>
+      </html>
+    `);
+    w.document.close();
+  },
+
+  renderSurveyTab() {
+    const surveys = window.AdmisiStore.getDB().survey_kepuasan || [];
+    const total = surveys.length;
+    const avgAdmin = total ? (surveys.reduce((s, r) => s + (Number(r.layanan_petugas) || 0), 0) / total).toFixed(2) : '0.00';
+    const avgPmb = total ? (surveys.reduce((s, r) => s + (Number(r.kemudahan_info_pmb) || 0), 0) / total).toFixed(2) : '0.00';
+    const isSuper = window.AdmisiStore.isSuperAdmin();
+    const { escapeHtml } = window.AdmisiUtils;
+    const stars = (n) => Array.from({ length: 5 }, (_, i) => `<i class="fa-solid fa-star ${i < Number(n) ? 'text-amber-400' : 'text-slate-200'}"></i>`).join('');
+
+    return `
+      <div class="space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Total Responden Survey</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">${total}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Kepuasan Layanan Admin</div>
+            <div class="text-2xl font-extrabold text-emerald-700 mt-1">${avgAdmin} <span class="text-xs font-semibold text-amber-500">/ 5.00</span></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Kemudahan Informasi PMB</div>
+            <div class="text-2xl font-extrabold text-indigo-700 mt-1">${avgPmb} <span class="text-xs font-semibold text-amber-500">/ 5.00</span></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Rekap Survey Kepuasan Layanan Pengunjung</h3>
+              <p class="text-xs text-slate-500">Diisi oleh pengunjung setelah mendapatkan layanan di Pusat Admisi &amp; Promosi.</p>
+            </div>
+            <div class="flex items-center gap-2 print:hidden">
+              <button type="button" onclick="AdmisiModules.pengunjung.openSurveyQrModal()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-qrcode mr-1.5"></i>QR &amp; Cetak Poster Survey
+              </button>
+              <button type="button" onclick="AdmisiModules.pengunjung.exportSurveyCSV()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-csv mr-1.5"></i>Export CSV
+              </button>
+            </div>
+          </div>
+
+          ${total === 0 ? `
+            <div class="py-12 text-center text-slate-400 text-xs">
+              <i class="fa-solid fa-star text-2xl mb-2 block"></i>
+              Belum ada data survey kepuasan masuk. Cetak poster QR Survey untuk meja layanan.
+            </div>
+          ` : `
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                    <th class="pb-2.5 pr-3">Tanggal</th>
+                    <th class="pb-2.5 pr-3">Responden &amp; Petugas</th>
+                    <th class="pb-2.5 pr-3">Layanan Admin</th>
+                    <th class="pb-2.5 pr-3">Info PMB</th>
+                    <th class="pb-2.5 pr-3">Saran &amp; Masukan</th>
+                    ${isSuper ? '<th class="pb-2.5 text-right print:hidden">Aksi</th>' : ''}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${surveys.map((s) => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-3 pr-3 whitespace-nowrap text-slate-600">
+                        <div class="font-semibold">${escapeHtml(s.tanggal)}</div>
+                        <div class="text-[10px] text-slate-400">${escapeHtml(s.waktu || '')}</div>
+                      </td>
+                      <td class="py-3 pr-3">
+                        <div class="font-bold text-slate-900">${escapeHtml(s.nama_responden || 'Anonim')}</div>
+                        ${s.petugas_layanan ? `<div class="text-[10px] text-slate-500">Petugas: ${escapeHtml(s.petugas_layanan)}</div>` : ''}
+                      </td>
+                      <td class="py-3 pr-3 whitespace-nowrap">
+                        <div class="text-xs">${stars(s.layanan_petugas)}</div>
+                        <div class="text-[10px] font-bold text-slate-500 mt-0.5">${s.layanan_petugas}/5</div>
+                      </td>
+                      <td class="py-3 pr-3 whitespace-nowrap">
+                        <div class="text-xs">${stars(s.kemudahan_info_pmb)}</div>
+                        <div class="text-[10px] font-bold text-slate-500 mt-0.5">${s.kemudahan_info_pmb}/5</div>
+                      </td>
+                      <td class="py-3 pr-3 text-slate-600 max-w-xs">${escapeHtml(s.saran || '-')}</td>
+                      ${isSuper ? `
+                        <td class="py-3 text-right print:hidden">
+                          <button type="button" onclick="AdmisiModules.pengunjung.deleteSurvey('${s.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer" title="Hapus">
+                            <i class="fa-solid fa-trash-can"></i>
+                          </button>
+                        </td>
+                      ` : ''}
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+  },
+
+  deleteSurvey(id) {
+    if (!confirm('Hapus data survey kepuasan ini?')) return;
+    const res = window.AdmisiStore.deleteSurveyKepuasan(id);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Data survey dihapus.', 'success');
+    this.render();
+  },
+
+  exportSurveyCSV() {
+    const surveys = window.AdmisiStore.getDB().survey_kepuasan || [];
+    if (!surveys.length) {
+      window.AdmisiApp.toast('Belum ada data survey untuk diekspor.', 'warning');
+      return;
+    }
+    const headers = ['Tanggal', 'Waktu', 'Nama Responden', 'Petugas Layanan', 'Kepuasan Admin (1-5)', 'Kemudahan Info PMB (1-5)', 'Saran'];
+    const rows = surveys.map((s) => [s.tanggal, s.waktu || '', s.nama_responden || 'Anonim', s.petugas_layanan || '', s.layanan_petugas, s.kemudahan_info_pmb, s.saran || '']);
+    const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Rekap_Survey_Kepuasan_Admisi_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    window.AdmisiApp.toast('CSV Survey Kepuasan diunduh!', 'success');
+  },
+
+  openSurveyQrModal() {
+    const surveyUrl = `${window.location.origin}${window.location.pathname}?mode=survey-layanan`;
+    const body = `
+      <div class="space-y-4 text-center text-xs">
+        <p class="text-slate-600">Scan QR Code di bawah setelah pengunjung selesai dilayani untuk mengisi <strong>Survey Kepuasan Layanan Admin &amp; Kemudahan Informasi PMB</strong>:</p>
+        <div id="survey-qr-box" class="inline-flex p-4 rounded-2xl bg-white border border-amber-300 shadow-xs mx-auto"></div>
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 font-mono text-[11px] text-slate-700 break-all select-all">${window.AdmisiUtils.escapeHtml(surveyUrl)}</div>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button type="button" onclick="navigator.clipboard?.writeText('${surveyUrl}'); AdmisiApp.toast('Link Survey Kepuasan disalin!', 'success');" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+            <i class="fa-regular fa-copy mr-1.5"></i>Salin Link
+          </button>
+          <a href="${surveyUrl}" target="_blank" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+            <i class="fa-solid fa-arrow-up-right-from-square mr-1.5"></i>Buka Form
+          </a>
+          <button type="button" onclick="AdmisiModules.pengunjung.printSurveyQrPoster('${surveyUrl}')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold cursor-pointer">
+            <i class="fa-solid fa-print mr-1.5"></i>Cetak Poster QR Survey (A4)
+          </button>
+        </div>
+      </div>
+    `;
+    window.AdmisiApp.openModal('QR Code & Poster Survey Kepuasan Layanan', body);
+    setTimeout(() => {
+      const box = document.getElementById('survey-qr-box');
+      if (box && typeof QRCode !== 'undefined') {
+        box.innerHTML = '';
+        new QRCode(box, { text: surveyUrl, width: 180, height: 180, colorDark: '#042417', colorLight: '#ffffff' });
+      }
+    }, 50);
+  },
+
+  printSurveyQrPoster(surveyUrl) {
+    const qrCanvas = document.querySelector('#survey-qr-box canvas');
+    const qrImg = document.querySelector('#survey-qr-box img');
+    const dataUrl = qrCanvas ? qrCanvas.toDataURL('image/png') : (qrImg ? qrImg.src : '');
+    const logoUrl = `${window.location.origin}/assets/img/logo-admisi.png`;
+    const w = window.open('', '_blank', 'width=820,height=1050');
+    if (!w) {
+      window.AdmisiApp.toast('Pop-up diblokir browser.', 'warning');
+      return;
+    }
+    w.document.write(`
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Poster A4 QR Survey Kepuasan Admisi UINSSC</title>
+        <style>
+          @page { size: A4 portrait; margin: 12mm; }
+          * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif; margin: 0; padding: 16px; background: #f8fafc; color: #0f172a; display: flex; justify-content: center; }
+          .poster { width: 100%; max-width: 680px; background: #ffffff; border: 4px solid #B8862D; border-radius: 28px; overflow: hidden; box-shadow: 0 20px 45px rgba(4, 36, 23, 0.12); }
+          .header { background: linear-gradient(135deg, #042417 0%, #065232 55%, #B8862D 100%); color: #ffffff; padding: 34px 28px 28px; text-align: center; border-bottom: 5px solid #B8862D; }
+          .logo-box { width: 84px; height: 84px; margin: 0 auto 14px; background: #ffffff; border-radius: 20px; padding: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,0.18); }
+          .logo-box img { width: 100%; height: 100%; object-fit: contain; }
+          .header h1 { font-size: 25px; font-weight: 800; margin: 0 0 6px; letter-spacing: 0.4px; }
+          .header p { font-size: 13px; color: #e2e8f0; margin: 0; font-weight: 600; letter-spacing: 0.3px; }
+          .body { padding: 34px 32px 28px; text-align: center; }
+          .badge { display: inline-block; padding: 6px 16px; border-radius: 999px; background: #fef3c7; border: 1.5px solid #d97706; color: #92400e; font-size: 12px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 18px; }
+          .qr-frame { display: inline-block; padding: 20px; border-radius: 24px; background: #ffffff; border: 3px solid #065232; box-shadow: 0 10px 28px rgba(6, 82, 50, 0.15); margin-bottom: 18px; }
+          .qr-frame img.qr { width: 280px; height: 280px; display: block; }
+          .cta { font-size: 18px; font-weight: 800; color: #042417; margin: 4px 0 18px; }
+          .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; text-align: left; margin-bottom: 22px; }
+          .step { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 14px; }
+          .step-num { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; background: #B8862D; color: #ffffff; font-size: 11px; font-weight: 800; margin-bottom: 6px; }
+          .step-title { font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 2px; }
+          .step-desc { font-size: 11px; color: #475569; line-height: 1.35; }
+          .footer { background: #f1f5f9; padding: 14px 24px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #475569; text-align: center; }
+          .url { font-family: monospace; font-size: 10.5px; color: #065232; word-break: break-all; margin-top: 4px; font-weight: 700; }
+          @media print { body { background: #ffffff; padding: 0; } .poster { box-shadow: none; max-width: 100%; } }
+        </style>
+      </head>
+      <body>
+        <div class="poster">
+          <div class="header">
+            <div class="logo-box"><img src="${logoUrl}" alt="Logo Admisi UINSSC" /></div>
+            <h1>SURVEY KEPUASAN LAYANAN ADMISI</h1>
+            <p>PUSAT ADMISI DAN PROMOSI &bull; UIN SIBER SYEKH NURJATI CIREBON</p>
+          </div>
+          <div class="body">
+            <div class="badge">Scan Sebelum Pulang &bull; Beri Penilaian</div>
+            <div>
+              <div class="qr-frame">
+                ${dataUrl ? `<img class="qr" src="${dataUrl}" alt="QR Survey Kepuasan" />` : ''}
+              </div>
+            </div>
+            <div class="cta">Bantu Kami Menilai Pelayanan Petugas &amp; Kemudahan Informasi PMB</div>
+            <div class="steps">
+              <div class="step">
+                <div class="step-num">1</div>
+                <div class="step-title">Scan QR Code</div>
+                <div class="step-desc">Arahkan kamera HP Anda ke QR Code di atas setelah selesai dilayani.</div>
+              </div>
+              <div class="step">
+                <div class="step-num">2</div>
+                <div class="step-title">Beri Bintang (1–5)</div>
+                <div class="step-desc">Nilai kepuasan layanan admin/petugas dan kemudahan akses info PMB.</div>
+              </div>
+              <div class="step">
+                <div class="step-num">3</div>
+                <div class="step-title">Kirim Penilaian</div>
+                <div class="step-desc">Tambahkan saran singkat (opsional) lalu tekan tombol Kirim.</div>
+              </div>
+            </div>
+          </div>
+          <div class="footer">
+            <div>Gedung Siber UIN Siber Syekh Nurjati Cirebon &bull; Layanan Admisi &amp; Promosi</div>
+            <div class="url">${surveyUrl}</div>
           </div>
         </div>
         <script>window.onload = () => { setTimeout(() => window.print(), 250); };</script>
