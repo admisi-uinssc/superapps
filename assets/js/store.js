@@ -610,9 +610,39 @@ window.AdmisiStore = (function () {
           base64
         })
       });
-      return { ok: true };
+      const lastIso = new Date().toISOString();
+      localStorage.setItem('admisi_last_gdrive_backup_at', lastIso);
+      if (db.unit_settings) {
+        db.unit_settings.last_gdrive_backup_at = lastIso;
+        save();
+      }
+      return { ok: true, backedUpAt: lastIso };
     } catch (err) {
       return { ok: false, message: 'Gagal mengirim backup ke Google Drive: ' + err.message };
+    }
+  }
+
+  let _autoBackupRunning = false;
+  async function checkAndRunAutoDriveBackup() {
+    if (_autoBackupRunning || !isSuperAdmin()) return { skipped: true };
+    const settings = db.unit_settings || {};
+    const webhookUrl = (settings.gdrive_webhook_url || '').trim();
+    if (!webhookUrl || settings.auto_backup_gdrive_enabled === false) {
+      return { skipped: true };
+    }
+    const freq = settings.auto_backup_gdrive_freq === 'weekly' ? 'weekly' : 'daily';
+    const intervalMs = freq === 'weekly' ? 7 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+    const lastIso = settings.last_gdrive_backup_at || localStorage.getItem('admisi_last_gdrive_backup_at') || '';
+    const lastMs = lastIso ? new Date(lastIso).getTime() : 0;
+    if (lastMs && Date.now() - lastMs < intervalMs) {
+      return { skipped: true };
+    }
+    _autoBackupRunning = true;
+    try {
+      const res = await backupJsonToGoogleDrive();
+      return res;
+    } finally {
+      _autoBackupRunning = false;
     }
   }
 
@@ -1235,6 +1265,9 @@ window.AdmisiStore = (function () {
       operator: Array.isArray(payload.operator) ? payload.operator : db.unit_settings.operator,
       penanggung_jawab: Array.isArray(payload.penanggung_jawab) ? payload.penanggung_jawab : db.unit_settings.penanggung_jawab,
       gdrive_webhook_url: (payload.gdrive_webhook_url !== undefined ? String(payload.gdrive_webhook_url) : (db.unit_settings.gdrive_webhook_url || '')).trim(),
+      auto_backup_gdrive_enabled: payload.auto_backup_gdrive_enabled !== undefined ? !!payload.auto_backup_gdrive_enabled : (db.unit_settings.auto_backup_gdrive_enabled !== false),
+      auto_backup_gdrive_freq: payload.auto_backup_gdrive_freq || db.unit_settings.auto_backup_gdrive_freq || 'daily',
+      last_gdrive_backup_at: payload.last_gdrive_backup_at || db.unit_settings.last_gdrive_backup_at || '',
       ttd_jabatan: (payload.ttd_jabatan !== undefined ? String(payload.ttd_jabatan) : (db.unit_settings.ttd_jabatan || 'Kepala Pusat Admisi dan Promosi')).trim(),
       ttd_nip: (payload.ttd_nip !== undefined ? String(payload.ttd_nip) : (db.unit_settings.ttd_nip || '')).trim(),
       ttd_image_data: payload.ttd_image_data !== undefined ? payload.ttd_image_data : (db.unit_settings.ttd_image_data || '')
@@ -1759,6 +1792,7 @@ window.AdmisiStore = (function () {
     copyPmbProdiToYear,
     restoreDatabaseJSON,
     backupJsonToGoogleDrive,
+    checkAndRunAutoDriveBackup,
     upsertSosmedAccount,
     deleteSosmedAccount,
     addSosmedPost,

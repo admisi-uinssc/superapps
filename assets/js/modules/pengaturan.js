@@ -258,11 +258,11 @@ window.AdmisiModules.pengaturan = {
 
       <!-- Backup & Restore Database JSON (Khusus Super Admin) -->
       ${isAdmin ? `
-        <div class="mt-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+        <div class="mt-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 class="text-sm font-bold text-slate-900">Backup &amp; Restore Database (.json)</h3>
-              <p class="text-xs text-slate-500 mt-0.5">Unduh cadangan seluruh data aplikasi (RKKL, RAB, Persuratan, Promosi, Pengunjung, PMB, User) atau pulihkan dari file backup.</p>
+              <p class="text-xs text-slate-500 mt-0.5">Unduh cadangan seluruh data aplikasi (RKKL, RAB, Persuratan, Promosi, Pengunjung, PMB, Duta, User) atau pulihkan dari file backup.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" onclick="AdmisiModules.pengaturan.backupToGoogleDrive()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
@@ -275,6 +275,24 @@ window.AdmisiModules.pengaturan = {
                 <i class="fa-solid fa-upload mr-1.5"></i>Restore Backup (.json)
                 <input type="file" accept=".json,application/json" onchange="AdmisiModules.pengaturan.restoreBackupJSON(event)" class="hidden" />
               </label>
+            </div>
+          </div>
+          <div class="pt-4 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/70 rounded-xl p-3.5 border border-slate-200/70">
+            <div class="flex items-start gap-2.5">
+              <input type="checkbox" id="auto-gdrive-backup-toggle" ${s.auto_backup_gdrive_enabled !== false ? 'checked' : ''} onchange="AdmisiModules.pengaturan.updateField('auto_backup_gdrive_enabled', this.checked)" class="mt-0.5 accent-emerald-600 w-4 h-4 cursor-pointer" />
+              <div>
+                <label for="auto-gdrive-backup-toggle" class="text-xs font-bold text-slate-800 cursor-pointer">Backup Otomatis Berkala ke Google Drive</label>
+                <p class="text-[11px] text-slate-500">Mencadangkan seluruh database JSON otomatis ke folder <code class="font-mono">backup_database</code> saat Admin login (memerlukan URL Apps Script di atas).</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+              <select onchange="AdmisiModules.pengaturan.updateField('auto_backup_gdrive_freq', this.value)" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700">
+                <option value="daily" ${(s.auto_backup_gdrive_freq || 'daily') === 'daily' ? 'selected' : ''}>Setiap Hari (24 Jam)</option>
+                <option value="weekly" ${s.auto_backup_gdrive_freq === 'weekly' ? 'selected' : ''}>Setiap Minggu (7 Hari)</option>
+              </select>
+              <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-600">
+                Terakhir: <strong>${s.last_gdrive_backup_at ? new Date(s.last_gdrive_backup_at).toLocaleString('id-ID') : 'Belum pernah'}</strong>
+              </span>
             </div>
           </div>
         </div>
@@ -367,6 +385,8 @@ window.AdmisiModules.pengaturan = {
       window.AdmisiApp.toast(res.message, 'error');
       return;
     }
+    this.draft = null;
+    this.render();
     window.AdmisiApp.toast('Backup JSON berhasil dikirim ke Google Drive!', 'success');
   },
 

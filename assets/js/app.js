@@ -877,6 +877,15 @@ window.AdmisiApp = (function () {
     checkAuthAndRender();
     updateCloudBadge();
     initPwaInstaller();
+    if (window.AdmisiStore.getSession() && typeof window.AdmisiStore.checkAndRunAutoDriveBackup === 'function') {
+      setTimeout(() => {
+        window.AdmisiStore.checkAndRunAutoDriveBackup().then((res) => {
+          if (res && res.ok) {
+            toast('Backup otomatis database berhasil dikirim ke Google Drive!', 'success');
+          }
+        }).catch(() => {});
+      }, 4000);
+    }
   });
 
   return {
