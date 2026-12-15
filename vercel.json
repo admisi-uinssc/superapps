@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/((?!api/|assets/|sw\\.js|manifest\\.json).*)",
+      "destination": "/index.html"
+    }
+  ],
   "schedules": {
     "duta-wa-pagi": {
       "schedule": "30 7 * * 1-5",

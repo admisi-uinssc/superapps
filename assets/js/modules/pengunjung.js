@@ -592,7 +592,7 @@ window.AdmisiModules.pengunjung = {
   },
 
   openQrModal() {
-    const guestUrl = `${window.location.origin}${window.location.pathname}?mode=buku-tamu`;
+    const guestUrl = `${window.location.origin}/?mode=buku-tamu`;
     const body = `
       <div class="space-y-4 text-center text-xs">
         <p class="text-slate-600">Scan QR Code atau bagikan tautan di bawah agar tamu/pengunjung dapat mengisi <strong>Buku Tamu Layanan Admisi</strong> secara mandiri dari HP:</p>
@@ -834,7 +834,7 @@ window.AdmisiModules.pengunjung = {
   },
 
   openSurveyQrModal() {
-    const surveyUrl = `${window.location.origin}${window.location.pathname}?mode=survey-layanan`;
+    const surveyUrl = `${window.location.origin}/?mode=survey-layanan`;
     const body = `
       <div class="space-y-4 text-center text-xs">
         <p class="text-slate-600">Scan QR Code di bawah setelah pengunjung selesai dilayani untuk mengisi <strong>Survey Kepuasan Layanan Admin &amp; Kemudahan Informasi PMB</strong>:</p>

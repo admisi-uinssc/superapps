@@ -1,5 +1,27 @@
 window.AdmisiApp = (function () {
-  let currentRoute = 'launcher';
+  const ROUTE_PATHS = {
+    launcher: '/',
+    dashboard: '/dashboard-eksekutif',
+    keuangan: '/keuangan-rkkl',
+    persuratan: '/persuratan-agenda',
+    promosi: '/rekap-link-promosi',
+    pengunjung: '/pengunjung-survey',
+    rekapwa: '/rekap-wa',
+    pmb: '/rekap-pmb',
+    duta: '/duta-kampus',
+    kalender: '/kalender-kegiatan',
+    pengaturan: '/pengaturan-unit',
+    users: '/pengaturan-user',
+    audit: '/audit-log'
+  };
+
+  function getRouteFromPath(pathname) {
+    const clean = String(pathname || '/').replace(/\/+$/, '') || '/';
+    const found = Object.entries(ROUTE_PATHS).find(([, p]) => p === clean);
+    return found ? found[0] : 'launcher';
+  }
+
+  let currentRoute = getRouteFromPath(window.location.pathname);
   let selectedPortal = 'admin'; // 'admin' | 'superadmin'
 
   const ROUTE_META = {
@@ -243,12 +265,21 @@ window.AdmisiApp = (function () {
     return ADMIN_ALLOWED_ROUTES.includes(route);
   }
 
-  function navigate(route) {
+  function navigate(route, pushHistory = true) {
     if (!ROUTE_META[route]) route = 'launcher';
     if (!isRouteAllowed(route)) {
       route = 'launcher';
     }
     currentRoute = route;
+
+    const targetPath = ROUTE_PATHS[route] || '/';
+    if (!isGuestbookMode() && !isSurveyMode() && window.location.pathname !== targetPath) {
+      if (pushHistory) {
+        window.history.pushState({ route }, '', targetPath);
+      } else {
+        window.history.replaceState({ route }, '', targetPath);
+      }
+    }
 
     // Update header titles & back-to-launcher button
     document.getElementById('page-title').textContent = ROUTE_META[route].title;
@@ -625,9 +656,19 @@ window.AdmisiApp = (function () {
 
   function logout() {
     window.AdmisiStore.logout();
+    currentRoute = 'launcher';
+    if (window.location.pathname !== '/') {
+      window.history.replaceState(null, '', '/');
+    }
     toast('Anda telah keluar dari sistem.', 'info');
     checkAuthAndRender();
   }
+
+  window.addEventListener('popstate', () => {
+    if (isGuestbookMode() || isSurveyMode() || !window.AdmisiStore.getSession()) return;
+    const r = getRouteFromPath(window.location.pathname);
+    navigate(r, false);
+  });
 
   function refreshAll() {
     updateSidebarVisibility();
