@@ -3,6 +3,9 @@ window.AdmisiModules = window.AdmisiModules || {};
 window.AdmisiModules.persuratan = {
   activeTab: 'masuk',
   laporanMode: 'masuk', // 'masuk' | 'keluar' | 'semua'
+  arsipView: 'nomor', // 'nomor' | 'masuk' | 'keluar'
+  arsipSearch: '',
+  arsipMonth: '',
   dateFrom: '',
   dateTo: '',
   balasanData: {
@@ -53,6 +56,7 @@ window.AdmisiModules.persuratan = {
       { id: 'masuk', label: 'Surat Masuk & Disposisi', icon: 'fa-inbox' },
       { id: 'keluar', label: 'Surat Keluar & Penomoran', icon: 'fa-paper-plane' },
       { id: 'balasan', label: 'Surat Balasan Sekolah', icon: 'fa-reply' },
+      { id: 'arsip', label: 'Arsip & Nomor Terpakai', icon: 'fa-box-archive' },
       { id: 'laporan', label: 'Laporan Persuratan', icon: 'fa-chart-column' }
     ];
 
@@ -87,6 +91,7 @@ window.AdmisiModules.persuratan = {
           ${this.activeTab === 'masuk' ? this.renderMasukTab() : ''}
           ${this.activeTab === 'keluar' ? this.renderKeluarTab() : ''}
           ${this.activeTab === 'balasan' ? this.renderBalasanTab() : ''}
+          ${this.activeTab === 'arsip' ? this.renderArsipTab() : ''}
           ${this.activeTab === 'laporan' ? this.renderLaporanTab() : ''}
         </div>
       </div>
@@ -348,7 +353,8 @@ window.AdmisiModules.persuratan = {
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Nomor Surat Balasan</label>
-              <input value="${escapeHtml(b.nomor_surat)}" oninput="AdmisiModules.persuratan.balasanData.nomor_surat=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-indigo-700" />
+              <input value="${escapeHtml(b.nomor_surat)}" oninput="AdmisiModules.persuratan.balasanData.nomor_surat=this.value; AdmisiModules.persuratan.checkNomorInput(this.value, 'balasan-nomor-warn')" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-indigo-700" />
+              <div id="balasan-nomor-warn" class="hidden mt-1 text-[10px] font-bold text-rose-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Nomor surat ini sudah terpakai!</div>
             </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Tanggal Surat</label>
@@ -508,13 +514,23 @@ window.AdmisiModules.persuratan = {
     this.render();
   },
 
+  checkNomorInput(val, warnId) {
+    const warn = document.getElementById(warnId);
+    if (!warn) return;
+    const used = typeof window.AdmisiStore.isNomorSuratUsed === 'function'
+      ? window.AdmisiStore.isNomorSuratUsed(val)
+      : false;
+    if (used) warn.classList.remove('hidden');
+    else warn.classList.add('hidden');
+  },
+
   saveBalasanToKeluar() {
     const b = this.balasanData;
     if (!b.tujuan.trim() || !b.perihal.trim()) {
       window.AdmisiApp.toast('Mohon isi Tujuan Sekolah dan Perihal surat balasan.', 'warning');
       return;
     }
-    window.AdmisiStore.addSuratKeluar({
+    const res = window.AdmisiStore.addSuratKeluar({
       nomor_surat: b.nomor_surat,
       tanggal_surat: b.tanggal_surat,
       tujuan: b.tujuan.trim(),
@@ -524,6 +540,10 @@ window.AdmisiModules.persuratan = {
       berkas_nama: b.berkas_nama || '',
       berkas_data: b.berkas_data || ''
     });
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message || 'Nomor surat sudah terpakai.', 'error');
+      return;
+    }
     window.AdmisiApp.toast('Surat balasan & berkas berhasil disimpan ke Daftar Surat Keluar!', 'success');
     this.balasanData.nomor_surat = window.AdmisiStore.getNextSuratKeluarNumber(b.tanggal_surat);
     this.balasanData.berkas_nama = '';
@@ -628,6 +648,186 @@ window.AdmisiModules.persuratan = {
     window.AdmisiApp.toast('File Surat Balasan (.doc) berhasil diunduh!', 'success');
   },
 
+  renderArsipTab() {
+    const db = window.AdmisiStore.getDB();
+    const masukList = db.surat_masuk || [];
+    const keluarList = db.surat_keluar || [];
+    const nextNo = window.AdmisiStore.getNextSuratKeluarNumber(new Date().toISOString().slice(0, 10));
+    const { escapeHtml } = window.AdmisiUtils;
+    const q = (this.arsipSearch || '').toLowerCase();
+    const m = this.arsipMonth || '';
+
+    const filteredMasuk = masukList.filter((s) => {
+      const mQ = !q ||
+        (s.no_agenda || '').toLowerCase().includes(q) ||
+        (s.no_surat_asal || '').toLowerCase().includes(q) ||
+        (s.pengirim || '').toLowerCase().includes(q) ||
+        (s.perihal || '').toLowerCase().includes(q);
+      const mD = !m || String(s.tanggal_terima || '').startsWith(m);
+      return mQ && mD;
+    });
+
+    const filteredKeluar = keluarList.filter((s) => {
+      const mQ = !q ||
+        (s.nomor_surat || '').toLowerCase().includes(q) ||
+        (s.tujuan || '').toLowerCase().includes(q) ||
+        (s.perihal || '').toLowerCase().includes(q) ||
+        (s.penandatangan || '').toLowerCase().includes(q);
+      const mD = !m || String(s.tanggal_surat || '').startsWith(m);
+      return mQ && mD;
+    });
+
+    return `
+      <div class="space-y-6">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Arsip Surat Masuk</div>
+            <div class="text-2xl font-extrabold text-indigo-700 mt-1">${masukList.length}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Arsip Surat Keluar</div>
+            <div class="text-2xl font-extrabold text-emerald-700 mt-1">${keluarList.length}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Nomor Surat Terpakai</div>
+            <div class="text-2xl font-extrabold text-rose-600 mt-1">${keluarList.length}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Nomor Berikutnya Tersedia</div>
+            <div class="text-xs font-extrabold text-teal-700 mt-2 truncate" title="${escapeHtml(nextNo)}">${escapeHtml(nextNo)}</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="AdmisiModules.persuratan.arsipView='nomor'; AdmisiModules.persuratan.render();" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                this.arsipView === 'nomor' ? 'bg-rose-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }">
+                <i class="fa-solid fa-lock mr-1"></i>Daftar Nomor Terpakai (${keluarList.length})
+              </button>
+              <button type="button" onclick="AdmisiModules.persuratan.arsipView='masuk'; AdmisiModules.persuratan.render();" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                this.arsipView === 'masuk' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }">
+                <i class="fa-solid fa-inbox mr-1"></i>Arsip Surat Masuk (${masukList.length})
+              </button>
+              <button type="button" onclick="AdmisiModules.persuratan.arsipView='keluar'; AdmisiModules.persuratan.render();" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                this.arsipView === 'keluar' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }">
+                <i class="fa-solid fa-paper-plane mr-1"></i>Arsip Surat Keluar (${keluarList.length})
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="search" value="${escapeHtml(this.arsipSearch)}" oninput="AdmisiModules.persuratan.arsipSearch=this.value; AdmisiModules.persuratan.render();" placeholder="Cari nomor, tujuan, perihal..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-48" />
+              <input type="month" value="${escapeHtml(this.arsipMonth)}" onchange="AdmisiModules.persuratan.arsipMonth=this.value; AdmisiModules.persuratan.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs" title="Filter Bulan" />
+            </div>
+          </div>
+
+          ${this.arsipView === 'nomor' ? `
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+              <i class="fa-solid fa-shield-halved mr-1"></i>Seluruh nomor surat keluar di bawah ini berstatus <strong>SUDAH TERPAKAI</strong> dan otomatis dikunci oleh sistem agar tidak dapat digunakan kembali saat membuat Surat Keluar atau Surat Balasan Sekolah.
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                    <th class="pb-2.5 pr-3">No</th>
+                    <th class="pb-2.5 pr-3">Nomor Surat Terpakai</th>
+                    <th class="pb-2.5 pr-3">Tanggal</th>
+                    <th class="pb-2.5 pr-3">Tujuan &amp; Perihal</th>
+                    <th class="pb-2.5 pr-3">Status Nomor</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filteredKeluar.length === 0 ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada nomor surat yang sesuai filter.</td></tr>' : filteredKeluar.map((s, idx) => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-2.5 pr-3 text-slate-500">${idx + 1}</td>
+                      <td class="py-2.5 pr-3 font-extrabold text-indigo-700 whitespace-nowrap">${escapeHtml(s.nomor_surat)}</td>
+                      <td class="py-2.5 pr-3 whitespace-nowrap text-slate-700">${escapeHtml(s.tanggal_surat)}</td>
+                      <td class="py-2.5 pr-3">
+                        <div class="font-bold text-slate-900">${escapeHtml(s.tujuan)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(s.perihal)}</div>
+                      </td>
+                      <td class="py-2.5 pr-3 whitespace-nowrap">
+                        <span class="px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold"><i class="fa-solid fa-lock mr-1"></i>Terpakai (${escapeHtml(s.status_kirim || 'Terkirim')})</span>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : this.arsipView === 'masuk' ? `
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                    <th class="pb-2.5 pr-3">Agenda &amp; No. Surat Asal</th>
+                    <th class="pb-2.5 pr-3">Tanggal</th>
+                    <th class="pb-2.5 pr-3">Pengirim &amp; Perihal</th>
+                    <th class="pb-2.5 pr-3">Disposisi</th>
+                    <th class="pb-2.5 text-right">Berkas Arsip</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filteredMasuk.length === 0 ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Tidak ada arsip surat masuk.</td></tr>' : filteredMasuk.map((s) => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-2.5 pr-3 whitespace-nowrap">
+                        <div class="font-bold text-indigo-700">${escapeHtml(s.no_agenda)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(s.no_surat_asal)}</div>
+                      </td>
+                      <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(s.tanggal_terima)}</td>
+                      <td class="py-2.5 pr-3">
+                        <div class="font-bold text-slate-900">${escapeHtml(s.pengirim)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(s.perihal)}</div>
+                      </td>
+                      <td class="py-2.5 pr-3 text-[11px]">
+                        <div class="font-semibold text-slate-800">${escapeHtml(s.asal_disposisi || 'Langsung ke Pusat Admisi')}</div>
+                        <div class="text-slate-500">${escapeHtml(s.disposisi_status)} (${escapeHtml(s.disposisi_pic)})</div>
+                      </td>
+                      <td class="py-2.5 text-right whitespace-nowrap">
+                        ${s.berkas_nama ? `<button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('masuk', '${s.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer"><i class="fa-solid fa-paperclip mr-1"></i>Lihat Berkas</button>` : '<span class="text-slate-400">Tanpa file</span>'}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : `
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                    <th class="pb-2.5 pr-3">Nomor Surat</th>
+                    <th class="pb-2.5 pr-3">Tanggal</th>
+                    <th class="pb-2.5 pr-3">Tujuan &amp; Perihal</th>
+                    <th class="pb-2.5 pr-3">Penandatangan</th>
+                    <th class="pb-2.5 text-right">Berkas Arsip</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filteredKeluar.length === 0 ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Tidak ada arsip surat keluar.</td></tr>' : filteredKeluar.map((s) => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-2.5 pr-3 font-bold text-indigo-700 whitespace-nowrap">${escapeHtml(s.nomor_surat)}</td>
+                      <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(s.tanggal_surat)}</td>
+                      <td class="py-2.5 pr-3">
+                        <div class="font-bold text-slate-900">${escapeHtml(s.tujuan)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(s.perihal)}</div>
+                      </td>
+                      <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(s.penandatangan)}</td>
+                      <td class="py-2.5 text-right whitespace-nowrap">
+                        ${s.berkas_nama ? `<button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('keluar', '${s.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer"><i class="fa-solid fa-paperclip mr-1"></i>Lihat Berkas</button>` : '<span class="text-slate-400">Tanpa file</span>'}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+  },
+
   renderKeluarTab() {
     const db = window.AdmisiStore.getDB();
     const roleCfg = window.AdmisiStore.getRoleConfig();
@@ -650,7 +850,8 @@ window.AdmisiModules.persuratan = {
                   <i class="fa-solid fa-wand-magic-sparkles mr-0.5"></i>Auto
                 </button>
               </div>
-              <input id="sk-nomor-input" name="nomor_surat" value="${escapeHtml(nextNo)}" required placeholder="B-0119/Un.30/L.II.6/PP.006/12/2026" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="sk-nomor-input" name="nomor_surat" value="${escapeHtml(nextNo)}" oninput="AdmisiModules.persuratan.checkNomorInput(this.value, 'sk-nomor-warn')" required placeholder="B-0119/Un.30/L.II.6/PP.006/12/2026" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <div id="sk-nomor-warn" class="hidden mt-1 text-[10px] font-bold text-rose-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Nomor surat ini sudah terpakai!</div>
             </div>
             <div class="grid grid-cols-2 gap-3">
               <div>
@@ -1171,7 +1372,11 @@ window.AdmisiModules.persuratan = {
     const payload = Object.fromEntries(fd.entries());
     payload.berkas_nama = attach.nama;
     payload.berkas_data = attach.data;
-    window.AdmisiStore.addSuratKeluar(payload);
+    const res = window.AdmisiStore.addSuratKeluar(payload);
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message || 'Nomor surat sudah dipakai.', 'error');
+      return;
+    }
     window.AdmisiApp.toast('Surat keluar berhasil disimpan.', 'success');
     window.AdmisiApp.refreshAll();
   },

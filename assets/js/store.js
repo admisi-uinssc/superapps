@@ -1158,11 +1158,26 @@ window.AdmisiStore = (function () {
     return { ok: true };
   }
 
+  function isNomorSuratUsed(nomor, excludeId = '') {
+    const clean = String(nomor || '').trim().toLowerCase();
+    if (!clean) return false;
+    return (db.surat_keluar || []).some(
+      (s) => s.id !== excludeId && String(s.nomor_surat || '').trim().toLowerCase() === clean
+    );
+  }
+
   function addSuratKeluar(payload) {
     const manualNo = (payload.nomor_surat || '').trim();
+    const nomorFinal = manualNo || getNextSuratKeluarNumber(payload.tanggal_surat);
+    if (isNomorSuratUsed(nomorFinal)) {
+      return {
+        ok: false,
+        message: `Nomor surat "${nomorFinal}" sudah pernah dipakai! Gunakan nomor surat berikutnya.`
+      };
+    }
     const item = {
       id: 'sk-' + Date.now(),
-      nomor_surat: manualNo || getNextSuratKeluarNumber(payload.tanggal_surat),
+      nomor_surat: nomorFinal,
       tanggal_surat: payload.tanggal_surat,
       tujuan: payload.tujuan.trim(),
       perihal: payload.perihal.trim(),
@@ -1181,7 +1196,14 @@ window.AdmisiStore = (function () {
   function updateSuratKeluar(id, payload) {
     const sk = db.surat_keluar.find((s) => s.id === id);
     if (!sk) return { ok: false, message: 'Surat keluar tidak ditemukan.' };
-    sk.nomor_surat = (payload.nomor_surat || sk.nomor_surat).trim();
+    const nextNomor = (payload.nomor_surat || sk.nomor_surat).trim();
+    if (isNomorSuratUsed(nextNomor, id)) {
+      return {
+        ok: false,
+        message: `Nomor surat "${nextNomor}" sudah pernah dipakai pada surat lain!`
+      };
+    }
+    sk.nomor_surat = nextNomor;
     sk.tanggal_surat = payload.tanggal_surat || sk.tanggal_surat;
     sk.tujuan = (payload.tujuan || '').trim();
     sk.perihal = (payload.perihal || '').trim();
@@ -1926,6 +1948,7 @@ window.AdmisiStore = (function () {
     deleteKegiatanRAB,
     getNextAgendaNumber,
     getNextSuratKeluarNumber,
+    isNomorSuratUsed,
     addSuratMasuk,
     updateSuratMasuk,
     deleteSuratMasuk,
