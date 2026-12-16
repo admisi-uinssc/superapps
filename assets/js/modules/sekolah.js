@@ -7,7 +7,27 @@ window.AdmisiModules.sekolah = {
   filterJenjang: 'Semua',
   activeTab: 'daftar',
   selectedWaIds: {},
+  selectedIgIds: {},
   waMessage: "Assalamu'alaikum Wr. Wb.\nSalam hangat dari Pusat Admisi dan Promosi UIN Siber Syekh Nurjati Cirebon kepada Bapak/Ibu {guru_bk} ({sekolah}).\n\nKami menginformasikan pembukaan Penerimaan Mahasiswa Baru (PMB) UIN Siber Syekh Nurjati Cirebon. Informasi lengkap jalur masuk & beasiswa dapat diakses di https://pmb.uinssc.ac.id/.\n\nTerima kasih.",
+  igMessage: "Assalamu'alaikum Admin / Humas {sekolah} 👋\nSalam hangat dari Pusat Admisi & Promosi UIN Siber Syekh Nurjati Cirebon (@uinssc / @admisiuinssc).\n\nKami ingin mengajak {sekolah} untuk berkolaborasi konten (IG Collab / Repost Story) seputar Informasi PMB & Beasiswa UIN Siber Syekh Nurjati Cirebon untuk siswa kelas XII. Jika berkenan, kami siap kirimkan materi poster/reels-nya. Terima kasih! 🙏",
+
+  getIgHandle(raw) {
+    let val = String(raw || '').trim();
+    if (!val || val === '-') return '';
+    val = val.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').split(/[/?#]/)[0].replace(/^@+/, '').trim();
+    return val ? `@${val}` : '';
+  },
+
+  igUrl(raw) {
+    const handle = this.getIgHandle(raw);
+    if (!handle) return '';
+    return `https://www.instagram.com/${handle.slice(1)}/`;
+  },
+
+  buildIgMsg(s, templateMsg) {
+    const raw = templateMsg !== undefined ? templateMsg : this.igMessage;
+    return String(raw || '').replace(/\{sekolah\}/gi, s?.nama_sekolah || 'Sekolah Mitra');
+  },
 
   normalizeWa(phone) {
     let n = String(phone || '').replace(/\D/g, '');
@@ -70,7 +90,8 @@ window.AdmisiModules.sekolah = {
         (s.kota || '').toLowerCase().includes(q) ||
         (s.alamat || '').toLowerCase().includes(q) ||
         (s.telepon || '').toLowerCase().includes(q) ||
-        (s.nama_guru_bk || '').toLowerCase().includes(q);
+        (s.nama_guru_bk || '').toLowerCase().includes(q) ||
+        (s.instagram || '').toLowerCase().includes(q);
       const mS = this.filterStatus === 'Semua' || s.status_kunjungan === this.filterStatus;
       const mK = this.filterKota === 'Semua' || s.kota === this.filterKota;
       const mJ = this.filterJenjang === 'Semua' || s.jenjang === this.filterJenjang;
@@ -85,6 +106,9 @@ window.AdmisiModules.sekolah = {
     const waRegionBase = regionBase.filter((s) => Boolean(this.getWaRaw(s)));
     const waFiltered = filtered.filter((s) => Boolean(this.getWaRaw(s)));
     const selectedWaCount = waFiltered.filter((s) => this.selectedWaIds[s.id]).length;
+    const igRegionBase = regionBase.filter((s) => Boolean(this.getIgHandle(s.instagram)));
+    const igFiltered = filtered.filter((s) => Boolean(this.getIgHandle(s.instagram)));
+    const selectedIgCount = igFiltered.filter((s) => this.selectedIgIds[s.id]).length;
 
     const badge = (st) => {
       if (st === 'Sudah Dikunjungi') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
@@ -92,7 +116,132 @@ window.AdmisiModules.sekolah = {
       return 'bg-slate-100 text-slate-600 border-slate-200';
     };
 
-    const mainViewHtml = this.activeTab === 'wa_share'
+    const mainViewHtml = this.activeTab === 'ig_collab'
+      ? `
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+          <!-- Left: Composer Pesan DM & Kolaborasi IG PMB -->
+          <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit space-y-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <i class="fa-brands fa-instagram text-pink-600 text-base"></i>DM &amp; Kolaborasi Konten Instagram PMB
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Siapkan pesan ajakan kolaborasi konten atau tag akun resmi sekolah. Gunakan <code class="text-pink-600">{sekolah}</code> untuk nama sekolah otomatis.
+              </p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Template Ajakan Kolaborasi</label>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="AdmisiModules.sekolah.applyIgTemplate('collab')" class="px-2.5 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-800 text-[11px] font-bold cursor-pointer">Kolaborasi Reels/Feed PMB</button>
+                <button type="button" onclick="AdmisiModules.sekolah.applyIgTemplate('live')" class="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 text-[11px] font-bold cursor-pointer">Undangan IG Live / Podcast</button>
+                <button type="button" onclick="AdmisiModules.sekolah.applyIgTemplate('beasiswa')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer">Repost Info Beasiswa</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Isi Pesan DM / Ajakan Kolaborasi</label>
+              <textarea id="sekolah-ig-message" rows="6" oninput="AdmisiModules.sekolah.igMessage=this.value" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-pink-500">${escapeHtml(this.igMessage)}</textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button type="button" onclick="AdmisiModules.sekolah.openIgSelected(false)" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-brands fa-instagram mr-1.5"></i>Buka IG Terpilih (${selectedIgCount})
+              </button>
+              <button type="button" onclick="AdmisiModules.sekolah.openIgSelected(true)" class="py-2.5 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-paper-plane mr-1.5"></i>Buka Semua IG (${igFiltered.length})
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="AdmisiModules.sekolah.copyAllIgHandles()" class="py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer">
+                <i class="fa-regular fa-copy mr-1"></i>Salin Semua @IG
+              </button>
+              <button type="button" onclick="AdmisiModules.sekolah.copyIgMessage()" class="py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer">
+                <i class="fa-regular fa-paste mr-1"></i>Salin Teks DM
+              </button>
+            </div>
+
+            <button type="button" onclick="AdmisiModules.sekolah.exportIgCSV()" class="w-full py-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-800 text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-csv mr-1.5"></i>Export Daftar Instagram Sekolah (CSV)
+            </button>
+
+            <div class="p-3 rounded-xl bg-indigo-50/80 border border-indigo-200 text-[11px] text-indigo-900">
+              <i class="fa-solid fa-circle-info mr-1"></i>Klik <strong>Salin &amp; Buka IG</strong> pada baris sekolah untuk menyalin pesan DM otomatis dan membuka profil Instagram sekolah tersebut, lalu tinggal <em>Paste</em> di DM. Gunakan <strong>Salin Semua @IG</strong> untuk tag/mention kolaborasi konten PMB.
+            </div>
+          </div>
+
+          <!-- Right: Daftar Akun Instagram Resmi Sekolah -->
+          <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Daftar Instagram Resmi Sekolah (${igFiltered.length})</h3>
+                <p class="text-[11px] text-slate-500">Akun IG sekolah untuk DM, mention, atau ajakan kolaborasi konten PMB.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.sekolah.searchQuery=this.value; AdmisiModules.sekolah.render();" placeholder="Cari sekolah / @ig..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-44" />
+                <select onchange="AdmisiModules.sekolah.filterJenjang=this.value; AdmisiModules.sekolah.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white">
+                  <option value="Semua" ${this.filterJenjang === 'Semua' ? 'selected' : ''}>Semua Jenjang</option>
+                  <option value="SMA" ${this.filterJenjang === 'SMA' ? 'selected' : ''}>SMA</option>
+                  <option value="MA" ${this.filterJenjang === 'MA' ? 'selected' : ''}>MA</option>
+                  <option value="SMK" ${this.filterJenjang === 'SMK' ? 'selected' : ''}>SMK</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs pb-2 border-b border-slate-100">
+              <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                <input type="checkbox" ${igFiltered.length > 0 && selectedIgCount === igFiltered.length ? 'checked' : ''} onchange="AdmisiModules.sekolah.toggleIgAll(this.checked)" class="rounded border-slate-300 text-pink-600 cursor-pointer" />
+                <span>Pilih Semua (${igFiltered.length} Sekolah)</span>
+              </label>
+              <span class="text-[11px] text-pink-700 font-semibold">${selectedIgCount} dipilih</span>
+            </div>
+
+            <div class="overflow-x-auto max-h-[540px] overflow-y-auto custom-scrollbar">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                    <th class="pb-2 pr-2 w-8"></th>
+                    <th class="pb-2 pr-3">Sekolah &amp; Wilayah</th>
+                    <th class="pb-2 pr-3">Instagram Resmi</th>
+                    <th class="pb-2 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${igFiltered.length === 0 ? '<tr><td colspan="4" class="py-10 text-center text-slate-400">Belum ada akun Instagram sekolah di filter ini. Klik tombol Edit pada Daftar Sekolah untuk menambahkan @username IG sekolah.</td></tr>' : igFiltered.map((s) => {
+                    const igHandle = this.getIgHandle(s.instagram);
+                    const igLink = this.igUrl(s.instagram);
+                    const checked = Boolean(this.selectedIgIds[s.id]);
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-2.5 pr-2">
+                          <input type="checkbox" ${checked ? 'checked' : ''} onchange="AdmisiModules.sekolah.toggleIgOne('${s.id}', this.checked)" class="sekolah-ig-check rounded border-slate-300 text-pink-600 cursor-pointer" value="${escapeHtml(igHandle)}" data-id="${s.id}" />
+                        </td>
+                        <td class="py-2.5 pr-3">
+                          <div class="font-bold text-slate-900">${escapeHtml(s.nama_sekolah)}</div>
+                          <div class="text-[10px] text-slate-500">${escapeHtml(s.jenjang)} ${escapeHtml(s.status_sekolah || '')} &bull; ${escapeHtml(s.kota || '-')}</div>
+                        </td>
+                        <td class="py-2.5 pr-3 whitespace-nowrap">
+                          <a href="${igLink}" target="_blank" class="inline-flex items-center gap-1 font-bold text-pink-700 hover:underline">
+                            <i class="fa-brands fa-instagram"></i>${escapeHtml(igHandle)}
+                          </a>
+                        </td>
+                        <td class="py-2.5 text-right whitespace-nowrap">
+                          <button type="button" onclick="AdmisiModules.sekolah.openIgWithCopy('${s.id}')" class="px-2.5 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 font-bold mr-1 cursor-pointer" title="Salin Pesan DM & Buka Instagram">
+                            <i class="fa-brands fa-instagram mr-1"></i>Salin &amp; Buka IG
+                          </button>
+                          ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.sekolah.openModal('${s.id}')" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold cursor-pointer" title="Edit IG"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `
+      : this.activeTab === 'wa_share'
       ? `
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
           <!-- Left: Composer & Broadcast WA Sekolah -->
@@ -265,9 +414,15 @@ window.AdmisiModules.sekolah = {
                   <input name="no_wa_bk" placeholder="08xxx" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
                 </div>
               </div>
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Nama Guru BK / PIC</label>
-                <input name="nama_guru_bk" placeholder="Nama PIC / BK" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Nama Guru BK / PIC</label>
+                  <input name="nama_guru_bk" placeholder="Nama PIC / BK" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Instagram Resmi</label>
+                  <input name="instagram" placeholder="@sman1cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
               </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
@@ -331,6 +486,8 @@ window.AdmisiModules.sekolah = {
                 ${filtered.length === 0 ? '<tr><td colspan="6" class="py-10 text-center text-slate-400">Belum ada data sekolah mitra.</td></tr>' : filtered.map((s) => {
                   const waRaw = this.getWaRaw(s);
                   const wa = this.waUrl(waRaw, s.nama_sekolah);
+                  const igHandle = this.getIgHandle(s.instagram);
+                  const igLink = this.igUrl(s.instagram);
                   return `
                     <tr class="hover:bg-slate-50/70">
                       <td class="py-3 pr-3">
@@ -341,7 +498,10 @@ window.AdmisiModules.sekolah = {
                       <td class="py-3 pr-3">
                         <div class="font-semibold text-slate-800"><i class="fa-solid fa-phone text-slate-400 mr-1 text-[10px]"></i>${escapeHtml(s.telepon || '-')}</div>
                         ${s.nama_guru_bk ? `<div class="text-[10px] text-slate-500">${escapeHtml(s.nama_guru_bk)}</div>` : ''}
-                        ${wa ? `<a href="${wa}" target="_blank" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"><i class="fa-brands fa-whatsapp"></i>${escapeHtml(waRaw)}</a>` : ''}
+                        <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                          ${wa ? `<a href="${wa}" target="_blank" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"><i class="fa-brands fa-whatsapp"></i>${escapeHtml(waRaw)}</a>` : ''}
+                          ${igHandle ? `<a href="${igLink}" target="_blank" class="inline-flex items-center gap-1 text-[11px] font-bold text-pink-700 hover:underline"><i class="fa-brands fa-instagram"></i>${escapeHtml(igHandle)}</a>` : ''}
+                        </div>
                       </td>
                       <td class="py-3 pr-3 font-bold text-slate-700">${Number(s.estimasi_siswa) || 0} siswa</td>
                       <td class="py-3 pr-3"><span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${badge(s.status_kunjungan)}">${escapeHtml(s.status_kunjungan)}</span></td>
@@ -390,6 +550,12 @@ window.AdmisiModules.sekolah = {
             }">
               <i class="fa-brands fa-whatsapp text-sm"></i><span>Daftar WA &amp; Share</span>
               <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${this.activeTab === 'wa_share' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'}">${waRegionBase.length}</span>
+            </button>
+            <button type="button" onclick="AdmisiModules.sekolah.activeTab='ig_collab'; AdmisiModules.sekolah.render();" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              this.activeTab === 'ig_collab' ? 'bg-pink-600 text-white shadow-xs' : 'text-pink-700 hover:bg-pink-50'
+            }">
+              <i class="fa-brands fa-instagram text-sm"></i><span>Daftar IG &amp; Kolaborasi</span>
+              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${this.activeTab === 'ig_collab' ? 'bg-white/20 text-white' : 'bg-pink-100 text-pink-800'}">${igRegionBase.length}</span>
             </button>
           </div>
         </div>
@@ -475,9 +641,15 @@ window.AdmisiModules.sekolah = {
             <input name="estimasi_siswa" type="number" min="0" value="${Number(cur.estimasi_siswa) || 0}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
           </div>
         </div>
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Catatan</label>
-          <textarea name="catatan" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200">${escapeHtml(cur.catatan || '')}</textarea>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Instagram Resmi Sekolah</label>
+            <input name="instagram" value="${escapeHtml(cur.instagram || '')}" placeholder="@sman1cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Catatan</label>
+            <input name="catatan" value="${escapeHtml(cur.catatan || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
         </div>
         <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
           <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Batal</button>
@@ -538,7 +710,8 @@ window.AdmisiModules.sekolah = {
         (s.kota || '').toLowerCase().includes(q) ||
         (s.alamat || '').toLowerCase().includes(q) ||
         (s.telepon || '').toLowerCase().includes(q) ||
-        (s.nama_guru_bk || '').toLowerCase().includes(q);
+        (s.nama_guru_bk || '').toLowerCase().includes(q) ||
+        (s.instagram || '').toLowerCase().includes(q);
       const mS = this.filterStatus === 'Semua' || s.status_kunjungan === this.filterStatus;
       const mK = this.filterKota === 'Semua' || s.kota === this.filterKota;
       const mJ = this.filterJenjang === 'Semua' || s.jenjang === this.filterJenjang;
@@ -614,10 +787,109 @@ window.AdmisiModules.sekolah = {
     a.click();
   },
 
+  applyIgTemplate(key) {
+    const templates = {
+      collab: "Assalamu'alaikum Admin / Humas {sekolah} 👋\nSalam hangat dari Pusat Admisi & Promosi UIN Siber Syekh Nurjati Cirebon (@uinssc / @admisiuinssc).\n\nKami ingin mengajak {sekolah} untuk berkolaborasi konten (IG Collab / Repost Story) seputar Informasi PMB & Beasiswa UIN Siber Syekh Nurjati Cirebon untuk siswa kelas XII. Jika berkenan, kami siap kirimkan materi poster/reels-nya. Terima kasih! 🙏",
+      live: "Assalamu'alaikum Admin {sekolah} 👋\nKami dari Tim Admisi & Duta Kampus UIN Siber Syekh Nurjati Cirebon mengundang OSIS / Humas {sekolah} untuk berkolaborasi dalam sesi IG Live / Podcast pengenalan dunia perkuliahan & jalur masuk PMB 2027. Mohon info kontak PIC yang dapat dihubungi. Terima kasih!",
+      beasiswa: "Assalamu'alaikum Admin {sekolah} 👋\nIzin membagikan info Beasiswa KIP-Kuliah, Tahfidz, dan Prestasi UIN Siber Syekh Nurjati Cirebon untuk siswa kelas XII {sekolah}. Mohon berkenan tag/repost pada IG Story sekolah agar informasinya menjangkau siswa. Info lengkap: https://pmb.uinssc.ac.id/."
+    };
+    this.igMessage = templates[key] || this.igMessage;
+    const el = document.getElementById('sekolah-ig-message');
+    if (el) el.value = this.igMessage;
+  },
+
+  toggleIgOne(id, checked) {
+    if (checked) this.selectedIgIds[id] = true;
+    else delete this.selectedIgIds[id];
+    this.render();
+  },
+
+  toggleIgAll(checked) {
+    const list = (window.AdmisiStore.getDB().sekolah_mitra || []).filter((s) => {
+      const q = (this.searchQuery || '').toLowerCase();
+      const mQ = !q ||
+        (s.nama_sekolah || '').toLowerCase().includes(q) ||
+        (s.kota || '').toLowerCase().includes(q) ||
+        (s.alamat || '').toLowerCase().includes(q) ||
+        (s.telepon || '').toLowerCase().includes(q) ||
+        (s.nama_guru_bk || '').toLowerCase().includes(q) ||
+        (s.instagram || '').toLowerCase().includes(q);
+      const mS = this.filterStatus === 'Semua' || s.status_kunjungan === this.filterStatus;
+      const mK = this.filterKota === 'Semua' || s.kota === this.filterKota;
+      const mJ = this.filterJenjang === 'Semua' || s.jenjang === this.filterJenjang;
+      return mQ && mS && mK && mJ && Boolean(this.getIgHandle(s.instagram));
+    });
+    if (checked) list.forEach((s) => { this.selectedIgIds[s.id] = true; });
+    else list.forEach((s) => { delete this.selectedIgIds[s.id]; });
+    this.render();
+  },
+
+  openIgWithCopy(id) {
+    const list = window.AdmisiStore.getDB().sekolah_mitra || [];
+    const s = list.find((item) => item.id === id);
+    const url = this.igUrl(s?.instagram);
+    if (!url) {
+      window.AdmisiApp.toast('Akun Instagram sekolah belum valid.', 'warning');
+      return;
+    }
+    const msgEl = document.getElementById('sekolah-ig-message');
+    if (msgEl) this.igMessage = msgEl.value;
+    const personalized = this.buildIgMsg(s, this.igMessage);
+    navigator.clipboard?.writeText(personalized);
+    window.AdmisiApp.toast(`Pesan DM untuk ${s.nama_sekolah} disalin! Silakan Paste di DM Instagram.`, 'success');
+    window.open(url, '_blank');
+  },
+
+  openIgSelected(openAll = false) {
+    const list = window.AdmisiStore.getDB().sekolah_mitra || [];
+    const checks = Array.from(document.querySelectorAll('.sekolah-ig-check')).filter((cb) => openAll || cb.checked);
+    if (checks.length === 0) {
+      window.AdmisiApp.toast('Pilih minimal 1 sekolah yang memiliki Instagram.', 'warning');
+      return;
+    }
+    if (checks.length > 3 && !confirm(`Akan membuka ${checks.length} tab profil Instagram sekolah terpilih. Pastikan pop-up diizinkan browser. Lanjutkan?`)) {
+      return;
+    }
+    const msgEl = document.getElementById('sekolah-ig-message');
+    if (msgEl) this.igMessage = msgEl.value;
+    navigator.clipboard?.writeText(this.igMessage);
+    checks.forEach((cb, idx) => {
+      const s = list.find((item) => item.id === cb.dataset.id);
+      const url = this.igUrl(s?.instagram || cb.value);
+      if (!url) return;
+      setTimeout(() => window.open(url, '_blank'), idx * 350);
+    });
+    window.AdmisiApp.toast(`Teks DM disalin & membuka ${checks.length} profil Instagram sekolah.`, 'success');
+  },
+
+  copyAllIgHandles() {
+    const list = (window.AdmisiStore.getDB().sekolah_mitra || []).filter((s) => this.filterKota === 'Semua' || s.kota === this.filterKota);
+    const handles = list.map((s) => this.getIgHandle(s.instagram)).filter(Boolean);
+    navigator.clipboard?.writeText(handles.join(' '));
+    window.AdmisiApp.toast(`${handles.length} username Instagram sekolah disalin ke clipboard!`, 'success');
+  },
+
+  copyIgMessage() {
+    const msg = document.getElementById('sekolah-ig-message')?.value || this.igMessage;
+    navigator.clipboard?.writeText(msg);
+    window.AdmisiApp.toast('Teks DM / kolaborasi disalin ke clipboard!', 'success');
+  },
+
+  exportIgCSV() {
+    const list = (window.AdmisiStore.getDB().sekolah_mitra || []).filter((s) => (this.filterKota === 'Semua' || s.kota === this.filterKota) && Boolean(this.getIgHandle(s.instagram)));
+    const headers = ['Nama Sekolah', 'Jenjang', 'Wilayah', 'Instagram', 'Link Profil IG'];
+    const rows = list.map((s) => [s.nama_sekolah, s.jenjang, s.kota, this.getIgHandle(s.instagram), this.igUrl(s.instagram)]);
+    const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+    a.download = `Daftar_Instagram_Sekolah_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  },
+
   exportCSV() {
     const list = window.AdmisiStore.getDB().sekolah_mitra || [];
-    const headers = ['Nama Sekolah', 'Jenjang', 'Status Sekolah', 'Wilayah', 'Alamat', 'Telepon', 'Guru BK', 'No WA BK', 'Estimasi Siswa', 'Status Kunjungan', 'Catatan'];
-    const rows = list.map((s) => [s.nama_sekolah, s.jenjang, s.status_sekolah || '', s.kota, s.alamat || '', s.telepon || '', s.nama_guru_bk, s.no_wa_bk, s.estimasi_siswa, s.status_kunjungan, s.catatan]);
+    const headers = ['Nama Sekolah', 'Jenjang', 'Status Sekolah', 'Wilayah', 'Alamat', 'Telepon', 'Guru BK', 'No WA BK', 'Instagram', 'Estimasi Siswa', 'Status Kunjungan', 'Catatan'];
+    const rows = list.map((s) => [s.nama_sekolah, s.jenjang, s.status_sekolah || '', s.kota, s.alamat || '', s.telepon || '', s.nama_guru_bk, s.no_wa_bk, this.getIgHandle(s.instagram), s.estimasi_siswa, s.status_kunjungan, s.catatan]);
     const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));

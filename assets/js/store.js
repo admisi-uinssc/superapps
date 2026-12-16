@@ -98,13 +98,26 @@ window.AdmisiStore = (function () {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
         }
       });
-      if (Array.isArray(parsed.sekolah_mitra) && parsed.sekolah_mitra.length < 100) {
-        const existingIds = new Set(parsed.sekolah_mitra.map((s) => s.id));
+      if (Array.isArray(parsed.sekolah_mitra)) {
         const seed = cloneInitial().sekolah_mitra || [];
-        seed.forEach((s) => {
-          if (!existingIds.has(s.id)) parsed.sekolah_mitra.push(s);
+        const seedById = Object.fromEntries(seed.map((s) => [s.id, s]));
+        let sekChanged = false;
+        parsed.sekolah_mitra.forEach((s) => {
+          if (!s.instagram && seedById[s.id]?.instagram) {
+            s.instagram = seedById[s.id].instagram;
+            sekChanged = true;
+          }
         });
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        if (parsed.sekolah_mitra.length < 100) {
+          const existingIds = new Set(parsed.sekolah_mitra.map((s) => s.id));
+          seed.forEach((s) => {
+            if (!existingIds.has(s.id)) {
+              parsed.sekolah_mitra.push(s);
+              sekChanged = true;
+            }
+          });
+        }
+        if (sekChanged) localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
       if (!parsed.auth_users) {
         parsed.auth_users = cloneInitial().auth_users;
@@ -220,17 +233,33 @@ window.AdmisiStore = (function () {
             const key = doc.id;
             const data = doc.data();
             if (COLLECTION_KEYS.includes(key) && data && data.payload !== undefined) {
-              if (key === 'sekolah_mitra' && (!Array.isArray(data.payload) || data.payload.length < 100)) {
+              if (key === 'sekolah_mitra') {
                 const base = Array.isArray(data.payload) ? [...data.payload] : [];
-                const existingIds = new Set(base.map((s) => s.id));
-                (cloneInitial().sekolah_mitra || []).forEach((s) => {
-                  if (!existingIds.has(s.id)) base.push(s);
+                const seed = cloneInitial().sekolah_mitra || [];
+                const seedById = Object.fromEntries(seed.map((s) => [s.id, s]));
+                let needsSync = false;
+                base.forEach((s) => {
+                  if (!s.instagram && seedById[s.id]?.instagram) {
+                    s.instagram = seedById[s.id].instagram;
+                    needsSync = true;
+                  }
                 });
+                if (base.length < 100) {
+                  const existingIds = new Set(base.map((s) => s.id));
+                  seed.forEach((s) => {
+                    if (!existingIds.has(s.id)) {
+                      base.push(s);
+                      needsSync = true;
+                    }
+                  });
+                }
                 db.sekolah_mitra = base;
-                col.doc('sekolah_mitra').set({
-                  payload: db.sekolah_mitra,
-                  updatedAt: new Date().toISOString()
-                }).catch(() => {});
+                if (needsSync) {
+                  col.doc('sekolah_mitra').set({
+                    payload: db.sekolah_mitra,
+                    updatedAt: new Date().toISOString()
+                  }).catch(() => {});
+                }
               } else {
                 db[key] = data.payload;
               }
