@@ -1100,6 +1100,7 @@ window.AdmisiStore = (function () {
       tanggal_terima: payload.tanggal_terima,
       pengirim: payload.pengirim.trim(),
       kategori: payload.kategori,
+      asal_disposisi: payload.asal_disposisi || 'Langsung ke Pusat Admisi',
       perihal: payload.perihal.trim(),
       disposisi_pic: payload.disposisi_pic || '-',
       disposisi_status: 'Belum Disposisi',
@@ -1123,6 +1124,7 @@ window.AdmisiStore = (function () {
     sm.tanggal_terima = payload.tanggal_terima || sm.tanggal_terima;
     sm.pengirim = (payload.pengirim || '').trim();
     sm.kategori = payload.kategori || sm.kategori;
+    sm.asal_disposisi = payload.asal_disposisi || sm.asal_disposisi || 'Langsung ke Pusat Admisi';
     sm.perihal = (payload.perihal || '').trim();
     if (payload.berkas_nama) {
       sm.berkas_nama = payload.berkas_nama;

@@ -1,6 +1,13 @@
 window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.kunjungan = {
+  preselectedSuratId: '',
+
+  scheduleFromSuratMasuk(smId) {
+    this.preselectedSuratId = smId;
+    window.AdmisiApp.navigate('kunjungan');
+  },
+
   waConfirmUrl(phone, sekolah, tgl, jam) {
     let n = String(phone || '').replace(/\D/g, '');
     if (n.startsWith('0')) n = '62' + n.slice(1);
@@ -55,12 +62,12 @@ window.AdmisiModules.kunjungan = {
             <form onsubmit="AdmisiModules.kunjungan.submit(event)" class="space-y-3 text-xs">
               <div>
                 <label class="block font-semibold text-slate-700 mb-1">Nama Sekolah / Lembaga *</label>
-                <input name="nama_sekolah" required placeholder="Contoh: MAN 1 Indramayu" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                <input id="knj-nama-sekolah" name="nama_sekolah" required placeholder="Contoh: MAN 1 Indramayu" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
                   <label class="block font-semibold text-slate-700 mb-1">Kota / Kab.</label>
-                  <input name="kota" placeholder="Indramayu" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                  <input id="knj-kota" name="kota" placeholder="Indramayu" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
                 </div>
                 <div>
                   <label class="block font-semibold text-slate-700 mb-1">Jumlah Peserta</label>
@@ -93,7 +100,7 @@ window.AdmisiModules.kunjungan = {
               </div>
               <div>
                 <label class="block font-semibold text-slate-700 mb-1">Status</label>
-                <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <select id="knj-status" name="status" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
                   <option value="Menunggu">Menunggu</option>
                   <option value="Dikonfirmasi">Dikonfirmasi</option>
                   <option value="Selesai">Selesai</option>
@@ -101,7 +108,7 @@ window.AdmisiModules.kunjungan = {
               </div>
               <div>
                 <label class="block font-semibold text-slate-700 mb-1">Catatan</label>
-                <textarea name="catatan" rows="2" placeholder="Kebutuhan konsumsi, materi, dll..." class="w-full px-3 py-2 rounded-xl border border-slate-200"></textarea>
+                <textarea id="knj-catatan" name="catatan" rows="2" placeholder="Kebutuhan konsumsi, materi, dll..." class="w-full px-3 py-2 rounded-xl border border-slate-200"></textarea>
               </div>
               <button type="submit" class="w-full py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">
                 <i class="fa-solid fa-plus mr-1.5"></i>Simpan Jadwal Kunjungan
@@ -162,6 +169,35 @@ window.AdmisiModules.kunjungan = {
         </div>
       </div>
     `;
+
+    if (this.preselectedSuratId) {
+      const db = window.AdmisiStore.getDB();
+      const sm = (db.surat_masuk || []).find((x) => x.id === this.preselectedSuratId);
+      this.preselectedSuratId = '';
+      if (sm) {
+        const sek = (db.sekolah_mitra || []).find((s) =>
+          String(s.nama_sekolah || '').toLowerCase() === String(sm.pengirim || '').toLowerCase()
+        );
+        const namaEl = document.getElementById('knj-nama-sekolah');
+        const kotaEl = document.getElementById('knj-kota');
+        const statusEl = document.getElementById('knj-status');
+        const catatanEl = document.getElementById('knj-catatan');
+        if (namaEl) namaEl.value = sm.pengirim || '';
+        if (kotaEl && sek?.kota) kotaEl.value = sek.kota;
+        if (statusEl && sm.asal_disposisi && sm.asal_disposisi !== 'Langsung ke Pusat Admisi') {
+          statusEl.value = 'Dikonfirmasi';
+        }
+        if (catatanEl) {
+          const parts = [
+            sm.asal_disposisi ? `${sm.asal_disposisi}` : '',
+            sm.no_surat_asal ? `Surat ${sm.no_surat_asal}` : '',
+            sm.disposisi_catatan || sm.perihal || ''
+          ].filter(Boolean);
+          catatanEl.value = parts.join(' • ');
+        }
+        window.AdmisiApp.toast(`Data sekolah dari ${sm.no_agenda} dimuat ke form Kunjungan Sekolah.`, 'info');
+      }
+    }
   },
 
   openModal(id = '') {

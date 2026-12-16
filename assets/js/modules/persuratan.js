@@ -202,6 +202,9 @@ window.AdmisiModules.persuratan = {
                           <button onclick="AdmisiModules.persuratan.replyFromSuratMasuk('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold transition cursor-pointer" title="Buat Surat Balasan Resmi ke Sekolah">
                             <i class="fa-solid fa-reply mr-1"></i>Balas
                           </button>
+                          <button onclick="AdmisiModules.kunjungan.scheduleFromSuratMasuk('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-semibold transition cursor-pointer" title="Masukkan ke Jadwal Kunjungan Sekolah (Edu-Visit)">
+                            <i class="fa-solid fa-bus mr-1"></i>Kunjungan
+                          </button>
                           <button onclick="AdmisiModules.promosi.scheduleFromSuratMasuk('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 text-[11px] font-semibold transition cursor-pointer" title="Buat Jadwal Sosialisasi / Kunjungan dari Surat Ini">
                             <i class="fa-solid fa-calendar-plus mr-1"></i>Jadwalkan
                           </button>
