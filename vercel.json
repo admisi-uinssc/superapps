@@ -3,10 +3,23 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    {
-      "source": "/((?!api/|assets/|sw\\.js|manifest\\.json).*)",
-      "destination": "/index.html"
-    }
+    { "source": "/dashboard-eksekutif", "destination": "/index.html" },
+    { "source": "/keuangan-rkkl", "destination": "/index.html" },
+    { "source": "/persuratan-agenda", "destination": "/index.html" },
+    { "source": "/rekap-link-promosi", "destination": "/index.html" },
+    { "source": "/pengunjung-survey", "destination": "/index.html" },
+    { "source": "/rekap-wa", "destination": "/index.html" },
+    { "source": "/rekap-pmb", "destination": "/index.html" },
+    { "source": "/duta-kampus", "destination": "/index.html" },
+    { "source": "/database-sekolah", "destination": "/index.html" },
+    { "source": "/media-kit", "destination": "/index.html" },
+    { "source": "/inventaris-promosi", "destination": "/index.html" },
+    { "source": "/kalender-konten", "destination": "/index.html" },
+    { "source": "/kunjungan-sekolah", "destination": "/index.html" },
+    { "source": "/kalender-kegiatan", "destination": "/index.html" },
+    { "source": "/pengaturan-unit", "destination": "/index.html" },
+    { "source": "/pengaturan-user", "destination": "/index.html" },
+    { "source": "/audit-log", "destination": "/index.html" }
   ],
   "schedules": {
     "duta-wa-pagi": {
