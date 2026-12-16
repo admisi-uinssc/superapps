@@ -27,6 +27,27 @@ window.AdmisiModules.persuratan = {
     berkas_data: ''
   },
 
+  PRESET_KATEGORI_MASUK: [
+    'Permohonan Kunjungan Kampus',
+    'Undangan Edufair',
+    'Kerja Sama Beasiswa',
+    'Administrasi Umum'
+  ],
+
+  onKategoriMasukChange(sel, manualId) {
+    const inp = document.getElementById(manualId);
+    if (!inp) return;
+    if (sel.value === '__manual__') {
+      inp.classList.remove('hidden');
+      inp.required = true;
+      inp.focus();
+    } else {
+      inp.classList.add('hidden');
+      inp.required = false;
+      inp.value = '';
+    }
+  },
+
   setTab(tab) {
     this.activeTab = tab;
     this.render();
@@ -129,12 +150,11 @@ window.AdmisiModules.persuratan = {
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
-                <select name="kategori" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                  <option>Permohonan Kunjungan Kampus</option>
-                  <option>Undangan Edufair</option>
-                  <option>Kerja Sama Beasiswa</option>
-                  <option>Administrasi Umum</option>
+                <select name="kategori_select" onchange="AdmisiModules.persuratan.onKategoriMasukChange(this, 'sm-kat-manual')" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  ${this.PRESET_KATEGORI_MASUK.map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('')}
+                  <option value="__manual__">+ Tulis Kategori Manual...</option>
                 </select>
+                <input id="sm-kat-manual" name="kategori_manual" placeholder="Ketik kategori surat manual..." class="hidden mt-1.5 w-full px-3 py-2 rounded-xl border border-indigo-400 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
             </div>
             <div>
@@ -1172,6 +1192,11 @@ window.AdmisiModules.persuratan = {
       return;
     }
     const payload = Object.fromEntries(fd.entries());
+    payload.kategori = payload.kategori_select === '__manual__'
+      ? (payload.kategori_manual || '').trim() || 'Administrasi Umum'
+      : (payload.kategori_select || payload.kategori || 'Administrasi Umum');
+    delete payload.kategori_select;
+    delete payload.kategori_manual;
     payload.berkas_nama = attach.nama;
     payload.berkas_data = attach.data;
     window.AdmisiStore.addSuratMasuk(payload);
@@ -1185,6 +1210,7 @@ window.AdmisiModules.persuratan = {
     if (!sm) return;
     const { escapeHtml } = window.AdmisiUtils;
 
+    const isCustomKat = Boolean(sm.kategori && !this.PRESET_KATEGORI_MASUK.includes(sm.kategori));
     const body = `
       <form onsubmit="AdmisiModules.persuratan.submitEditMasuk(event, '${sm.id}')" class="space-y-3">
         <div>
@@ -1198,11 +1224,13 @@ window.AdmisiModules.persuratan = {
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
-            <select name="kategori" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
-              ${['Permohonan Kunjungan Kampus', 'Undangan Edufair', 'Kerja Sama Beasiswa', 'Administrasi Umum'].map((k) =>
-                `<option ${sm.kategori === k ? 'selected' : ''}>${k}</option>`
+            <select name="kategori_select" onchange="AdmisiModules.persuratan.onKategoriMasukChange(this, 'sm-edit-kat-manual')" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+              ${this.PRESET_KATEGORI_MASUK.map((k) =>
+                `<option value="${escapeHtml(k)}" ${sm.kategori === k ? 'selected' : ''}>${escapeHtml(k)}</option>`
               ).join('')}
+              <option value="__manual__" ${isCustomKat ? 'selected' : ''}>+ Tulis Kategori Manual...</option>
             </select>
+            <input id="sm-edit-kat-manual" name="kategori_manual" value="${isCustomKat ? escapeHtml(sm.kategori) : ''}" placeholder="Ketik kategori surat manual..." class="${isCustomKat ? '' : 'hidden '}mt-1.5 w-full px-3 py-2 rounded-xl border border-indigo-400 text-xs" />
           </div>
         </div>
         <div>
@@ -1238,6 +1266,11 @@ window.AdmisiModules.persuratan = {
       return;
     }
     const payload = Object.fromEntries(fd.entries());
+    payload.kategori = payload.kategori_select === '__manual__'
+      ? (payload.kategori_manual || '').trim() || 'Administrasi Umum'
+      : (payload.kategori_select || payload.kategori || 'Administrasi Umum');
+    delete payload.kategori_select;
+    delete payload.kategori_manual;
     if (attach.nama) {
       payload.berkas_nama = attach.nama;
       payload.berkas_data = attach.data;
@@ -1338,6 +1371,11 @@ window.AdmisiModules.persuratan = {
       return;
     }
     const payload = Object.fromEntries(fd.entries());
+    payload.kategori = payload.kategori_select === '__manual__'
+      ? (payload.kategori_manual || '').trim() || 'Administrasi Umum'
+      : (payload.kategori_select || payload.kategori || 'Administrasi Umum');
+    delete payload.kategori_select;
+    delete payload.kategori_manual;
     if (attach.nama) {
       payload.berkas_nama = attach.nama;
       payload.berkas_data = attach.data;
@@ -1370,6 +1408,11 @@ window.AdmisiModules.persuratan = {
       return;
     }
     const payload = Object.fromEntries(fd.entries());
+    payload.kategori = payload.kategori_select === '__manual__'
+      ? (payload.kategori_manual || '').trim() || 'Administrasi Umum'
+      : (payload.kategori_select || payload.kategori || 'Administrasi Umum');
+    delete payload.kategori_select;
+    delete payload.kategori_manual;
     payload.berkas_nama = attach.nama;
     payload.berkas_data = attach.data;
     const res = window.AdmisiStore.addSuratKeluar(payload);
