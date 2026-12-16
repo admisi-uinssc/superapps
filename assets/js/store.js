@@ -98,6 +98,10 @@ window.AdmisiStore = (function () {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
         }
       });
+      if (Array.isArray(parsed.sekolah_mitra) && parsed.sekolah_mitra.length <= 2) {
+        parsed.sekolah_mitra = cloneInitial().sekolah_mitra || [];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
       if (!parsed.auth_users) {
         parsed.auth_users = cloneInitial().auth_users;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));

@@ -3,6 +3,8 @@ window.AdmisiModules = window.AdmisiModules || {};
 window.AdmisiModules.sekolah = {
   searchQuery: '',
   filterStatus: 'Semua',
+  filterKota: 'Semua',
+  filterJenjang: 'Semua',
 
   waUrl(phone, sekolahName) {
     let n = String(phone || '').replace(/\D/g, '');
@@ -20,9 +22,16 @@ window.AdmisiModules.sekolah = {
 
     const q = (this.searchQuery || '').toLowerCase();
     const filtered = list.filter((s) => {
-      const mQ = !q || (s.nama_sekolah || '').toLowerCase().includes(q) || (s.kota || '').toLowerCase().includes(q) || (s.nama_guru_bk || '').toLowerCase().includes(q);
+      const mQ = !q ||
+        (s.nama_sekolah || '').toLowerCase().includes(q) ||
+        (s.kota || '').toLowerCase().includes(q) ||
+        (s.alamat || '').toLowerCase().includes(q) ||
+        (s.telepon || '').toLowerCase().includes(q) ||
+        (s.nama_guru_bk || '').toLowerCase().includes(q);
       const mS = this.filterStatus === 'Semua' || s.status_kunjungan === this.filterStatus;
-      return mQ && mS;
+      const mK = this.filterKota === 'Semua' || s.kota === this.filterKota;
+      const mJ = this.filterJenjang === 'Semua' || s.jenjang === this.filterJenjang;
+      return mQ && mS && mK && mJ;
     });
 
     const total = list.length;
@@ -67,7 +76,7 @@ window.AdmisiModules.sekolah = {
                 <label class="block font-semibold text-slate-700 mb-1">Nama Sekolah / Pesantren *</label>
                 <input name="nama_sekolah" required placeholder="Contoh: SMAN 2 Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
-              <div class="grid grid-cols-2 gap-2.5">
+              <div class="grid grid-cols-3 gap-2.5">
                 <div>
                   <label class="block font-semibold text-slate-700 mb-1">Jenjang</label>
                   <select name="jenjang" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
@@ -78,19 +87,34 @@ window.AdmisiModules.sekolah = {
                   </select>
                 </div>
                 <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Status</label>
+                  <select name="status_sekolah" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                    <option value="Negeri">Negeri</option>
+                    <option value="Swasta">Swasta</option>
+                  </select>
+                </div>
+                <div>
                   <label class="block font-semibold text-slate-700 mb-1">Kota / Kab. *</label>
                   <input name="kota" required placeholder="Kota Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
                 </div>
               </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Alamat Sekolah *</label>
+                <input name="alamat" required placeholder="Jl. ..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Nama Guru BK</label>
-                  <input name="nama_guru_bk" placeholder="Nama PIC / BK" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                  <label class="block font-semibold text-slate-700 mb-1">Telepon Sekolah</label>
+                  <input name="telepon" placeholder="(0231) ..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
                 </div>
                 <div>
                   <label class="block font-semibold text-slate-700 mb-1">No. WA Guru BK</label>
                   <input name="no_wa_bk" placeholder="08xxx" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
                 </div>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nama Guru BK / PIC</label>
+                <input name="nama_guru_bk" placeholder="Nama PIC / BK" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
@@ -119,8 +143,19 @@ window.AdmisiModules.sekolah = {
           <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex flex-wrap items-center gap-2">
-                <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.sekolah.searchQuery=this.value; AdmisiModules.sekolah.render();" placeholder="Cari sekolah, kota, guru BK..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-48" />
-                <select onchange="AdmisiModules.sekolah.filterStatus=this.value; AdmisiModules.sekolah.render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.sekolah.searchQuery=this.value; AdmisiModules.sekolah.render();" placeholder="Cari nama, alamat, telp..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-44" />
+                <select onchange="AdmisiModules.sekolah.filterKota=this.value; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                  <option value="Semua" ${this.filterKota === 'Semua' ? 'selected' : ''}>Semua Wilayah</option>
+                  <option value="Kota Cirebon" ${this.filterKota === 'Kota Cirebon' ? 'selected' : ''}>Kota Cirebon</option>
+                  <option value="Kab. Cirebon" ${this.filterKota === 'Kab. Cirebon' ? 'selected' : ''}>Kab. Cirebon</option>
+                </select>
+                <select onchange="AdmisiModules.sekolah.filterJenjang=this.value; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                  <option value="Semua" ${this.filterJenjang === 'Semua' ? 'selected' : ''}>Semua Jenjang</option>
+                  <option value="SMA" ${this.filterJenjang === 'SMA' ? 'selected' : ''}>SMA</option>
+                  <option value="MA" ${this.filterJenjang === 'MA' ? 'selected' : ''}>MA</option>
+                  <option value="SMK" ${this.filterJenjang === 'SMK' ? 'selected' : ''}>SMK</option>
+                </select>
+                <select onchange="AdmisiModules.sekolah.filterStatus=this.value; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
                   <option value="Semua" ${this.filterStatus === 'Semua' ? 'selected' : ''}>Semua Status</option>
                   <option value="Belum Dikunjungi" ${this.filterStatus === 'Belum Dikunjungi' ? 'selected' : ''}>Belum Dikunjungi</option>
                   <option value="Dijadwalkan" ${this.filterStatus === 'Dijadwalkan' ? 'selected' : ''}>Dijadwalkan</option>
@@ -136,9 +171,9 @@ window.AdmisiModules.sekolah = {
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
-                  <th class="pb-2.5 pr-3">Sekolah &amp; Jenjang</th>
-                  <th class="pb-2.5 pr-3">Kota / Kab.</th>
-                  <th class="pb-2.5 pr-3">Guru BK &amp; WA</th>
+                  <th class="pb-2.5 pr-3">Sekolah &amp; Alamat</th>
+                  <th class="pb-2.5 pr-3">Wilayah</th>
+                  <th class="pb-2.5 pr-3">Telpon &amp; Guru BK</th>
                   <th class="pb-2.5 pr-3">Potensi</th>
                   <th class="pb-2.5 pr-3">Status</th>
                   <th class="pb-2.5 text-right">Aksi</th>
@@ -150,13 +185,14 @@ window.AdmisiModules.sekolah = {
                   return `
                     <tr class="hover:bg-slate-50/70">
                       <td class="py-3 pr-3">
-                        <div class="font-bold text-slate-900">${escapeHtml(s.nama_sekolah)}</div>
-                        <div class="text-[11px] text-slate-500">${escapeHtml(s.jenjang)} &bull; ${escapeHtml(s.catatan || '-')}</div>
+                        <div class="font-bold text-slate-900">${escapeHtml(s.nama_sekolah)} <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 ml-1">${escapeHtml(s.jenjang)} ${escapeHtml(s.status_sekolah || '')}</span></div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.alamat || '-')}</div>
                       </td>
-                      <td class="py-3 pr-3 text-slate-700">${escapeHtml(s.kota || '-')}</td>
+                      <td class="py-3 pr-3 text-slate-700 whitespace-nowrap">${escapeHtml(s.kota || '-')}</td>
                       <td class="py-3 pr-3">
-                        <div class="font-semibold text-slate-800">${escapeHtml(s.nama_guru_bk || '-')}</div>
-                        ${wa ? `<a href="${wa}" target="_blank" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"><i class="fa-brands fa-whatsapp"></i>${escapeHtml(s.no_wa_bk)}</a>` : `<span class="text-[11px] text-slate-400">${escapeHtml(s.no_wa_bk || '-')}</span>`}
+                        <div class="font-semibold text-slate-800"><i class="fa-solid fa-phone text-slate-400 mr-1 text-[10px]"></i>${escapeHtml(s.telepon || '-')}</div>
+                        ${s.nama_guru_bk ? `<div class="text-[10px] text-slate-500">${escapeHtml(s.nama_guru_bk)}</div>` : ''}
+                        ${wa ? `<a href="${wa}" target="_blank" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"><i class="fa-brands fa-whatsapp"></i>${escapeHtml(s.no_wa_bk)}</a>` : ''}
                       </td>
                       <td class="py-3 pr-3 font-bold text-slate-700">${Number(s.estimasi_siswa) || 0} siswa</td>
                       <td class="py-3 pr-3"><span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${badge(s.status_kunjungan)}">${escapeHtml(s.status_kunjungan)}</span></td>
@@ -195,6 +231,16 @@ window.AdmisiModules.sekolah = {
             <select name="jenjang" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
               ${['SMA', 'MA', 'SMK', 'Pesantren'].map((j) => `<option value="${j}" ${cur.jenjang === j ? 'selected' : ''}>${j}</option>`).join('')}
             </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Alamat Sekolah</label>
+            <input name="alamat" value="${escapeHtml(cur.alamat || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Telepon Sekolah</label>
+            <input name="telepon" value="${escapeHtml(cur.telepon || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -263,8 +309,8 @@ window.AdmisiModules.sekolah = {
 
   exportCSV() {
     const list = window.AdmisiStore.getDB().sekolah_mitra || [];
-    const headers = ['Nama Sekolah', 'Jenjang', 'Kota', 'Guru BK', 'No WA BK', 'Estimasi Siswa', 'Status', 'Catatan'];
-    const rows = list.map((s) => [s.nama_sekolah, s.jenjang, s.kota, s.nama_guru_bk, s.no_wa_bk, s.estimasi_siswa, s.status_kunjungan, s.catatan]);
+    const headers = ['Nama Sekolah', 'Jenjang', 'Status Sekolah', 'Wilayah', 'Alamat', 'Telepon', 'Guru BK', 'No WA BK', 'Estimasi Siswa', 'Status Kunjungan', 'Catatan'];
+    const rows = list.map((s) => [s.nama_sekolah, s.jenjang, s.status_sekolah || '', s.kota, s.alamat || '', s.telepon || '', s.nama_guru_bk, s.no_wa_bk, s.estimasi_siswa, s.status_kunjungan, s.catatan]);
     const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
