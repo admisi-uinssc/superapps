@@ -1323,23 +1323,54 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
       if (errBox) errBox.classList.remove('hidden');
       return;
     }
-    try {
-      const videoConstraint = deviceId
-        ? { deviceId: { exact: deviceId }, width: { ideal: 640 }, height: { ideal: 480 } }
-        : { width: { ideal: 640 }, height: { ideal: 480 } };
-      this._camStream = await navigator.mediaDevices.getUserMedia({
-        video: videoConstraint,
-        audio: false
-      });
-      video.srcObject = this._camStream;
-      await video.play().catch(() => {});
-      const track = this._camStream.getVideoTracks()[0];
-      const activeId = track?.getSettings?.().deviceId || deviceId || '';
-      await this.populateCameraDevices(activeId);
-    } catch (err) {
-      if (errBox) errBox.classList.remove('hidden');
-      window.AdmisiApp.toast('Kamera tidak dapat diakses. Pilih kamera lain atau gunakan Kamera HP / Upload Selfie.', 'warning');
+
+    const attempts = deviceId
+      ? [
+          { video: { deviceId: { exact: deviceId }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+          { video: { deviceId: { ideal: deviceId } }, audio: false },
+          { video: true, audio: false }
+        ]
+      : [
+          { video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+          { video: { facingMode: 'user' }, audio: false },
+          { video: true, audio: false }
+        ];
+
+    let stream = null;
+    let lastErr = null;
+    for (const constraints of attempts) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (stream) break;
+      } catch (err) {
+        lastErr = err;
+        if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+          break; // Izin ditolak user, tidak perlu retry constraint lain
+        }
+      }
     }
+
+    if (!stream) {
+      if (errBox) {
+        errBox.classList.remove('hidden');
+        const reason = lastErr?.name === 'NotAllowedError'
+          ? 'Izin kamera ditolak. Klik ikon gembok di address bar lalu izinkan Kamera, atau gunakan Kamera HP / Upload Selfie.'
+          : 'Kamera sedang dipakai aplikasi lain atau tidak didukung browser ini. Gunakan tombol Kamera HP / Upload Selfie.';
+        const descEl = errBox.querySelector('div:nth-child(3)');
+        if (descEl) descEl.textContent = reason;
+      }
+      window.AdmisiApp.toast('Kamera live tidak terbuka. Gunakan tombol hijau "Kamera HP / Upload Selfie".', 'warning');
+      return;
+    }
+
+    this._camStream = stream;
+    video.setAttribute('playsinline', '');
+    video.muted = true;
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+    const track = stream.getVideoTracks()[0];
+    const activeId = track?.getSettings?.().deviceId || deviceId || '';
+    await this.populateCameraDevices(activeId);
   },
 
   detectLocation() {
@@ -1350,30 +1381,55 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
       return;
     }
     if (txt) txt.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Mengambil titik koordinat GPS...';
+
+    const onSuccess = (pos, modeLabel = 'GPS') => {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const dist = this.calcDistanceMeters(lat, lng, this.TARGET_LAT, this.TARGET_LNG);
+      const valid = dist <= this.MAX_RADIUS_M;
+      this._gpsState = { lat, lng, dist, valid, accuracy: Math.round(pos.coords.accuracy || 0) };
+      if (box) {
+        box.className = `p-3 rounded-xl border flex items-center justify-between gap-2 ${
+          valid ? 'border-emerald-300 bg-emerald-50' : 'border-rose-300 bg-rose-50'
+        }`;
+      }
+      if (txt) {
+        txt.innerHTML = valid
+          ? `<div class="text-emerald-800 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Di Dalam Area Gedung Siber UINSSC (${Math.round(dist)} m)</div><div class="text-[10px] text-emerald-700">${lat.toFixed(6)}, ${lng.toFixed(6)} (${modeLabel} ±${Math.round(pos.coords.accuracy || 0)}m)</div>`
+          : `<div class="text-rose-700 font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Di Luar Radius Kampus (${Math.round(dist)} m &gt; ${this.MAX_RADIUS_M} m)</div><div class="text-[10px] text-rose-600">${lat.toFixed(6)}, ${lng.toFixed(6)} — Mendekat ke Gedung Siber UINSSC</div>`;
+      }
+    };
+
+    const onFinalError = (err) => {
+      this._gpsState = null;
+      if (box) box.className = 'p-3 rounded-xl border border-rose-300 bg-rose-50 flex items-center justify-between gap-2';
+      let msg = err?.message || 'Lokasi tidak terbaca.';
+      if (err?.code === 1) {
+        msg = 'Izin Lokasi diblokir. Aktifkan Lokasi di ikon gembok browser / Pengaturan HP, lalu klik Refresh GPS.';
+      } else if (err?.code === 3) {
+        msg = 'Sinyal GPS/Jaringan lambat (timeout). Pastikan GPS HP aktif lalu klik Refresh GPS.';
+      } else if (err?.code === 2) {
+        msg = 'Lokasi tidak tersedia. Nyalakan GPS / Wi-Fi pada perangkat lalu klik Refresh GPS.';
+      }
+      if (txt) txt.innerHTML = `<span class="text-rose-700 font-bold">${msg}</span>`;
+    };
+
+    // Tahap 1: Akurasi tinggi (GPS); jika timeout/unavailable di dalam gedung, otomatis fallback ke Wi-Fi/Seluler
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        const dist = this.calcDistanceMeters(lat, lng, this.TARGET_LAT, this.TARGET_LNG);
-        const valid = dist <= this.MAX_RADIUS_M;
-        this._gpsState = { lat, lng, dist, valid, accuracy: Math.round(pos.coords.accuracy || 0) };
-        if (box) {
-          box.className = `p-3 rounded-xl border flex items-center justify-between gap-2 ${
-            valid ? 'border-emerald-300 bg-emerald-50' : 'border-rose-300 bg-rose-50'
-          }`;
-        }
-        if (txt) {
-          txt.innerHTML = valid
-            ? `<div class="text-emerald-800 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Di Dalam Area Gedung Siber UINSSC (${Math.round(dist)} m)</div><div class="text-[10px] text-emerald-700">${lat.toFixed(6)}, ${lng.toFixed(6)} (Akurasi ±${Math.round(pos.coords.accuracy || 0)}m)</div>`
-            : `<div class="text-rose-700 font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Di Luar Radius Kampus (${Math.round(dist)} m &gt; ${this.MAX_RADIUS_M} m)</div><div class="text-[10px] text-rose-600">${lat.toFixed(6)}, ${lng.toFixed(6)} — Mendekat ke Gedung Siber UINSSC</div>`;
-        }
-      },
+      (pos) => onSuccess(pos, 'GPS'),
       (err) => {
-        this._gpsState = null;
-        if (box) box.className = 'p-3 rounded-xl border border-rose-300 bg-rose-50 flex items-center justify-between gap-2';
-        if (txt) txt.innerHTML = `<span class="text-rose-700 font-bold">Gagal deteksi GPS: ${err.message}. Pastikan izin Lokasi aktif.</span>`;
+        if (err && err.code === 1) {
+          onFinalError(err);
+          return;
+        }
+        if (txt) txt.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Sinyal GPS lemah di dalam gedung, mencoba deteksi via Wi-Fi / Jaringan...';
+        navigator.geolocation.getCurrentPosition(
+          (pos) => onSuccess(pos, 'Wi-Fi/Jaringan'),
+          (err2) => onFinalError(err2),
+          { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
+        );
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
   },
 
