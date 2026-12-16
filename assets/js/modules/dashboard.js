@@ -1,25 +1,59 @@
 window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.dashboard = {
+  periodFilter: 'Semua', // 'Semua' | 'Bulan Ini' | 'Tahun Ini'
+
+  matchPeriod(dateStr) {
+    if (this.periodFilter === 'Semua') return true;
+    const d = String(dateStr || '').slice(0, 10);
+    if (!d) return false;
+    const now = new Date();
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const yr = String(now.getFullYear());
+    if (this.periodFilter === 'Bulan Ini') return d.startsWith(ym);
+    if (this.periodFilter === 'Tahun Ini') return d.startsWith(yr);
+    return true;
+  },
+
   render() {
     const db = window.AdmisiStore.getDB();
     const roleCfg = window.AdmisiStore.getRoleConfig();
     const fin = window.AdmisiStore.getTotalKeuanganSummary();
     const { formatRupiah, formatNumber, escapeHtml } = window.AdmisiUtils;
 
-    const totalMasuk = db.surat_masuk.length;
-    const totalKeluar = db.surat_keluar.length;
-    const disposisiPending = db.surat_masuk.filter((s) => s.disposisi_status !== 'Selesai').length;
+    const suratMasukList = (db.surat_masuk || []).filter((s) => this.matchPeriod(s.tanggal_terima));
+    const suratKeluarList = (db.surat_keluar || []).filter((s) => this.matchPeriod(s.tanggal_surat));
+    const totalMasuk = suratMasukList.length;
+    const totalKeluar = suratKeluarList.length;
+    const disposisiPending = suratMasukList.filter((s) => s.disposisi_status !== 'Selesai').length;
 
-    const totalKonten = db.rekap_link_promosi.length;
-    const totalViews = db.rekap_link_promosi.reduce((sum, p) => sum + (Number(p.views_reach) || 0), 0);
+    const promosiList = (db.rekap_link_promosi || []).filter((p) => this.matchPeriod(p.tanggal_upload));
+    const totalKonten = promosiList.length;
+    const totalViews = promosiList.reduce((sum, p) => sum + (Number(p.views_reach) || 0), 0);
+    const totalBeritaLinks = promosiList.filter((p) => p.kategori === 'Berita' || p.platform === 'Portal Berita').length;
+    const totalDraftBerita = (db.berita_draft || []).length;
 
-    const totalVisitors = db.pengunjung_admisi.length;
-    const convertedVisitors = db.pengunjung_admisi.filter((v) => v.status_prospek === 'Sudah Mendaftar').length;
+    const visitorsList = (db.pengunjung_admisi || []).filter((v) => this.matchPeriod(v.tanggal_kunjungan));
+    const totalVisitors = visitorsList.length;
+    const convertedVisitors = visitorsList.filter((v) => v.status_prospek === 'Sudah Mendaftar').length;
     const convPct = totalVisitors > 0 ? Math.round((convertedVisitors / totalVisitors) * 100) : 0;
 
-    const pendingRabs = db.kegiatan_rab.filter((k) => k.status_approval === 'Menunggu Persetujuan');
-    const recentVisitors = db.pengunjung_admisi.slice(0, 5);
+    const surveys = (db.survey_kepuasan || []).filter((sv) => this.matchPeriod(sv.tanggal));
+    const avgSurvey = surveys.length > 0
+      ? (surveys.reduce((s, x) => s + ((Number(x.layanan_petugas) || 5) + (Number(x.kemudahan_info_pmb) || 5)) / 2, 0) / surveys.length).toFixed(1)
+      : '5.0';
+
+    const schools = db.sekolah_mitra || [];
+    const schoolsVisited = schools.filter((s) => s.status_kunjungan === 'Sudah Dikunjungi').length;
+    const schoolsWithApplicants = schools.filter((s) => {
+      const pmb = s.pendaftar_pmb || {};
+      const pmbTot = Object.keys(pmb).filter((y) => y >= '2026').reduce((acc, y) => acc + (Number(pmb[y]?.total) || 0), 0);
+      const hasDaftar = Array.isArray(s.daftar_pendaftar) && s.daftar_pendaftar.length > 0;
+      return pmbTot > 0 || hasDaftar;
+    }).length;
+
+    const pendingRabs = (db.kegiatan_rab || []).filter((k) => k.status_approval === 'Menunggu Persetujuan');
+    const recentVisitors = visitorsList.slice(0, 5);
 
     const pmbAll = db.pmb_data || [];
     const pmb26 = pmbAll.filter((r) => Number(r.tahun) === 2026);
@@ -41,6 +75,29 @@ window.AdmisiModules.dashboard = {
       return diffDays >= 0 && diffDays <= 3;
     }).sort((a, b) => (a.tanggal || '').localeCompare(b.tanggal || ''));
 
+    const upcomingKunjungan = (db.kunjungan_sekolah || []).filter((k) => {
+      if (k.status === 'Selesai' || !k.tanggal) return false;
+      const target = new Date(k.tanggal + 'T00:00:00');
+      const diffDays = Math.round((target - todayDate) / 86400000);
+      return diffDays >= 0 && diffDays <= 3;
+    }).sort((a, b) => (a.tanggal || '').localeCompare(b.tanggal || ''));
+
+    const overdueInventaris = (db.inventaris_promosi || []).filter((inv) =>
+      (Number(inv.stok_dipinjam) || 0) > 0 && inv.tanggal_kembali && inv.tanggal_kembali <= todayStr
+    );
+
+    const dutas = db.duta_kampus || [];
+    const todayAbsensi = (db.duta_absensi || []).filter((a) => a.tanggal === todayStr);
+    const dutaById = new Map(dutas.map((d) => [d.id, d]));
+
+    const regions = [
+      { id: 'Kota Cirebon', label: 'Kota Cirebon' },
+      { id: 'Kab. Cirebon', label: 'Kab. Cirebon' },
+      { id: 'Kab. Kuningan', label: 'Kab. Kuningan' },
+      { id: 'Kab. Majalengka', label: 'Kab. Majalengka' },
+      { id: 'Kab. Indramayu', label: 'Kab. Indramayu' }
+    ];
+
     const html = `
       <div class="space-y-6">
         <!-- Welcome Banner -->
@@ -54,6 +111,11 @@ window.AdmisiModules.dashboard = {
             <p class="text-xs sm:text-sm text-emerald-50/90 mt-1">Pantau serapan pagu RKKL, arus persuratan, performa kampanye digital, dan konversi pendaftar secara real-time.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <select onchange="AdmisiModules.dashboard.periodFilter=this.value; AdmisiModules.dashboard.render();" class="px-3 py-2 rounded-xl bg-white/15 border border-white/25 text-white text-xs font-bold cursor-pointer focus:outline-none">
+              <option value="Semua" class="text-slate-900" ${this.periodFilter === 'Semua' ? 'selected' : ''}>Semua Periode</option>
+              <option value="Bulan Ini" class="text-slate-900" ${this.periodFilter === 'Bulan Ini' ? 'selected' : ''}>Bulan Ini</option>
+              <option value="Tahun Ini" class="text-slate-900" ${this.periodFilter === 'Tahun Ini' ? 'selected' : ''}>Tahun Ini</option>
+            </select>
             <button onclick="AdmisiApp.navigate('keuangan')" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition cursor-pointer">
               <i class="fa-solid fa-plus mr-1.5"></i>Ajukan RAB
             </button>
@@ -63,24 +125,32 @@ window.AdmisiModules.dashboard = {
           </div>
         </div>
 
-        ${upcomingJadwal.length > 0 ? `
+        ${(upcomingJadwal.length > 0 || upcomingKunjungan.length > 0 || overdueInventaris.length > 0) ? `
           <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
             <div class="flex items-start gap-3">
               <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
                 <i class="fa-solid fa-bell"></i>
               </div>
               <div>
-                <div class="text-xs font-extrabold text-amber-900">Pengingat Jadwal Sosialisasi / Promosi (H-3 s.d. Hari-H)</div>
+                <div class="text-xs font-extrabold text-amber-900">Pengingat Terpadu (Sosialisasi, Kunjungan Sekolah &amp; Inventaris)</div>
                 <div class="text-[11px] text-amber-800 mt-1 space-y-0.5">
-                  ${upcomingJadwal.slice(0, 3).map((j) => `
-                    <div>&bull; <strong>${escapeHtml(j.tanggal)}</strong> (${escapeHtml(j.waktu || '-')}) — <strong>${escapeHtml(j.judul)}</strong> di ${escapeHtml(j.lokasi || '-')} (PIC: ${escapeHtml(j.pic || '-')})</div>
+                  ${upcomingJadwal.slice(0, 2).map((j) => `
+                    <div>&bull; [Sosialisasi] <strong>${escapeHtml(j.tanggal)}</strong> (${escapeHtml(j.waktu || '-')}) — <strong>${escapeHtml(j.judul)}</strong> di ${escapeHtml(j.lokasi || '-')}</div>
+                  `).join('')}
+                  ${upcomingKunjungan.slice(0, 2).map((k) => `
+                    <div>&bull; [Kunjungan] <strong>${escapeHtml(k.tanggal)}</strong> (${escapeHtml(k.jam || '09:00')}) — <strong>${escapeHtml(k.nama_sekolah)}</strong> (${Number(k.jumlah_peserta) || 0} siswa)</div>
+                  `).join('')}
+                  ${overdueInventaris.slice(0, 2).map((inv) => `
+                    <div>&bull; [Inventaris Jatuh Tempo] <strong>${escapeHtml(inv.nama_barang)}</strong> (Peminjam: ${escapeHtml(inv.peminjam || '-')}, batas ${escapeHtml(inv.tanggal_kembali)})</div>
                   `).join('')}
                 </div>
               </div>
             </div>
-            <button onclick="AdmisiApp.navigate('promosi'); AdmisiModules.promosi.setTab('jadwal');" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 cursor-pointer">
-              Lihat Jadwal &rarr;
-            </button>
+            <div class="flex flex-wrap gap-1.5 shrink-0">
+              ${upcomingJadwal.length > 0 ? `<button onclick="AdmisiApp.navigate('promosi'); AdmisiModules.promosi.setTab('jadwal');" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">Jadwal</button>` : ''}
+              ${upcomingKunjungan.length > 0 ? `<button onclick="AdmisiApp.navigate('kunjungan')" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Kunjungan</button>` : ''}
+              ${overdueInventaris.length > 0 ? `<button onclick="AdmisiApp.navigate('inventaris')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">Inventaris</button>` : ''}
+            </div>
           </div>
         ` : ''}
 
@@ -158,6 +228,30 @@ window.AdmisiModules.dashboard = {
               <span class="text-slate-500">${convertedVisitors} Terkonversi Mendaftar</span>
               <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold">${convPct}% Konversi</span>
             </div>
+          </div>
+        </div>
+
+        <!-- 4 Secondary KPI Cards: Sekolah, Duta, Berita & Survey -->
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
+          <div onclick="AdmisiApp.navigate('sekolah')" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs hover:shadow-md transition cursor-pointer">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Database Sekolah Mitra</div>
+            <div class="text-xl font-extrabold text-slate-900 mt-1">${schools.length} <span class="text-xs font-semibold text-slate-400">Sekolah</span></div>
+            <div class="text-[11px] text-emerald-700 font-semibold mt-1">${schoolsVisited} dikunjungi &bull; ${schoolsWithApplicants} ada pendaftar</div>
+          </div>
+          <div onclick="AdmisiApp.navigate('duta')" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs hover:shadow-md transition cursor-pointer">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Absensi Duta Hari Ini</div>
+            <div class="text-xl font-extrabold text-indigo-700 mt-1">${todayAbsensi.length} <span class="text-xs font-semibold text-slate-400">/ ${dutas.length} Duta</span></div>
+            <div class="text-[11px] text-slate-500 mt-1">${todayAbsensi.filter((a) => Boolean(a.laporan_harian)).length} sudah isi laporan harian</div>
+          </div>
+          <div onclick="AdmisiApp.navigate('promosi'); AdmisiModules.promosi.setTab('berita');" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs hover:shadow-md transition cursor-pointer">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Publikasi &amp; Berita</div>
+            <div class="text-xl font-extrabold text-sky-700 mt-1">${totalBeritaLinks} <span class="text-xs font-semibold text-slate-400">Link Berita</span></div>
+            <div class="text-[11px] text-slate-500 mt-1">${totalDraftBerita} arsip naskah berita 5W+1H</div>
+          </div>
+          <div onclick="AdmisiApp.navigate('pengunjung'); AdmisiModules.pengunjung.setTab('survey');" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs hover:shadow-md transition cursor-pointer">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Indeks Kepuasan Layanan</div>
+            <div class="text-xl font-extrabold text-amber-600 mt-1">${avgSurvey} <span class="text-xs font-semibold text-slate-400">/ 5.0 ★</span></div>
+            <div class="text-[11px] text-slate-500 mt-1">${surveys.length} responden survey layanan</div>
           </div>
         </div>
 
@@ -280,6 +374,71 @@ window.AdmisiModules.dashboard = {
           </div>
         </div>
 
+        <!-- Widgets Row 2: Sebaran Sekolah Ciayumajakuning & Absensi Duta Hari Ini -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Sebaran Sekolah Mitra Ciayumajakuning</h3>
+                <p class="text-xs text-slate-500">Klik wilayah untuk membuka daftar sekolah &amp; kontak WA/IG</p>
+              </div>
+              <button onclick="AdmisiApp.navigate('sekolah')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer print:hidden">Database Sekolah &rarr;</button>
+            </div>
+            <div class="space-y-2.5 text-xs">
+              ${regions.map((reg) => {
+                const regList = schools.filter((s) => s.kota === reg.id);
+                const waCnt = regList.filter((s) => Boolean(s.no_wa_bk)).length;
+                const pendaftarCnt = regList.reduce((sum, s) => {
+                  const pmb = s.pendaftar_pmb || {};
+                  return sum + Object.keys(pmb).filter((y) => y >= '2026').reduce((acc, y) => acc + (Number(pmb[y]?.total) || 0), 0);
+                }, 0);
+                const pct = schools.length > 0 ? Math.round((regList.length / schools.length) * 100) : 0;
+                return `
+                  <div onclick="AdmisiModules.sekolah.filterKota='${reg.id}'; AdmisiApp.navigate('sekolah');" class="p-2.5 rounded-xl border border-slate-100 hover:border-emerald-300 bg-slate-50/70 cursor-pointer transition">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="font-bold text-slate-900">${reg.label}</span>
+                      <span class="text-[11px] font-bold text-emerald-700">${regList.length} sekolah &bull; ${waCnt} WA &bull; ${pendaftarCnt} pendaftar</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                      <div class="h-full bg-[#00873E] rounded-full" style="width:${pct}%"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Kehadiran &amp; Laporan Duta Kampus Hari Ini</h3>
+                <p class="text-xs text-slate-500">Tanggal ${escapeHtml(todayStr)} (${todayAbsensi.length} hadir)</p>
+              </div>
+              <button onclick="AdmisiApp.navigate('duta')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer print:hidden">Buka Duta Kampus &rarr;</button>
+            </div>
+            ${todayAbsensi.length === 0 ? `
+              <div class="py-10 text-center text-xs text-slate-400">Belum ada Duta Kampus yang melakukan absensi hari ini.</div>
+            ` : `
+              <div class="divide-y divide-slate-100 max-h-64 overflow-y-auto text-xs">
+                ${todayAbsensi.map((a) => {
+                  const d = dutaById.get(a.duta_id);
+                  return `
+                    <div class="py-2.5 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="font-bold text-slate-900 truncate">${escapeHtml(d?.nama_lengkap || a.nama_duta || 'Duta Kampus')}</div>
+                        <div class="text-[11px] text-slate-500">Masuk: <strong>${escapeHtml(a.jam_masuk || '-')}</strong> &bull; Pulang: <strong>${escapeHtml(a.jam_pulang || '-')}</strong></div>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${a.laporan_harian ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+                        ${a.laporan_harian ? 'Laporan Terisi' : 'Belum Isi Laporan'}
+                      </span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+
         <!-- Ringkasan Rekap PMB (2026 vs 2027) -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -375,6 +534,54 @@ window.AdmisiModules.dashboard = {
               <div class="flex gap-1.5">
                 <button onclick="AdmisiApp.navigate('pengunjung')" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">Lihat</button>
                 <button onclick="AdmisiModules.pengunjung.exportCSV()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer" title="Ekspor CSV">CSV</button>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+              <div>
+                <div class="font-bold text-slate-900">6. Database Sekolah</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Sekolah mitra &amp; tracking 2026+</div>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="AdmisiApp.navigate('sekolah'); AdmisiModules.sekolah.activeTab='tracking';" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">Lihat</button>
+                <button onclick="AdmisiModules.sekolah.exportTrackingCSV()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer" title="Ekspor CSV">CSV</button>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+              <div>
+                <div class="font-bold text-slate-900">7. Rekap Link Berita</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Publikasi media &amp; Website PMB</div>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="AdmisiApp.navigate('promosi'); AdmisiModules.promosi.setTab('berita');" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">Lihat</button>
+                <button onclick="AdmisiModules.promosi.exportBeritaCSV()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer" title="Ekspor CSV">CSV</button>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+              <div>
+                <div class="font-bold text-slate-900">8. Duta Kampus</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Absensi, laporan &amp; kontak WA</div>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="AdmisiApp.navigate('duta')" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">Lihat</button>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+              <div>
+                <div class="font-bold text-slate-900">9. Kunjungan Sekolah</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Jadwal Edu-Visit ke UINSSC</div>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="AdmisiApp.navigate('kunjungan')" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">Lihat</button>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+              <div>
+                <div class="font-bold text-slate-900">10. Inventaris Admisi</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Stok barang &amp; peminjaman</div>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="AdmisiApp.navigate('inventaris')" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">Lihat</button>
+                <button onclick="AdmisiModules.inventaris.exportCSV()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer" title="Ekspor CSV">CSV</button>
               </div>
             </div>
           </div>
