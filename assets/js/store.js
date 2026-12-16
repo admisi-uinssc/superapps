@@ -30,6 +30,11 @@ window.AdmisiStore = (function () {
     'duta_absensi',
     'duta_laporan',
     'survey_kepuasan',
+    'sekolah_mitra',
+    'media_kit',
+    'inventaris_promosi',
+    'kalender_konten',
+    'kunjungan_sekolah',
     'notifications'
   ];
 
@@ -87,6 +92,12 @@ window.AdmisiStore = (function () {
         parsed.survey_kepuasan = [];
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
+      ['sekolah_mitra', 'media_kit', 'inventaris_promosi', 'kalender_konten', 'kunjungan_sekolah'].forEach((k) => {
+        if (!Array.isArray(parsed[k])) {
+          parsed[k] = cloneInitial()[k] || [];
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        }
+      });
       if (!parsed.auth_users) {
         parsed.auth_users = cloneInitial().auth_users;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
@@ -1213,6 +1224,42 @@ window.AdmisiStore = (function () {
     return { ok: true };
   }
 
+  function upsertCollectionItem(colKey, idPrefix, payload = {}, auditModule = 'sistem') {
+    if (!Array.isArray(db[colKey])) db[colKey] = [];
+    const isEdit = Boolean(payload.id);
+    if (isEdit && !isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit data.' };
+    }
+    if (isEdit) {
+      const idx = db[colKey].findIndex((r) => r.id === payload.id);
+      if (idx === -1) return { ok: false, message: 'Data tidak ditemukan.' };
+      db[colKey][idx] = { ...db[colKey][idx], ...payload, updated_at: new Date().toISOString().slice(0, 10) };
+      logActivity(auditModule, `Edit ${colKey}`, payload.judul || payload.nama_sekolah || payload.nama_barang || payload.id);
+      save();
+      return { ok: true, data: db[colKey][idx] };
+    }
+    const item = {
+      ...payload,
+      id: `${idPrefix}-${Date.now()}`,
+      updated_at: new Date().toISOString().slice(0, 10)
+    };
+    db[colKey].unshift(item);
+    logActivity(auditModule, `Tambah ${colKey}`, item.judul || item.nama_sekolah || item.nama_barang || item.id);
+    save();
+    return { ok: true, data: item };
+  }
+
+  function deleteCollectionItem(colKey, id, auditModule = 'sistem') {
+    if (!isSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data.' };
+    }
+    if (!Array.isArray(db[colKey])) db[colKey] = [];
+    db[colKey] = db[colKey].filter((r) => r.id !== id);
+    logActivity(auditModule, `Hapus ${colKey}`, `ID ${id}`);
+    save();
+    return { ok: true };
+  }
+
   function updateStatusProspek(id, status) {
     const vis = db.pengunjung_admisi.find((v) => v.id === id);
     if (!vis) return;
@@ -1858,6 +1905,8 @@ window.AdmisiStore = (function () {
     addDutaLaporan,
     deleteDutaLaporan,
     addSurveyKepuasan,
-    deleteSurveyKepuasan
+    deleteSurveyKepuasan,
+    upsertCollectionItem,
+    deleteCollectionItem
   };
 })();

@@ -9,6 +9,11 @@ window.AdmisiApp = (function () {
     rekapwa: '/rekap-wa',
     pmb: '/rekap-pmb',
     duta: '/duta-kampus',
+    sekolah: '/database-sekolah',
+    mediakit: '/media-kit',
+    inventaris: '/inventaris-promosi',
+    konten: '/kalender-konten',
+    kunjungan: '/kunjungan-sekolah',
     kalender: '/kalender-kegiatan',
     pengaturan: '/pengaturan-unit',
     users: '/pengaturan-user',
@@ -61,6 +66,26 @@ window.AdmisiApp = (function () {
       title: 'Duta Kampus UINSSC',
       subtitle: 'Database Duta Kampus, Absensi Harian, Laporan Aktivitas & Ekspor Bertanda Tangan Digital'
     },
+    sekolah: {
+      title: 'Database Sekolah & Mitra',
+      subtitle: 'CRM Sekolah Sasaran (SMA/MA/SMK/Pesantren), Kontak Guru BK & Status Kunjungan'
+    },
+    mediakit: {
+      title: 'Media Kit & Bank Materi Promosi',
+      subtitle: 'Brosur PMB, Profil Prodi, Info UKT/Beasiswa & Template Caption Siap Salin'
+    },
+    inventaris: {
+      title: 'Inventaris Perlengkapan Promosi',
+      subtitle: 'Kontrol Stok Brosur, Merchandise, Roll Banner & Peminjaman Alat Roadshow'
+    },
+    konten: {
+      title: 'Kalender Konten & Publikasi',
+      subtitle: 'Penjadwalan Produksi Konten Instagram, TikTok, YouTube, Website & WhatsApp'
+    },
+    kunjungan: {
+      title: 'Layanan Kunjungan Sekolah (Edu-Visit)',
+      subtitle: 'Jadwal Kunjungan Sekolah ke Gedung Siber UINSSC, Ruangan & Duta Pendamping'
+    },
     kalender: {
       title: 'Kalender Kegiatan Terintegrasi',
       subtitle: 'Jadwal Kegiatan RKKL & Agenda Persuratan Lintas Bulan'
@@ -79,8 +104,8 @@ window.AdmisiApp = (function () {
     }
   };
 
-  const ADMIN_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
-  const DUTA_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'pengunjung', 'rekapwa', 'pmb', 'duta'];
+  const ADMIN_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'pengunjung', 'rekapwa', 'pmb', 'duta', 'sekolah', 'mediakit', 'inventaris', 'konten', 'kunjungan'];
+  const DUTA_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'pengunjung', 'rekapwa', 'pmb', 'duta', 'sekolah', 'mediakit', 'inventaris', 'konten', 'kunjungan'];
 
   const LAUNCHER_MODULES = [
     { id: 'dashboard', label: 'Dashboard Eksekutif', icon: 'fa-solid fa-chart-pie', accent: 'from-[#065232] to-[#B8862D]' },
@@ -91,6 +116,11 @@ window.AdmisiApp = (function () {
     { id: 'rekapwa', label: 'Rekap WA & Share', icon: 'fa-brands fa-whatsapp', accent: 'from-[#059669] to-[#B8862D]' },
     { id: 'pmb', label: 'Rekap PMB', icon: 'fa-solid fa-graduation-cap', accent: 'from-[#042417] to-[#B8862D]' },
     { id: 'duta', label: 'Duta Kampus', icon: 'fa-solid fa-crown', accent: 'from-[#B8862D] to-[#065232]' },
+    { id: 'sekolah', label: 'Database Sekolah', icon: 'fa-solid fa-school', accent: 'from-[#065232] to-[#00873E]' },
+    { id: 'mediakit', label: 'Media Kit Promosi', icon: 'fa-solid fa-photo-film', accent: 'from-[#00873E] to-[#B8862D]' },
+    { id: 'inventaris', label: 'Inventaris Promosi', icon: 'fa-solid fa-boxes-stacked', accent: 'from-[#042417] to-[#B8862D]' },
+    { id: 'konten', label: 'Kalender Konten', icon: 'fa-solid fa-clapperboard', accent: 'from-[#065232] to-[#d99b26]' },
+    { id: 'kunjungan', label: 'Kunjungan Sekolah', icon: 'fa-solid fa-bus', accent: 'from-[#046c32] to-[#B8862D]' },
     { id: 'kalender', label: 'Kalender Kegiatan', icon: 'fa-solid fa-calendar-days', accent: 'from-[#065232] to-[#d4a23d]' },
     { id: 'pengaturan', label: 'Pengaturan Unit', icon: 'fa-solid fa-sliders', accent: 'from-[#042417] to-[#00873E]' },
     { id: 'users', label: 'Pengaturan User', icon: 'fa-solid fa-users-gear', accent: 'from-[#065232] to-[#B8862D]' },

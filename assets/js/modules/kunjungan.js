@@ -1,0 +1,201 @@
+window.AdmisiModules = window.AdmisiModules || {};
+
+window.AdmisiModules.kunjungan = {
+  waConfirmUrl(phone, sekolah, tgl, jam) {
+    let n = String(phone || '').replace(/\D/g, '');
+    if (n.startsWith('0')) n = '62' + n.slice(1);
+    if (!n.startsWith('62') && n) n = '62' + n;
+    if (n.length < 9) return '';
+    const msg = `Assalamu'alaikum Wr. Wb.\nKonfirmasi jadwal Kunjungan Sekolah (Edu-Visit) ${sekolah} ke Gedung Siber UIN Siber Syekh Nurjati Cirebon pada ${tgl} pukul ${jam} WIB. Terima kasih.`;
+    return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`;
+  },
+
+  render() {
+    const list = window.AdmisiStore.getDB().kunjungan_sekolah || [];
+    const roleCfg = window.AdmisiStore.getRolePermissions();
+    const { escapeHtml } = window.AdmisiUtils;
+
+    const total = list.length;
+    const upcoming = list.filter((k) => k.status !== 'Selesai').length;
+    const selesai = list.filter((k) => k.status === 'Selesai').length;
+    const peserta = list.reduce((s, k) => s + (Number(k.jumlah_peserta) || 0), 0);
+
+    const badge = (st) => {
+      if (st === 'Selesai') return 'bg-emerald-50 text-emerald-700';
+      if (st === 'Dikonfirmasi') return 'bg-indigo-50 text-indigo-700';
+      return 'bg-amber-50 text-amber-700';
+    };
+
+    document.getElementById('main-content').innerHTML = `
+      <div class="space-y-6">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Total Kunjungan</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">${total}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Terjadwal / Aktif</div>
+            <div class="text-2xl font-extrabold text-indigo-700 mt-1">${upcoming}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Selesai</div>
+            <div class="text-2xl font-extrabold text-emerald-700 mt-1">${selesai}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Total Peserta</div>
+            <div class="text-2xl font-extrabold text-amber-600 mt-1">${peserta.toLocaleString('id-ID')}</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Jadwal Kunjungan Sekolah (Campus Tour / Edu-Visit)</h3>
+              <p class="text-xs text-slate-500">Catat kunjungan sekolah ke Gedung Siber UINSSC beserta ruangan &amp; Duta pendamping.</p>
+            </div>
+            <button type="button" onclick="AdmisiModules.kunjungan.openModal()" class="px-4 py-2 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-plus mr-1.5"></i>Tambah Kunjungan
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                  <th class="pb-2.5 pr-3">Tanggal &amp; Jam</th>
+                  <th class="pb-2.5 pr-3">Sekolah &amp; Peserta</th>
+                  <th class="pb-2.5 pr-3">Ruangan &amp; Pendamping</th>
+                  <th class="pb-2.5 pr-3">Kontak PIC</th>
+                  <th class="pb-2.5 pr-3">Status</th>
+                  <th class="pb-2.5 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${list.length === 0 ? '<tr><td colspan="6" class="py-10 text-center text-slate-400">Belum ada jadwal kunjungan sekolah.</td></tr>' : list.map((k) => {
+                  const wa = this.waConfirmUrl(k.kontak_pic, k.nama_sekolah, k.tanggal, k.jam);
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-3 pr-3 whitespace-nowrap">
+                        <div class="font-bold text-slate-800">${escapeHtml(k.tanggal)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(k.jam || '09:00')} WIB</div>
+                      </td>
+                      <td class="py-3 pr-3">
+                        <div class="font-bold text-slate-900">${escapeHtml(k.nama_sekolah)} (${escapeHtml(k.kota || '-')})</div>
+                        <div class="text-[11px] text-slate-500">${Number(k.jumlah_peserta) || 0} peserta &bull; ${escapeHtml(k.catatan || '')}</div>
+                      </td>
+                      <td class="py-3 pr-3">
+                        <div class="font-semibold text-slate-800">${escapeHtml(k.ruang_penerimaan || '-')}</div>
+                        <div class="text-[11px] text-slate-500">Pendamping: ${escapeHtml(k.pendamping || '-')}</div>
+                      </td>
+                      <td class="py-3 pr-3">
+                        ${wa ? `<a href="${wa}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold"><i class="fa-brands fa-whatsapp"></i>${escapeHtml(k.kontak_pic)}</a>` : escapeHtml(k.kontak_pic || '-')}
+                      </td>
+                      <td class="py-3 pr-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${badge(k.status)}">${escapeHtml(k.status)}</span></td>
+                      <td class="py-3 text-right whitespace-nowrap">
+                        ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.kunjungan.openModal('${k.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                        ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.kunjungan.remove('${k.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  openModal(id = '') {
+    const list = window.AdmisiStore.getDB().kunjungan_sekolah || [];
+    const cur = id ? list.find((r) => r.id === id) || {} : {};
+    const { escapeHtml } = window.AdmisiUtils;
+    window.AdmisiApp.openModal(
+      id ? 'Edit Jadwal Kunjungan' : 'Tambah Kunjungan Sekolah',
+      `
+      <form onsubmit="AdmisiModules.kunjungan.submit(event)" class="space-y-3 text-xs">
+        <input type="hidden" name="id" value="${escapeHtml(cur.id || '')}" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nama Sekolah / Lembaga *</label>
+            <input name="nama_sekolah" required value="${escapeHtml(cur.nama_sekolah || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Kota / Kab.</label>
+            <input name="kota" value="${escapeHtml(cur.kota || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tanggal *</label>
+            <input name="tanggal" type="date" required value="${escapeHtml(cur.tanggal || new Date().toISOString().slice(0, 10))}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Jam</label>
+            <input name="jam" type="time" value="${escapeHtml(cur.jam || '09:00')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Jumlah Peserta</label>
+            <input name="jumlah_peserta" type="number" min="1" value="${Number(cur.jumlah_peserta) || 40}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Ruang Penerimaan</label>
+            <input name="ruang_penerimaan" value="${escapeHtml(cur.ruang_penerimaan || 'Auditorium Gedung Siber')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Petugas / Duta Pendamping</label>
+            <input name="pendamping" value="${escapeHtml(cur.pendamping || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Kontak WA PIC Sekolah</label>
+            <input name="kontak_pic" value="${escapeHtml(cur.kontak_pic || '')}" placeholder="08xxx" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Status</label>
+            <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+              ${['Menunggu', 'Dikonfirmasi', 'Selesai'].map((st) => `<option value="${st}" ${cur.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Catatan</label>
+          <textarea name="catatan" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200">${escapeHtml(cur.catatan || '')}</textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#00873E] text-white font-bold cursor-pointer">Simpan</button>
+        </div>
+      </form>
+      `
+    );
+  },
+
+  submit(e) {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target).entries());
+    data.jumlah_peserta = Number(data.jumlah_peserta) || 0;
+    const res = window.AdmisiStore.upsertCollectionItem('kunjungan_sekolah', 'knj', data, 'kunjungan');
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Jadwal kunjungan disimpan!', 'success');
+    this.render();
+  },
+
+  remove(id) {
+    if (!confirm('Hapus jadwal kunjungan ini?')) return;
+    const res = window.AdmisiStore.deleteCollectionItem('kunjungan_sekolah', id, 'kunjungan');
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Jadwal kunjungan dihapus.', 'success');
+    this.render();
+  }
+};

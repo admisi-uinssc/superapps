@@ -603,6 +603,48 @@ window.AdmisiData = {
     duta_absensi: [],
     duta_laporan: [],
 
+    sekolah_mitra: [
+      { id: 'sek-1', nama_sekolah: 'SMAN 1 Cirebon', jenjang: 'SMA', kota: 'Kota Cirebon', nama_guru_bk: 'Ibu Hj. Siti Aminah, S.Pd', no_wa_bk: '081223344556', status_kunjungan: 'Sudah Dikunjungi', estimasi_siswa: 360, catatan: 'Antusiasme tinggi jalur SPAN-PTKIN & UM-PTKIN.' },
+      { id: 'sek-2', nama_sekolah: 'MAN 2 Kota Cirebon', jenjang: 'MA', kota: 'Kota Cirebon', nama_guru_bk: 'Bpk. Ahmad Fauzi, M.Pd', no_wa_bk: '085221122334', status_kunjungan: 'Dijadwalkan', estimasi_siswa: 320, catatan: 'Persiapan sosialisasi kelas XII.' }
+    ],
+
+    media_kit: [
+      {
+        id: 'mk-1',
+        judul: 'Template Caption Broadcast WA PMB UINSSC',
+        kategori: 'Template Caption WA/Medsos',
+        tautan_drive: 'https://pmb.uinssc.ac.id/',
+        teks_caption: "Assalamu'alaikum Wr. Wb.\nInformasi Penerimaan Mahasiswa Baru (PMB) UIN Siber Syekh Nurjati Cirebon:\nJalur SPAN-PTKIN, UM-PTKIN, & SPMB Mandiri tersedia untuk berbagai prodi unggulan & program PJJ Siber.\nInfo resmi & pendaftaran: https://pmb.uinssc.ac.id/",
+        berkas_nama: '',
+        berkas_data: '',
+        updated_at: '2026-12-15'
+      },
+      {
+        id: 'mk-2',
+        judul: 'Portal Informasi Resmi Brosur & Jalur Masuk PMB',
+        kategori: 'Brosur PMB',
+        tautan_drive: 'https://pmb.uinssc.ac.id/',
+        teks_caption: 'Brosur digital, rincian UKT, jadwal pendaftaran, dan pilihan program studi UIN Siber Syekh Nurjati Cirebon.',
+        berkas_nama: '',
+        berkas_data: '',
+        updated_at: '2026-12-15'
+      }
+    ],
+
+    inventaris_promosi: [
+      { id: 'inv-1', nama_barang: 'Brosur PMB Cetak Full Color', kategori: 'Brosur & Cetak', stok_total: 2000, stok_dipinjam: 350, peminjam: 'Tim Roadshow Cirebon', keperluan: 'Sosialisasi Sekolah', tanggal_kembali: '', kondisi: 'Baik' },
+      { id: 'inv-2', nama_barang: 'Standing Roll Banner PMB UINSSC', kategori: 'Banner & Booth', stok_total: 6, stok_dipinjam: 2, peminjam: 'Duta Kampus', keperluan: 'Edu-Expo SMAN 1', tanggal_kembali: '2026-12-20', kondisi: 'Baik' }
+    ],
+
+    kalender_konten: [
+      { id: 'ktn-1', judul: 'Reels Alur Pendaftaran Jalur SPAN-PTKIN', platform: 'Instagram', tanggal_tayang: '2026-12-18', pic: 'Tim Kreatif & Duta', status: 'Produksi', link_hasil: '', catatan: 'Highlight keunggulan prodi Siber.' },
+      { id: 'ktn-2', judul: 'Video TikTok Q&A Beasiswa & UKT UINSSC', platform: 'TikTok', tanggal_tayang: '2026-12-20', pic: 'Duta Inovasi Digital', status: 'Ide', link_hasil: '', catatan: 'Format tanya jawab singkat 45 detik.' }
+    ],
+
+    kunjungan_sekolah: [
+      { id: 'knj-1', nama_sekolah: 'MA Negeri 1 Indramayu', kota: 'Indramayu', tanggal: '2026-12-22', jam: '09:00', jumlah_peserta: 120, ruang_penerimaan: 'Auditorium Gedung Siber Lt. 1', pendamping: 'Tim Admisi & Duta Utama', kontak_pic: '081398765432', status: 'Dikonfirmasi', catatan: 'Kunjungan edukasi & pengenalan kampus siber.' }
+    ],
+
     unit_settings: {
       nama_unit: 'Pusat Admisi dan Promosi',
       kode_unit: 'PUSAT - P.AP',
