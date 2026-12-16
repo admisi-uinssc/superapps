@@ -592,7 +592,7 @@ window.AdmisiModules.persuratan = {
               <div>di Tempat</div>
             </div>
 
-            <div class="whitespace-pre-line text-justify">${escapeHtml(b.isi_surat)}</div>
+            <div class="text-justify">${this.formatLetterBodyHtml(b.isi_surat)}</div>
 
             <div class="flex justify-end pt-4">
               <div class="w-64">
@@ -673,6 +673,61 @@ window.AdmisiModules.persuratan = {
     this.balasanData.berkas_nama = '';
     this.balasanData.berkas_data = '';
     this.render();
+  },
+
+  formatLetterBodyHtml(rawText) {
+    const { escapeHtml } = window.AdmisiUtils;
+    const lines = String(rawText || '').split(/\r?\n/);
+    const out = [];
+    let kvRows = [];
+
+    const isKvLine = (line) => {
+      const m = line.match(/^([^:\n]{2,40}?)\s*:\s*(.*)$/);
+      if (!m) return null;
+      const key = m[1].trim();
+      const val = m[2].trim();
+      if (/^https?$/i.test(key) || /^\d{1,2}$/.test(key)) return null;
+      return { key, val };
+    };
+
+    const flushKv = () => {
+      if (kvRows.length === 0) return;
+      out.push(
+        `<table style="border-collapse:collapse;margin:8px 0 12px 18px;">` +
+        kvRows.map((r) => `
+          <tr>
+            <td style="padding:1.5px 8px 1.5px 0;vertical-align:top;white-space:nowrap;min-width:120px;">${escapeHtml(r.key)}</td>
+            <td style="padding:1.5px 8px 1.5px 0;vertical-align:top;text-align:center;">:</td>
+            <td style="padding:1.5px 0;vertical-align:top;white-space:pre-line;">${escapeHtml(r.val)}</td>
+          </tr>
+        `).join('') +
+        `</table>`
+      );
+      kvRows = [];
+    };
+
+    lines.forEach((raw) => {
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        flushKv();
+        out.push('<div style="height:8px;"></div>');
+        return;
+      }
+      const kv = isKvLine(trimmed);
+      if (kv) {
+        kvRows.push(kv);
+        return;
+      }
+      // Baris lanjutan (misalnya poin "2. ..." tepat setelah "Agenda : 1. ...")
+      if (kvRows.length > 0 && (/^\s{2,}/.test(raw) || /^\d+\./.test(trimmed))) {
+        kvRows[kvRows.length - 1].val += `\n${trimmed}`;
+        return;
+      }
+      flushKv();
+      out.push(`<p style="margin:0 0 8px;text-align:justify;">${escapeHtml(trimmed)}</p>`);
+    });
+    flushKv();
+    return out.join('');
   },
 
   buildLampiranTableHtml(judul, rawText, forWord = false) {
@@ -855,7 +910,7 @@ window.AdmisiModules.persuratan = {
                 <div>di Tempat</div>
               </div>
 
-              <div class="whitespace-pre-line text-justify">${escapeHtml(t.isi_surat)}</div>
+              <div class="text-justify">${this.formatLetterBodyHtml(t.isi_surat)}</div>
 
               <div class="flex justify-end pt-4">
                 <div class="w-72">
@@ -984,7 +1039,7 @@ window.AdmisiModules.persuratan = {
           <div style="white-space:pre-line;"><strong>${escapeHtml(letter.tujuan || 'Tujuan Surat')}</strong></div>
           <div>di Tempat</div>
         </div>
-        <div class="body">${escapeHtml(bodyText)}</div>
+        <div class="body" style="white-space:normal;">${this.formatLetterBodyHtml(bodyText)}</div>
         <div class="ttd">
           <div class="ttd-box">
             <div style="white-space:pre-line;">${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},</div>
@@ -1054,7 +1109,7 @@ window.AdmisiModules.persuratan = {
           <tr><td>Perihal</td><td>: <b>${escapeHtml(letter.perihal)}</b></td></tr>
         </table>
         <p>Kepada Yth.<br/><b>${escapeHtml(letter.tujuan || 'Tujuan Surat')}</b><br/>di Tempat</p>
-        <div style="white-space:pre-line;text-align:justify;">${escapeHtml(bodyText)}</div>
+        <div style="text-align:justify;">${this.formatLetterBodyHtml(bodyText)}</div>
         <br/><br/>
         <p style="margin-left:55%;">${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/><br/><br/><br/><b><u>${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || '______________________')}</u></b>${letter.nip ? `<br/>NIP. ${escapeHtml(letter.nip)}` : ''}</p>
         ${letter.tembusan ? `<p style="font-size:11pt;"><b><u>Tembusan Yth.:</u></b><br/>${escapeHtml(letter.tembusan).replace(/\n/g, '<br/>')}</p>` : ''}
