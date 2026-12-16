@@ -12,6 +12,7 @@ window.AdmisiModules.persuratan = {
     surat_masuk_id: '',
     template: 'kunjungan',
     nomor_surat: '',
+    sifat: 'Penting',
     tanggal_surat: new Date().toISOString().slice(0, 10),
     tujuan: '',
     no_surat_asal: '',
@@ -23,6 +24,7 @@ window.AdmisiModules.persuratan = {
     isi_surat: '',
     penandatangan: 'Kepala Pusat Admisi dan Promosi',
     nip: '',
+    tembusan: 'Bapak Rektor UIN Siber Syekh Nurjati Cirebon (sebagai laporan).',
     berkas_nama: '',
     berkas_data: ''
   },
@@ -440,6 +442,18 @@ window.AdmisiModules.persuratan = {
               <input value="${escapeHtml(b.nip)}" oninput="AdmisiModules.persuratan.balasanData.nip=this.value" placeholder="19..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
             </div>
           </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Sifat Surat</label>
+              <select onchange="AdmisiModules.persuratan.balasanData.sifat=this.value; AdmisiModules.persuratan.render();" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                ${['Penting', 'Segera', 'Biasa'].map((sf) => `<option value="${sf}" ${(b.sifat || 'Penting') === sf ? 'selected' : ''}>${sf}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Tembusan Yth. (Opsional)</label>
+              <input value="${escapeHtml(b.tembusan || '')}" oninput="AdmisiModules.persuratan.balasanData.tembusan=this.value" placeholder="Bapak Rektor UINSSC..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+          </div>
 
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Upload Berkas Surat Balasan (PDF/Gambar/Word, maks 400 KB)</label>
@@ -475,25 +489,30 @@ window.AdmisiModules.persuratan = {
           </div>
 
           <div class="border border-slate-300 rounded-xl p-6 sm:p-8 bg-white text-slate-900 text-xs leading-relaxed font-serif space-y-4">
-            <div class="text-center border-b-2 border-slate-900 pb-3">
-              <div class="text-[11px] font-bold uppercase tracking-wide">Kementerian Agama Republik Indonesia</div>
-              <div class="text-sm font-extrabold uppercase">${escapeHtml(unit.instansi || 'Universitas Islam Negeri Siber Syekh Nurjati Cirebon')}</div>
-              <div class="text-xs font-bold uppercase text-emerald-800">${escapeHtml(unit.nama_unit || 'Pusat Admisi dan Promosi')}</div>
-              <div class="text-[10px] text-slate-600">Jl. Perjuangan By Pass Sunyaragi, Cirebon 45132 &bull; https://pmb.uinssc.ac.id/</div>
+            <!-- Kop Resmi UINSSC dengan Logo -->
+            <div class="flex items-center gap-4 border-b-[3px] border-slate-900 pb-3">
+              <img src="/assets/img/logo-uinssc-kop.png" alt="Logo UINSSC" class="w-16 sm:w-20 h-auto object-contain shrink-0" />
+              <div class="flex-1 text-center leading-tight">
+                <div class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-900">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+                <div class="text-xs sm:text-sm font-semibold uppercase text-slate-900 mt-0.5">UNIVERSITAS ISLAM NEGERI (UIN) SIBER</div>
+                <div class="text-xs sm:text-sm font-semibold uppercase text-slate-900">SYEKH NURJATI CIREBON</div>
+                <div class="text-[10px] text-slate-700 mt-1">Alamat : Jl. Perjuangan By Pass Sunyaragi Telp. (0231) 481264 Faks. (0231) 489926</div>
+                <div class="text-[10px] text-slate-700">Cirebon 45132 Website: uinssc.ac.id</div>
+              </div>
             </div>
 
             <div class="flex justify-between items-start gap-4">
               <table>
                 <tr><td class="pr-3">Nomor</td><td>: ${escapeHtml(b.nomor_surat)}</td></tr>
-                <tr><td class="pr-3">Lampiran</td><td>: -</td></tr>
-                <tr><td class="pr-3">Hal</td><td>: <strong>${escapeHtml(b.perihal)}</strong></td></tr>
+                <tr><td class="pr-3">Sifat</td><td>: ${escapeHtml(b.sifat || 'Penting')}</td></tr>
+                <tr><td class="pr-3">Perihal</td><td>: <strong>${escapeHtml(b.perihal)}</strong></td></tr>
               </table>
               <div class="whitespace-nowrap">Cirebon, ${escapeHtml(this.formatIndoDateLong(b.tanggal_surat))}</div>
             </div>
 
             <div>
               <div>Kepada Yth.</div>
-              <div class="font-bold">${escapeHtml(b.tujuan || 'Kepala Sekolah Tujuan')}</div>
+              <div class="font-bold whitespace-pre-line">${escapeHtml(b.tujuan || 'Kepala Sekolah Tujuan')}</div>
               <div>di Tempat</div>
             </div>
 
@@ -507,6 +526,12 @@ window.AdmisiModules.persuratan = {
                 ${b.nip ? `<div class="text-[11px]">NIP. ${escapeHtml(b.nip)}</div>` : ''}
               </div>
             </div>
+            ${b.tembusan ? `
+              <div class="pt-3 text-[11px]">
+                <div class="font-bold underline">Tembusan Yth.:</div>
+                <div class="whitespace-pre-line">${escapeHtml(b.tembusan)}</div>
+              </div>
+            ` : ''}
           </div>
         </div>
       </div>
@@ -553,8 +578,11 @@ window.AdmisiModules.persuratan = {
     const res = window.AdmisiStore.addSuratKeluar({
       nomor_surat: b.nomor_surat,
       tanggal_surat: b.tanggal_surat,
+      sifat: b.sifat || 'Penting',
       tujuan: b.tujuan.trim(),
       perihal: b.perihal.trim(),
+      isi_surat: b.isi_surat || '',
+      tembusan: b.tembusan || '',
       penandatangan: b.penandatangan.trim() || 'Kepala Pusat Admisi dan Promosi',
       status_kirim: 'Terkirim',
       berkas_nama: b.berkas_nama || '',
@@ -571,101 +599,146 @@ window.AdmisiModules.persuratan = {
     this.render();
   },
 
-  printBalasan() {
+  printOfficialLetterDoc(letter) {
     const db = window.AdmisiStore.getDB();
     const unit = db.unit_settings || {};
-    const b = this.balasanData;
     const { escapeHtml } = window.AdmisiUtils;
-    const w = window.open('', '_blank', 'width=900,height=760');
+    const logoUrl = `${window.location.origin}/assets/img/logo-uinssc-kop.png`;
+    const bodyText = (letter.isi_surat || '').trim() ||
+      `Assalamu'alaikum Wr. Wb.\n\nDengan hormat, bersama surat ini kami sampaikan perihal ${letter.perihal || '-'} kepada ${letter.tujuan || 'Bapak/Ibu'}.\n\nDemikian surat ini kami sampaikan. Atas perhatian dan kerja sama yang baik, kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`;
+
+    const w = window.open('', '_blank', 'width=900,height=780');
     if (!w) { window.print(); return; }
     w.document.write(`
       <!DOCTYPE html>
       <html lang="id">
       <head>
         <meta charset="UTF-8" />
-        <title>Surat Balasan - ${escapeHtml(b.tujuan || 'Sekolah')}</title>
+        <title>${escapeHtml(letter.nomor_surat || 'Surat Resmi UINSSC')}</title>
         <style>
-          body { font-family: 'Times New Roman', Times, serif; color: #0f172a; margin: 28px 42px; font-size: 12pt; line-height: 1.55; }
-          .kop { text-align: center; border-bottom: 3px double #0f172a; padding-bottom: 8px; margin-bottom: 16px; }
-          .kop .k1 { font-size: 11pt; font-weight: 700; text-transform: uppercase; }
-          .kop .k2 { font-size: 13pt; font-weight: 800; text-transform: uppercase; }
-          .kop .k3 { font-size: 11.5pt; font-weight: 700; text-transform: uppercase; color: #065232; }
-          .kop .k4 { font-size: 9.5pt; color: #334155; }
+          body { font-family: 'Times New Roman', Times, serif; color: #0f172a; margin: 28px 46px; font-size: 12pt; line-height: 1.5; }
+          .kop { display: flex; align-items: center; gap: 16px; border-bottom: 3px solid #000; padding-bottom: 8px; margin-bottom: 16px; }
+          .kop img { width: 82px; height: auto; }
+          .kop-text { flex: 1; text-align: center; line-height: 1.25; }
+          .kop-text .k1 { font-size: 12pt; font-weight: 700; text-transform: uppercase; font-family: Arial, Helvetica, sans-serif; }
+          .kop-text .k2 { font-size: 12pt; font-weight: 400; text-transform: uppercase; font-family: Arial, Helvetica, sans-serif; }
+          .kop-text .k3 { font-size: 9.5pt; color: #1e293b; margin-top: 3px; font-family: Arial, Helvetica, sans-serif; }
           .meta { display: flex; justify-content: space-between; margin-bottom: 14px; }
-          .meta table td { padding: 1px 4px 1px 0; vertical-align: top; }
-          .body { white-space: pre-line; text-align: justify; margin: 14px 0 24px; }
-          .ttd { display: flex; justify-content: flex-end; margin-top: 24px; }
-          .ttd-box { width: 250px; }
+          .meta table td { padding: 1px 6px 1px 0; vertical-align: top; }
+          .body { white-space: pre-line; text-align: justify; margin: 14px 0 26px; }
+          .ttd { display: flex; justify-content: flex-end; margin-top: 20px; }
+          .ttd-box { width: 260px; }
           .space { height: 64px; }
-          @media print { body { margin: 16px 24px; } }
+          .tembusan { margin-top: 20px; font-size: 11pt; }
+          @media print { body { margin: 14px 22px; } }
         </style>
       </head>
       <body>
         <div class="kop">
-          <div class="k1">Kementerian Agama Republik Indonesia</div>
-          <div class="k2">${escapeHtml(unit.instansi || 'Universitas Islam Negeri Siber Syekh Nurjati Cirebon')}</div>
-          <div class="k3">${escapeHtml(unit.nama_unit || 'Pusat Admisi dan Promosi')}</div>
-          <div class="k4">Jl. Perjuangan By Pass Sunyaragi, Cirebon 45132 &bull; https://pmb.uinssc.ac.id/</div>
+          <img src="${logoUrl}" alt="Logo UINSSC" />
+          <div class="kop-text">
+            <div class="k1">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+            <div class="k2">UNIVERSITAS ISLAM NEGERI (UIN) SIBER</div>
+            <div class="k2">SYEKH NURJATI CIREBON</div>
+            <div class="k3">Alamat : Jl. Perjuangan By Pass Sunyaragi Telp. (0231) 481264 Faks. (0231) 489926<br/>Cirebon 45132 Website: uinssc.ac.id</div>
+          </div>
         </div>
         <div class="meta">
           <table>
-            <tr><td>Nomor</td><td>: ${escapeHtml(b.nomor_surat)}</td></tr>
-            <tr><td>Lampiran</td><td>: -</td></tr>
-            <tr><td>Hal</td><td>: <strong>${escapeHtml(b.perihal)}</strong></td></tr>
+            <tr><td>Nomor</td><td>: ${escapeHtml(letter.nomor_surat)}</td></tr>
+            <tr><td>Sifat</td><td>: ${escapeHtml(letter.sifat || 'Penting')}</td></tr>
+            <tr><td>Perihal</td><td>: <strong>${escapeHtml(letter.perihal)}</strong></td></tr>
           </table>
-          <div>Cirebon, ${escapeHtml(this.formatIndoDateLong(b.tanggal_surat))}</div>
+          <div>Cirebon, ${escapeHtml(this.formatIndoDateLong(letter.tanggal_surat))}</div>
         </div>
         <div>
           <div>Kepada Yth.</div>
-          <div><strong>${escapeHtml(b.tujuan || 'Kepala Sekolah Tujuan')}</strong></div>
+          <div style="white-space:pre-line;"><strong>${escapeHtml(letter.tujuan || 'Tujuan Surat')}</strong></div>
           <div>di Tempat</div>
         </div>
-        <div class="body">${escapeHtml(b.isi_surat)}</div>
+        <div class="body">${escapeHtml(bodyText)}</div>
         <div class="ttd">
           <div class="ttd-box">
-            <div>${escapeHtml(b.penandatangan || 'Kepala Pusat Admisi dan Promosi')},</div>
+            <div>${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},</div>
             <div class="space"></div>
-            <div style="font-weight:700;text-decoration:underline;">${escapeHtml(unit.pimpinan_unit || '______________________')}</div>
-            ${b.nip ? `<div>NIP. ${escapeHtml(b.nip)}</div>` : ''}
+            <div style="font-weight:700;text-decoration:underline;">${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || '______________________')}</div>
+            ${letter.nip ? `<div>NIP. ${escapeHtml(letter.nip)}</div>` : ''}
           </div>
         </div>
+        ${letter.tembusan ? `
+          <div class="tembusan">
+            <div style="font-weight:700;text-decoration:underline;">Tembusan Yth.:</div>
+            <div style="white-space:pre-line;">${escapeHtml(letter.tembusan)}</div>
+          </div>
+        ` : ''}
       </body>
       </html>
     `);
     w.document.close();
     w.focus();
-    setTimeout(() => w.print(), 250);
+    setTimeout(() => w.print(), 300);
   },
 
-  downloadBalasanWord() {
+  downloadOfficialLetterWord(letter) {
     const db = window.AdmisiStore.getDB();
     const unit = db.unit_settings || {};
-    const b = this.balasanData;
     const { escapeHtml } = window.AdmisiUtils;
+    const logoUrl = `${window.location.origin}/assets/img/logo-uinssc-kop.png`;
+    const bodyText = (letter.isi_surat || '').trim() ||
+      `Assalamu'alaikum Wr. Wb.\n\nDengan hormat, bersama surat ini kami sampaikan perihal ${letter.perihal || '-'} kepada ${letter.tujuan || 'Bapak/Ibu'}.\n\nDemikian surat ini kami sampaikan. Atas perhatian dan kerja sama yang baik, kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`;
+
     const htmlDoc = `
       <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-      <head><meta charset="utf-8"><title>Surat Balasan Sekolah</title></head>
+      <head><meta charset="utf-8"><title>${escapeHtml(letter.nomor_surat || 'Surat Resmi UINSSC')}</title></head>
       <body style="font-family:'Times New Roman',serif;font-size:12pt;line-height:1.5;">
-        <div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:14px;">
-          <div style="font-size:11pt;font-weight:bold;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
-          <div style="font-size:13pt;font-weight:bold;">${escapeHtml((unit.instansi || 'UIN SIBER SYEKH NURJATI CIREBON').toUpperCase())}</div>
-          <div style="font-size:11pt;font-weight:bold;">${escapeHtml((unit.nama_unit || 'PUSAT ADMISI DAN PROMOSI').toUpperCase())}</div>
-          <div style="font-size:9pt;">Jl. Perjuangan By Pass Sunyaragi, Cirebon 45132</div>
-        </div>
-        <p style="text-align:right;">Cirebon, ${escapeHtml(this.formatIndoDateLong(b.tanggal_surat))}</p>
-        <p>Nomor : ${escapeHtml(b.nomor_surat)}<br/>Lampiran : -<br/>Hal : <b>${escapeHtml(b.perihal)}</b></p>
-        <p>Kepada Yth.<br/><b>${escapeHtml(b.tujuan || 'Kepala Sekolah Tujuan')}</b><br/>di Tempat</p>
-        <div style="white-space:pre-line;text-align:justify;">${escapeHtml(b.isi_surat)}</div>
+        <table style="width:100%;border-bottom:3px solid #000;padding-bottom:6px;margin-bottom:14px;">
+          <tr>
+            <td style="width:85px;vertical-align:middle;"><img src="${logoUrl}" width="76" /></td>
+            <td style="text-align:center;vertical-align:middle;">
+              <div style="font-size:12pt;font-weight:bold;font-family:Arial,sans-serif;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+              <div style="font-size:12pt;font-family:Arial,sans-serif;">UNIVERSITAS ISLAM NEGERI (UIN) SIBER</div>
+              <div style="font-size:12pt;font-family:Arial,sans-serif;">SYEKH NURJATI CIREBON</div>
+              <div style="font-size:9pt;font-family:Arial,sans-serif;">Alamat : Jl. Perjuangan By Pass Sunyaragi Telp. (0231) 481264 Faks. (0231) 489926<br/>Cirebon 45132 Website: uinssc.ac.id</div>
+            </td>
+          </tr>
+        </table>
+        <p style="text-align:right;">Cirebon, ${escapeHtml(this.formatIndoDateLong(letter.tanggal_surat))}</p>
+        <table style="margin-bottom:12px;">
+          <tr><td style="width:80px;">Nomor</td><td>: ${escapeHtml(letter.nomor_surat)}</td></tr>
+          <tr><td>Sifat</td><td>: ${escapeHtml(letter.sifat || 'Penting')}</td></tr>
+          <tr><td>Perihal</td><td>: <b>${escapeHtml(letter.perihal)}</b></td></tr>
+        </table>
+        <p>Kepada Yth.<br/><b>${escapeHtml(letter.tujuan || 'Tujuan Surat')}</b><br/>di Tempat</p>
+        <div style="white-space:pre-line;text-align:justify;">${escapeHtml(bodyText)}</div>
         <br/><br/>
-        <p style="margin-left:55%;">${escapeHtml(b.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/><br/><br/><br/><b><u>${escapeHtml(unit.pimpinan_unit || '______________________')}</u></b>${b.nip ? `<br/>NIP. ${escapeHtml(b.nip)}` : ''}</p>
+        <p style="margin-left:55%;">${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/><br/><br/><br/><b><u>${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || '______________________')}</u></b>${letter.nip ? `<br/>NIP. ${escapeHtml(letter.nip)}` : ''}</p>
+        ${letter.tembusan ? `<p style="font-size:11pt;"><b><u>Tembusan Yth.:</u></b><br/>${escapeHtml(letter.tembusan).replace(/\n/g, '<br/>')}</p>` : ''}
       </body></html>
     `;
     const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `Surat_Balasan_${(b.tujuan || 'Sekolah').replace(/[^a-zA-Z0-9]/g, '_')}.doc`;
+    a.download = `Surat_${String(letter.nomor_surat || 'Resmi').replace(/[^a-zA-Z0-9]/g, '_')}.doc`;
     a.click();
-    window.AdmisiApp.toast('File Surat Balasan (.doc) berhasil diunduh!', 'success');
+    window.AdmisiApp.toast('Dokumen surat resmi (.doc) berhasil diunduh!', 'success');
+  },
+
+  printBalasan() {
+    this.printOfficialLetterDoc(this.balasanData);
+  },
+
+  downloadBalasanWord() {
+    this.downloadOfficialLetterWord(this.balasanData);
+  },
+
+  printKeluar(id) {
+    const sk = (window.AdmisiStore.getDB().surat_keluar || []).find((x) => x.id === id);
+    if (sk) this.printOfficialLetterDoc(sk);
+  },
+
+  downloadKeluarWord(id) {
+    const sk = (window.AdmisiStore.getDB().surat_keluar || []).find((x) => x.id === id);
+    if (sk) this.downloadOfficialLetterWord(sk);
   },
 
   renderArsipTab() {
@@ -967,6 +1040,12 @@ window.AdmisiModules.persuratan = {
                         `}
                       </td>
                       <td class="py-3 text-right whitespace-nowrap print:hidden">
+                        <button onclick="AdmisiModules.persuratan.printKeluar('${s.id}')" class="w-7 h-7 rounded-lg text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer" title="Cetak Surat Kop Resmi">
+                          <i class="fa-solid fa-print text-xs"></i>
+                        </button>
+                        <button onclick="AdmisiModules.persuratan.downloadKeluarWord('${s.id}')" class="w-7 h-7 rounded-lg text-slate-600 hover:text-sky-700 hover:bg-sky-50 transition cursor-pointer" title="Download Word (.doc) Kop Resmi">
+                          <i class="fa-solid fa-file-word text-xs"></i>
+                        </button>
                         ${roleCfg.canEdit ? `
                           <button onclick="AdmisiModules.persuratan.openEditKeluarModal('${s.id}')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer" title="Edit Surat Keluar">
                             <i class="fa-solid fa-pen-to-square text-xs"></i>

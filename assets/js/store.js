@@ -1179,8 +1179,11 @@ window.AdmisiStore = (function () {
       id: 'sk-' + Date.now(),
       nomor_surat: nomorFinal,
       tanggal_surat: payload.tanggal_surat,
+      sifat: payload.sifat || 'Penting',
       tujuan: payload.tujuan.trim(),
       perihal: payload.perihal.trim(),
+      isi_surat: (payload.isi_surat || '').trim(),
+      tembusan: (payload.tembusan || '').trim(),
       penandatangan: payload.penandatangan.trim(),
       kegiatan_id: payload.kegiatan_id || '',
       status_kirim: payload.status_kirim || 'Menunggu Kirim',
@@ -1205,8 +1208,11 @@ window.AdmisiStore = (function () {
     }
     sk.nomor_surat = nextNomor;
     sk.tanggal_surat = payload.tanggal_surat || sk.tanggal_surat;
+    sk.sifat = payload.sifat || sk.sifat || 'Penting';
     sk.tujuan = (payload.tujuan || '').trim();
     sk.perihal = (payload.perihal || '').trim();
+    if (payload.isi_surat !== undefined) sk.isi_surat = (payload.isi_surat || '').trim();
+    if (payload.tembusan !== undefined) sk.tembusan = (payload.tembusan || '').trim();
     sk.penandatangan = (payload.penandatangan || '').trim();
     sk.kegiatan_id = payload.kegiatan_id || '';
     sk.status_kirim = payload.status_kirim || sk.status_kirim;
