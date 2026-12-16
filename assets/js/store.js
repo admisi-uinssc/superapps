@@ -98,8 +98,12 @@ window.AdmisiStore = (function () {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
         }
       });
-      if (Array.isArray(parsed.sekolah_mitra) && parsed.sekolah_mitra.length <= 2) {
-        parsed.sekolah_mitra = cloneInitial().sekolah_mitra || [];
+      if (Array.isArray(parsed.sekolah_mitra) && parsed.sekolah_mitra.length < 100) {
+        const existingIds = new Set(parsed.sekolah_mitra.map((s) => s.id));
+        const seed = cloneInitial().sekolah_mitra || [];
+        seed.forEach((s) => {
+          if (!existingIds.has(s.id)) parsed.sekolah_mitra.push(s);
+        });
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
       if (!parsed.auth_users) {
@@ -216,8 +220,13 @@ window.AdmisiStore = (function () {
             const key = doc.id;
             const data = doc.data();
             if (COLLECTION_KEYS.includes(key) && data && data.payload !== undefined) {
-              if (key === 'sekolah_mitra' && (!Array.isArray(data.payload) || data.payload.length <= 2)) {
-                db.sekolah_mitra = cloneInitial().sekolah_mitra || [];
+              if (key === 'sekolah_mitra' && (!Array.isArray(data.payload) || data.payload.length < 100)) {
+                const base = Array.isArray(data.payload) ? [...data.payload] : [];
+                const existingIds = new Set(base.map((s) => s.id));
+                (cloneInitial().sekolah_mitra || []).forEach((s) => {
+                  if (!existingIds.has(s.id)) base.push(s);
+                });
+                db.sekolah_mitra = base;
                 col.doc('sekolah_mitra').set({
                   payload: db.sekolah_mitra,
                   updatedAt: new Date().toISOString()

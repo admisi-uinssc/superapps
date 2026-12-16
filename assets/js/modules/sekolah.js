@@ -17,15 +17,25 @@ window.AdmisiModules.sekolah = {
 
   render() {
     let list = window.AdmisiStore.getDB().sekolah_mitra || [];
-    if (list.length <= 2 && window.AdmisiData?.INITIAL_DB?.sekolah_mitra?.length > 2) {
-      list = JSON.parse(JSON.stringify(window.AdmisiData.INITIAL_DB.sekolah_mitra));
+    const seed = window.AdmisiData?.INITIAL_DB?.sekolah_mitra || [];
+    if (list.length < 100 && seed.length >= 100) {
+      const existingIds = new Set(list.map((s) => s.id));
+      seed.forEach((s) => {
+        if (!existingIds.has(s.id)) list.push(JSON.parse(JSON.stringify(s)));
+      });
       window.AdmisiStore.getDB().sekolah_mitra = list;
-      if (typeof window.AdmisiStore.upsertCollectionItem === 'function' && list[0]) {
-        window.AdmisiStore.upsertCollectionItem('sekolah_mitra', 'sek', list[0], 'sekolah');
-      }
     }
     const roleCfg = window.AdmisiStore.getRoleConfig();
     const { escapeHtml } = window.AdmisiUtils;
+
+    const regions = [
+      { id: 'Semua', label: 'Semua Wilayah' },
+      { id: 'Kota Cirebon', label: 'Kota Cirebon' },
+      { id: 'Kab. Cirebon', label: 'Kabupaten Cirebon' },
+      { id: 'Kab. Kuningan', label: 'Kabupaten Kuningan' },
+      { id: 'Kab. Majalengka', label: 'Kabupaten Majalengka' },
+      { id: 'Kab. Indramayu', label: 'Kabupaten Indramayu' }
+    ];
 
     const q = (this.searchQuery || '').toLowerCase();
     const filtered = list.filter((s) => {
@@ -41,10 +51,11 @@ window.AdmisiModules.sekolah = {
       return mQ && mS && mK && mJ;
     });
 
-    const total = list.length;
-    const sudah = list.filter((s) => s.status_kunjungan === 'Sudah Dikunjungi').length;
-    const belum = list.filter((s) => s.status_kunjungan === 'Belum Dikunjungi').length;
-    const potensi = list.reduce((sum, s) => sum + (Number(s.estimasi_siswa) || 0), 0);
+    const regionBase = list.filter((s) => this.filterKota === 'Semua' || s.kota === this.filterKota);
+    const total = regionBase.length;
+    const sudah = regionBase.filter((s) => s.status_kunjungan === 'Sudah Dikunjungi').length;
+    const belum = regionBase.filter((s) => s.status_kunjungan === 'Belum Dikunjungi').length;
+    const potensi = regionBase.reduce((sum, s) => sum + (Number(s.estimasi_siswa) || 0), 0);
 
     const badge = (st) => {
       if (st === 'Sudah Dikunjungi') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
@@ -54,6 +65,22 @@ window.AdmisiModules.sekolah = {
 
     document.getElementById('main-content').innerHTML = `
       <div class="space-y-6">
+        <!-- Sub-Menu Daftar Sekolah per Kota / Kabupaten -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-2 shadow-xs flex flex-wrap gap-1.5">
+          ${regions.map((reg) => {
+            const cnt = reg.id === 'Semua' ? list.length : list.filter((s) => s.kota === reg.id).length;
+            const active = this.filterKota === reg.id;
+            return `
+              <button type="button" onclick="AdmisiModules.sekolah.filterKota='${reg.id}'; AdmisiModules.sekolah.render();" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+                active ? 'bg-[#065232] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
+              }">
+                <span>${reg.label}</span>
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">${cnt}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div class="text-[11px] font-bold uppercase text-slate-400">Total Sekolah Mitra</div>
@@ -102,7 +129,9 @@ window.AdmisiModules.sekolah = {
                 </div>
                 <div>
                   <label class="block font-semibold text-slate-700 mb-1">Kota / Kab. *</label>
-                  <input name="kota" required placeholder="Kota Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                  <select name="kota" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                    ${regions.filter((r) => r.id !== 'Semua').map((r) => `<option value="${r.id}" ${this.filterKota === r.id ? 'selected' : ''}>${r.label}</option>`).join('')}
+                  </select>
                 </div>
               </div>
               <div>
@@ -150,12 +179,7 @@ window.AdmisiModules.sekolah = {
           <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex flex-wrap items-center gap-2">
-                <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.sekolah.searchQuery=this.value; AdmisiModules.sekolah.render();" placeholder="Cari nama, alamat, telp..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-44" />
-                <select onchange="AdmisiModules.sekolah.filterKota=this.value; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
-                  <option value="Semua" ${this.filterKota === 'Semua' ? 'selected' : ''}>Semua Wilayah</option>
-                  <option value="Kota Cirebon" ${this.filterKota === 'Kota Cirebon' ? 'selected' : ''}>Kota Cirebon</option>
-                  <option value="Kab. Cirebon" ${this.filterKota === 'Kab. Cirebon' ? 'selected' : ''}>Kab. Cirebon</option>
-                </select>
+                <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.sekolah.searchQuery=this.value; AdmisiModules.sekolah.render();" placeholder="Cari nama, alamat, telp..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-48" />
                 <select onchange="AdmisiModules.sekolah.filterJenjang=this.value; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
                   <option value="Semua" ${this.filterJenjang === 'Semua' ? 'selected' : ''}>Semua Jenjang</option>
                   <option value="SMA" ${this.filterJenjang === 'SMA' ? 'selected' : ''}>SMA</option>
