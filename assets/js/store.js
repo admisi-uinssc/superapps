@@ -344,12 +344,20 @@ window.AdmisiStore = (function () {
     // Login Duta Kampus pada portal Admin Biasa (Username = Nama Duta, Password = NIM / password_plain)
     if (portal === 'admin') {
       const pTrim = p.trim();
-      const uNorm = u.replace(/\s+/g, ' ');
+      const normName = (val) => String(val || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[’‘`´]/g, "'")
+        .replace(/\s+/g, ' ');
+      const stripPunct = (val) => normName(val).replace(/['.,-]/g, '').replace(/\s+/g, '');
+      const uNorm = normName(u);
+      const uStripped = stripPunct(u);
       const dutas = (Array.isArray(db.duta_kampus) && db.duta_kampus.length > 0)
         ? db.duta_kampus
         : (window.AdmisiData.INITIAL_DB.duta_kampus || []);
       const duta = dutas.find((d) =>
-        String(d.nama_lengkap || '').trim().replace(/\s+/g, ' ').toLowerCase() === uNorm ||
+        normName(d.nama_lengkap) === uNorm ||
+        (uStripped && stripPunct(d.nama_lengkap) === uStripped) ||
         String(d.nim || '').trim() === uNorm
       );
       const expectedPass = String(duta ? (duta.password_plain || duta.nim || '') : '').trim();
