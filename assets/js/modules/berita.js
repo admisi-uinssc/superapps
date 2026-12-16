@@ -260,8 +260,11 @@ window.AdmisiModules.berita = {
                   <button type="button" onclick="AdmisiModules.berita.downloadWord()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
                     <i class="fa-solid fa-file-word mr-1"></i>Word (.doc)
                   </button>
-                  <button type="button" onclick="AdmisiModules.berita.publishToPmb()" class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer">
-                    <i class="fa-solid fa-cloud-arrow-up mr-1"></i>Upload ke Website PMB
+                  <button type="button" onclick="AdmisiModules.berita.publishToPmb()" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer" title="Buka editor WordPress dengan judul & teks terisi">
+                    <i class="fa-solid fa-up-right-from-square mr-1"></i>Editor Web PMB
+                  </button>
+                  <button type="button" onclick="AdmisiModules.berita.openPublishModal()" class="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs cursor-pointer" title="Kirim berita & foto langsung ke Website PMB via REST API">
+                    <i class="fa-solid fa-cloud-arrow-up mr-1"></i>Publish + Foto 1-Klik
                   </button>
                 </div>
               </div>
@@ -688,6 +691,140 @@ window.AdmisiModules.berita = {
     } else {
       window.AdmisiApp.toast('Membuka WordPress PMB dengan judul & isi berita terisi otomatis!', 'success');
       window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    }
+  },
+
+  getWpCreds() {
+    try {
+      return JSON.parse(localStorage.getItem('admisi_wp_pmb_creds_v1') || '{}');
+    } catch (_) {
+      return {};
+    }
+  },
+
+  openPublishModal() {
+    const title = (this.generatedTitle || '').trim();
+    const body = (this.generatedBody || '').trim();
+    if (!title || !body) {
+      window.AdmisiApp.toast('Buat atau isi Judul & Naskah Berita terlebih dahulu.', 'warning');
+      return;
+    }
+    const creds = this.getWpCreds();
+    const { escapeHtml } = window.AdmisiUtils;
+    window.AdmisiApp.openModal(
+      'Publish Berita + Foto 1-Klik ke Website PMB',
+      `
+      <form onsubmit="AdmisiModules.berita.submitPublishApi(event)" class="space-y-3 text-xs">
+        <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-900">
+          <i class="fa-solid fa-circle-info mr-1"></i>Fitur ini mengirim <strong>Judul, Isi Berita, dan ${this.photos.length} Foto</strong> langsung ke <code>pmb.uinssc.ac.id</code> melalui WordPress REST API. Buat <em>Application Password</em> di WordPress: <strong>Users &rarr; Profile &rarr; Application Passwords</strong>.
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Username WordPress PMB *</label>
+            <input name="wpUser" required value="${escapeHtml(creds.wpUser || '')}" placeholder="Username WP Admin" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Application Password *</label>
+            <input name="wpAppPassword" type="password" required value="${escapeHtml(creds.wpAppPassword || '')}" placeholder="xxxx xxxx xxxx xxxx" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Status Publikasi</label>
+            <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+              <option value="publish">Langsung Publish (Tayang)</option>
+              <option value="draft">Simpan sebagai Draft di WordPress</option>
+            </select>
+          </div>
+          <div class="flex items-end pb-2">
+            <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+              <input name="rememberCreds" type="checkbox" checked class="accent-sky-600 w-4 h-4" />
+              <span>Simpan kredensial di browser ini</span>
+            </label>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Batal</button>
+          <button id="btn-wp-publish-submit" type="submit" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold cursor-pointer">
+            <i class="fa-solid fa-paper-plane mr-1.5"></i>Kirim ke Website PMB
+          </button>
+        </div>
+      </form>
+      `
+    );
+  },
+
+  async submitPublishApi(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const wpUser = String(fd.get('wpUser') || '').trim();
+    const wpAppPassword = String(fd.get('wpAppPassword') || '').trim();
+    const status = String(fd.get('status') || 'publish');
+    const rememberCreds = fd.get('rememberCreds') === 'on';
+
+    if (rememberCreds) {
+      try { localStorage.setItem('admisi_wp_pmb_creds_v1', JSON.stringify({ wpUser, wpAppPassword })); } catch (_) {}
+    }
+
+    const btn = document.getElementById('btn-wp-publish-submit');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Mengupload Berita & Foto...';
+    }
+
+    try {
+      const resp = await fetch('/api/pmb-publish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          wpUser,
+          wpAppPassword,
+          title: this.generatedTitle.trim(),
+          content: this.generatedBody.trim(),
+          status,
+          photos: this.photos.slice(0, 5),
+          photoCredit: this.photoCredit
+        })
+      });
+      const json = await resp.json();
+      if (!resp.ok || !json?.ok) {
+        window.AdmisiApp.toast(json?.error || 'Gagal mengirim berita ke Website PMB.', 'error');
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-paper-plane mr-1.5"></i>Kirim ke Website PMB';
+        }
+        return;
+      }
+
+      window.AdmisiApp.closeModal();
+      if (json.status === 'publish' && json.link) {
+        const existing = window.AdmisiStore.getDB().rekap_link_promosi || [];
+        const normNew = json.link.replace(/\/+$/, '').toLowerCase();
+        const dup = existing.some((x) => String(x.url || '').replace(/\/+$/, '').toLowerCase() === normNew);
+        if (!dup) {
+          window.AdmisiStore.addLinkPromosi({
+            judul: this.generatedTitle.trim(),
+            kategori: 'Berita',
+            url: json.link,
+            platform: 'Portal Berita',
+            nama_media: 'Website PMB UINSSC',
+            tanggal_upload: new Date().toISOString().slice(0, 10),
+            pic: this.inputMode === '5w1h' ? this.form5w1h.penulis : this.formNotulensi.penulis,
+            views_reach: 0
+          });
+        }
+        window.AdmisiApp.toast(`Berita & ${json.uploadedPhotos || 0} foto berhasil terbit dan otomatis masuk ke Rekap Link Berita!`, 'success');
+        window.open(json.link, '_blank', 'noopener,noreferrer');
+      } else {
+        window.AdmisiApp.toast(`Draft berita & ${json.uploadedPhotos || 0} foto tersimpan di WordPress PMB!`, 'success');
+        window.open(json.editLink || 'https://pmb.uinssc.ac.id/wp-admin/edit.php', '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      window.AdmisiApp.toast('Gagal menghubungi server: ' + (err?.message || 'error'), 'error');
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane mr-1.5"></i>Kirim ke Website PMB';
+      }
     }
   }
 };

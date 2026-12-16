@@ -465,9 +465,18 @@ window.AdmisiModules.sekolah = {
                   <option value="Sudah Dikunjungi" ${this.filterStatus === 'Sudah Dikunjungi' ? 'selected' : ''}>Sudah Dikunjungi</option>
                 </select>
               </div>
-              <button type="button" onclick="AdmisiModules.sekolah.exportCSV()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-file-csv mr-1.5"></i>Export CSV
-              </button>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="AdmisiModules.sekolah.downloadImportTemplate()" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer" title="Unduh Template Import CSV">
+                  <i class="fa-solid fa-download mr-1"></i>Template
+                </button>
+                <label class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                  <i class="fa-solid fa-file-import mr-1.5"></i>Import CSV / Excel
+                  <input type="file" accept=".csv,.xlsx,.xls" class="hidden" onchange="AdmisiModules.sekolah.importFile(event)" />
+                </label>
+                <button type="button" onclick="AdmisiModules.sekolah.exportCSV()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+                  <i class="fa-solid fa-file-csv mr-1.5"></i>Export CSV
+                </button>
+              </div>
             </div>
 
           <div class="overflow-x-auto">
@@ -884,6 +893,116 @@ window.AdmisiModules.sekolah = {
     a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
     a.download = `Daftar_Instagram_Sekolah_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
+  },
+
+  downloadImportTemplate() {
+    const headers = ['Nama Sekolah', 'Jenjang', 'Status Sekolah', 'Wilayah', 'Alamat', 'Telepon', 'Guru BK', 'No WA BK', 'Instagram', 'Estimasi Siswa', 'Status Kunjungan', 'Catatan'];
+    const sample = [
+      ['SMAN 1 Cirebon', 'SMA', 'Negeri', 'Kota Cirebon', 'Jl. Wahidin Sudirohusodo No. 81', '(0231) 203666', 'Ibu Sari', '081234567890', '@sman1kotacirebon', '360', 'Belum Dikunjungi', ''],
+      ['SMKN 1 Kuningan', 'SMK', 'Negeri', 'Kab. Kuningan', 'Jl. Raya Sukamulya, Cigugur', '-', 'Pak Budi', '085212345678', '@smkn1kng', '480', 'Belum Dikunjungi', '']
+    ];
+    const csv = [headers, ...sample].map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+    a.download = 'Template_Import_Kontak_Sekolah.csv';
+    a.click();
+    window.AdmisiApp.toast('Template Import CSV diunduh.', 'success');
+  },
+
+  importFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (typeof window.XLSX === 'undefined') {
+      window.AdmisiApp.toast('Library pembaca Excel/CSV belum siap. Muat ulang halaman.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const wb = window.XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = window.XLSX.utils.sheet_to_json(ws, { defval: '' });
+        if (!Array.isArray(rows) || rows.length === 0) {
+          window.AdmisiApp.toast('File kosong atau format kolom tidak terbaca.', 'warning');
+          return;
+        }
+
+        const list = window.AdmisiStore.getDB().sekolah_mitra || [];
+        const byName = new Map(list.map((s) => [String(s.nama_sekolah || '').trim().toLowerCase(), s]));
+        let updated = 0;
+        let inserted = 0;
+        let lastTouched = null;
+
+        const pick = (row, keys) => {
+          for (const k of Object.keys(row)) {
+            const lk = k.trim().toLowerCase();
+            if (keys.includes(lk)) return String(row[k] ?? '').trim();
+          }
+          return '';
+        };
+
+        rows.forEach((row) => {
+          const nama = pick(row, ['nama sekolah', 'nama_sekolah', 'sekolah', 'nama sekolah / pesantren']);
+          if (!nama) return;
+          const jenjang = pick(row, ['jenjang']) || 'SMA';
+          const statusSek = pick(row, ['status sekolah', 'status_sekolah']) || 'Negeri';
+          const kota = pick(row, ['wilayah', 'kota', 'kota / kab', 'kabupaten']) || 'Kota Cirebon';
+          const alamat = pick(row, ['alamat', 'alamat sekolah']);
+          const telepon = pick(row, ['telepon', 'telpon', 'telepon sekolah']);
+          const guruBk = pick(row, ['guru bk', 'nama guru bk', 'nama_guru_bk', 'pic']);
+          const noWa = pick(row, ['no wa bk', 'no_wa_bk', 'wa', 'no wa', 'whatsapp']);
+          const ig = pick(row, ['instagram', 'ig', 'instagram resmi']);
+          const estRaw = pick(row, ['estimasi siswa', 'estimasi_siswa', 'potensi']);
+          const statusKunj = pick(row, ['status kunjungan', 'status_kunjungan']);
+          const catatan = pick(row, ['catatan', 'keterangan']);
+
+          const existing = byName.get(nama.toLowerCase());
+          if (existing) {
+            if (alamat) existing.alamat = alamat;
+            if (telepon) existing.telepon = telepon;
+            if (guruBk) existing.nama_guru_bk = guruBk;
+            if (noWa) existing.no_wa_bk = noWa;
+            if (ig) existing.instagram = ig;
+            if (estRaw) existing.estimasi_siswa = Number(estRaw) || existing.estimasi_siswa;
+            if (statusKunj) existing.status_kunjungan = statusKunj;
+            if (catatan) existing.catatan = catatan;
+            updated += 1;
+            lastTouched = existing;
+          } else {
+            const item = {
+              id: 'sek-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              nama_sekolah: nama,
+              jenjang,
+              status_sekolah: statusSek,
+              kota,
+              alamat: alamat || '-',
+              telepon: telepon || '-',
+              nama_guru_bk: guruBk,
+              no_wa_bk: noWa,
+              instagram: ig,
+              estimasi_siswa: Number(estRaw) || 0,
+              status_kunjungan: statusKunj || 'Belum Dikunjungi',
+              catatan
+            };
+            list.unshift(item);
+            byName.set(nama.toLowerCase(), item);
+            inserted += 1;
+            lastTouched = item;
+          }
+        });
+
+        if (lastTouched) {
+          window.AdmisiStore.upsertCollectionItem('sekolah_mitra', 'sek', lastTouched, 'sekolah');
+        }
+        window.AdmisiApp.toast(`Import selesai: ${updated} sekolah diperbarui, ${inserted} sekolah baru ditambahkan.`, 'success');
+        this.render();
+      } catch (err) {
+        window.AdmisiApp.toast('Gagal membaca file CSV/Excel: ' + (err?.message || 'format tidak valid'), 'error');
+      } finally {
+        e.target.value = '';
+      }
+    };
+    reader.readAsArrayBuffer(file);
   },
 
   exportCSV() {

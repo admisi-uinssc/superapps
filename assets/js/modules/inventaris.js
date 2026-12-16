@@ -48,9 +48,25 @@ window.AdmisiModules.inventaris = {
     const totalStok = filtered.reduce((s, r) => s + (Number(r.stok_total) || 0), 0);
     const dipinjam = filtered.reduce((s, r) => s + (Number(r.stok_dipinjam) || 0), 0);
     const restock = filtered.filter((r) => r.kondisi === 'Perlu Restock' || (Number(r.stok_total) - Number(r.stok_dipinjam)) <= 0).length;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const overdueItems = list.filter((r) => (Number(r.stok_dipinjam) || 0) > 0 && r.tanggal_kembali && r.tanggal_kembali <= todayStr);
 
     document.getElementById('main-content').innerHTML = `
       <div class="space-y-6">
+        ${overdueItems.length > 0 ? `
+          <div class="rounded-2xl border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
+            <div class="flex items-start gap-2.5">
+              <i class="fa-solid fa-triangle-exclamation text-amber-600 text-base mt-0.5"></i>
+              <div>
+                <div class="font-bold">Pengingat Pengembalian Inventaris (${overdueItems.length} item jatuh tempo / terlambat)</div>
+                <div class="text-[11px] text-amber-800 mt-0.5">${overdueItems.map((x) => `${escapeHtml(x.nama_barang)} (${escapeHtml(x.peminjam || 'PIC')}, batas ${escapeHtml(x.tanggal_kembali)})`).join(' &bull; ')}</div>
+              </div>
+            </div>
+            <button type="button" onclick="AdmisiModules.inventaris.printBeritaAcara('${overdueItems[0].id}', 'peminjaman')" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0 cursor-pointer">
+              <i class="fa-solid fa-file-contract mr-1"></i>Cetak Berita Acara
+            </button>
+          </div>
+        ` : ''}
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div class="text-[11px] font-bold uppercase text-slate-400">Jenis Barang</div>
@@ -155,6 +171,9 @@ window.AdmisiModules.inventaris = {
                   <option value="Admisi" ${this.filterUnit === 'Admisi' ? 'selected' : ''}>Admisi</option>
                   <option value="Promosi" ${this.filterUnit === 'Promosi' ? 'selected' : ''}>Promosi</option>
                 </select>
+                <button type="button" onclick="AdmisiModules.inventaris.printBeritaAcara('', 'rekap')" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
+                  <i class="fa-solid fa-file-contract mr-1"></i>Berita Acara
+                </button>
                 <button type="button" onclick="AdmisiModules.inventaris.exportCSV()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
                   <i class="fa-solid fa-file-csv mr-1.5"></i>Export CSV
                 </button>
@@ -195,8 +214,12 @@ window.AdmisiModules.inventaris = {
                       </td>
                       <td class="py-3 pr-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${condCls}">${escapeHtml(b.kondisi || 'Baik')}</span></td>
                       <td class="py-3 text-right whitespace-nowrap">
-                        ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.inventaris.openModal('${b.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
-                        ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.inventaris.remove('${b.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                        ${(Number(b.stok_dipinjam) || 0) > 0 ? `
+                          <button type="button" onclick="AdmisiModules.inventaris.printBeritaAcara('${b.id}', 'peminjaman')" class="px-2 py-1 rounded bg-amber-50 text-amber-700 font-bold mr-1 cursor-pointer" title="Cetak Berita Acara Peminjaman"><i class="fa-solid fa-file-contract"></i></button>
+                          ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.inventaris.markReturned('${b.id}')" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 font-bold mr-1 cursor-pointer" title="Tandai Sudah Dikembalikan"><i class="fa-solid fa-rotate-left"></i></button>` : ''}
+                        ` : ''}
+                        ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.inventaris.openModal('${b.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                        ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.inventaris.remove('${b.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                       </td>
                     </tr>
                   `;
@@ -317,6 +340,130 @@ window.AdmisiModules.inventaris = {
     }
     window.AdmisiApp.toast('Item dihapus.', 'success');
     this.render();
+  },
+
+  markReturned(id) {
+    const list = window.AdmisiStore.getDB().inventaris_promosi || [];
+    const cur = list.find((r) => r.id === id);
+    if (!cur) return;
+    if (!confirm(`Tandai "${cur.nama_barang}" (${cur.stok_dipinjam} ${cur.satuan || 'unit'}) sudah dikembalikan?`)) return;
+    const prevPeminjam = cur.peminjam;
+    const prevJumlah = cur.stok_dipinjam;
+    const updated = {
+      ...cur,
+      stok_dipinjam: 0,
+      peminjam: '',
+      tanggal_kembali: '',
+      keperluan: cur.keperluan ? `${cur.keperluan} (Dikembalikan ${new Date().toISOString().slice(0, 10)})` : ''
+    };
+    const res = window.AdmisiStore.upsertCollectionItem('inventaris_promosi', 'inv', updated, 'inventaris');
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message || 'Gagal memperbarui status.', 'error');
+      return;
+    }
+    window.AdmisiApp.toast(`${cur.nama_barang} (${prevJumlah} ${cur.satuan || 'unit'} dari ${prevPeminjam || 'PIC'}) ditandai kembali.`, 'success');
+    this.render();
+  },
+
+  printBeritaAcara(id = '', mode = 'peminjaman') {
+    const db = window.AdmisiStore.getDB();
+    const list = db.inventaris_promosi || [];
+    const unit = db.unit_settings || {};
+    const { escapeHtml } = window.AdmisiUtils;
+    const items = id
+      ? list.filter((x) => x.id === id)
+      : list.filter((x) => (Number(x.stok_dipinjam) || 0) > 0);
+
+    if (items.length === 0) {
+      window.AdmisiApp.toast('Tidak ada barang yang sedang keluar / dipinjam untuk dicetak.', 'warning');
+      return;
+    }
+
+    const first = items[0];
+    const now = new Date();
+    const tglIndo = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const nomorBa = `BA-INV/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
+    const petugas = (typeof window.AdmisiStore.getSession === 'function' ? window.AdmisiStore.getSession()?.name : '') || unit.pimpinan_unit || 'Petugas Admisi & Promosi';
+    const peminjam = first.peminjam || 'Tim Roadshow / Peminjam';
+
+    const rowsHtml = items.map((b, i) => `
+      <tr>
+        <td style="text-align:center;">${i + 1}</td>
+        <td><strong>${escapeHtml(b.nama_barang)}</strong><br/><span style="font-size:10px;color:#475569;">${escapeHtml(b.unit || 'Promosi')} &bull; ${escapeHtml(b.kategori)}</span></td>
+        <td style="text-align:center;">${Number(b.stok_dipinjam) || Number(b.stok_total) || 0} ${escapeHtml(b.satuan || 'unit')}</td>
+        <td>${escapeHtml(b.kondisi || 'Baik')}</td>
+        <td>${escapeHtml(b.keperluan || '-')}</td>
+        <td style="text-align:center;">${escapeHtml(b.tanggal_kembali || '-')}</td>
+      </tr>
+    `).join('');
+
+    const w = window.open('', '_blank', 'width=900,height=720');
+    if (!w) { window.print(); return; }
+    w.document.write(`
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Berita Acara Peminjaman Inventaris</title>
+        <style>
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 28px 36px; font-size: 12px; line-height: 1.5; }
+          .kop { text-align: center; border-bottom: 2px solid #065232; padding-bottom: 10px; margin-bottom: 16px; }
+          .kop h2 { margin: 0; font-size: 14px; text-transform: uppercase; color: #065232; }
+          .kop p { margin: 2px 0 0; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+          .title { text-align: center; margin-bottom: 14px; }
+          .title h3 { margin: 0; font-size: 14px; text-transform: uppercase; text-decoration: underline; }
+          .title span { font-size: 11px; color: #475569; }
+          table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 11px; }
+          th, td { border: 1px solid #1e293b; padding: 6px 8px; text-align: left; }
+          th { background: #f8fafc; text-align: center; font-weight: 700; }
+          .ttd { display: flex; justify-content: space-between; margin-top: 28px; text-align: center; }
+          .ttd > div { width: 42%; }
+          .space { height: 64px; }
+          @media print { body { margin: 14px; } }
+        </style>
+      </head>
+      <body>
+        <div class="kop">
+          <h2>${escapeHtml(unit.nama_unit || 'Pusat Admisi dan Promosi')}</h2>
+          <p>${escapeHtml(unit.instansi || 'UIN Siber Syekh Nurjati Cirebon')}</p>
+        </div>
+        <div class="title">
+          <h3>BERITA ACARA SERAH TERIMA &amp; PEMINJAMAN BARANG INVENTARIS</h3>
+          <span>Nomor: ${escapeHtml(nomorBa)}</span>
+        </div>
+        <p>Pada hari ini, <strong>${escapeHtml(tglIndo)}</strong>, telah dilakukan serah terima peminjaman perlengkapan inventaris Admisi dan Promosi kepada <strong>${escapeHtml(peminjam)}</strong> dengan rincian sebagai berikut:</p>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:32px;">NO</th>
+              <th>NAMA BARANG / UNIT</th>
+              <th>JUMLAH</th>
+              <th>KONDISI</th>
+              <th>KEPERLUAN</th>
+              <th>BATAS KEMBALI</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <p>Peminjam bertanggung jawab menjaga kondisi barang selama kegiatan berlangsung dan mengembalikan sesuai batas tanggal kembali yang telah ditentukan.</p>
+        <div class="ttd">
+          <div>
+            <div>Yang Menyerahkan (Petugas),</div>
+            <div class="space"></div>
+            <div style="font-weight:700;text-decoration:underline;">${escapeHtml(petugas)}</div>
+          </div>
+          <div>
+            <div>Penerima / Peminjam,</div>
+            <div class="space"></div>
+            <div style="font-weight:700;text-decoration:underline;">${escapeHtml(peminjam)}</div>
+          </div>
+        </div>
+      </body>
+      </html>
+    `);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 250);
   },
 
   exportCSV() {
