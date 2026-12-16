@@ -5,6 +5,22 @@ window.AdmisiModules.persuratan = {
   laporanMode: 'masuk', // 'masuk' | 'keluar' | 'semua'
   dateFrom: '',
   dateTo: '',
+  balasanData: {
+    surat_masuk_id: '',
+    template: 'kunjungan',
+    nomor_surat: '',
+    tanggal_surat: new Date().toISOString().slice(0, 10),
+    tujuan: '',
+    no_surat_asal: '',
+    tanggal_asal: '',
+    perihal: 'Persetujuan Permohonan Kunjungan Kampus (Edu-Visit)',
+    hari_tanggal: '',
+    waktu: '09.00 - 12.00 WIB',
+    tempat: 'Auditorium Gedung Siber UIN Siber Syekh Nurjati Cirebon',
+    isi_surat: '',
+    penandatangan: 'Kepala Pusat Admisi dan Promosi',
+    nip: ''
+  },
 
   setTab(tab) {
     this.activeTab = tab;
@@ -34,6 +50,7 @@ window.AdmisiModules.persuratan = {
     const tabs = [
       { id: 'masuk', label: 'Surat Masuk & Disposisi', icon: 'fa-inbox' },
       { id: 'keluar', label: 'Surat Keluar & Penomoran', icon: 'fa-paper-plane' },
+      { id: 'balasan', label: 'Surat Balasan Sekolah', icon: 'fa-reply' },
       { id: 'laporan', label: 'Laporan Persuratan', icon: 'fa-chart-column' }
     ];
 
@@ -67,6 +84,7 @@ window.AdmisiModules.persuratan = {
         <div>
           ${this.activeTab === 'masuk' ? this.renderMasukTab() : ''}
           ${this.activeTab === 'keluar' ? this.renderKeluarTab() : ''}
+          ${this.activeTab === 'balasan' ? this.renderBalasanTab() : ''}
           ${this.activeTab === 'laporan' ? this.renderLaporanTab() : ''}
         </div>
       </div>
@@ -179,6 +197,9 @@ window.AdmisiModules.persuratan = {
                               <i class="fa-solid fa-stamp mr-1"></i>Disposisi
                             </button>
                           ` : ''}
+                          <button onclick="AdmisiModules.persuratan.replyFromSuratMasuk('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold transition cursor-pointer" title="Buat Surat Balasan Resmi ke Sekolah">
+                            <i class="fa-solid fa-reply mr-1"></i>Balas
+                          </button>
                           <button onclick="AdmisiModules.promosi.scheduleFromSuratMasuk('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 text-[11px] font-semibold transition cursor-pointer" title="Buat Jadwal Sosialisasi / Kunjungan dari Surat Ini">
                             <i class="fa-solid fa-calendar-plus mr-1"></i>Jadwalkan
                           </button>
@@ -203,6 +224,367 @@ window.AdmisiModules.persuratan = {
         </div>
       </div>
     `;
+  },
+
+  formatIndoDateLong(dateStr) {
+    if (!dateStr) return '-';
+    const d = new Date(dateStr + 'T00:00:00');
+    if (Number.isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  },
+
+  formatIndoDayDate(dateStr) {
+    if (!dateStr) return 'Sesuai Jadwal Terkonfirmasi';
+    const d = new Date(dateStr + 'T00:00:00');
+    if (Number.isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  },
+
+  buildBalasanBody(tpl, b) {
+    const refSurat = b.no_surat_asal
+      ? `Nomor ${b.no_surat_asal}${b.tanggal_asal ? ` tanggal ${this.formatIndoDateLong(b.tanggal_asal)}` : ''}`
+      : 'yang telah disampaikan kepada Pusat Admisi dan Promosi';
+    const jadwalBlock = `Hari/Tanggal : ${b.hari_tanggal || 'Menyesuaikan kesepakatan'}\nWaktu        : ${b.waktu || '09.00 - 12.00 WIB'}\nTempat       : ${b.tempat || 'Gedung Siber UIN Siber Syekh Nurjati Cirebon'}`;
+
+    if (tpl === 'sosialisasi') {
+      return `Assalamu'alaikum Wr. Wb.\n\nDengan hormat, menindaklanjuti surat permohonan / koordinasi dari pihak sekolah ${refSurat} perihal sosialisasi Penerimaan Mahasiswa Baru (PMB), kami menyampaikan bahwa Tim Pusat Admisi dan Promosi bersama Duta Kampus UIN Siber Syekh Nurjati Cirebon siap melaksanakan kegiatan sosialisasi pada:\n\n${jadwalBlock}\n\nMohon berkenan pihak sekolah dapat menyiapkan ruang pertemuan beserta fasilitas proyektor/audio guna kelancaran kegiatan tersebut.\n\nDemikian surat balasan ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`;
+    }
+    if (tpl === 'edufair') {
+      return `Assalamu'alaikum Wr. Wb.\n\nDengan hormat, menindaklanjuti surat undangan Edufair / Pameran Pendidikan ${refSurat}, bersama ini kami menyatakan kesediaan Pusat Admisi dan Promosi UIN Siber Syekh Nurjati Cirebon untuk berpartisipasi dalam kegiatan tersebut pada:\n\n${jadwalBlock}\n\nKami akan mengirimkan tim admisi serta Duta Kampus untuk memberikan layanan informasi program studi, jalur pendaftaran, dan beasiswa kepada para siswa.\n\nDemikian surat balasan ini kami sampaikan. Atas kerja sama yang baik, kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`;
+    }
+    if (tpl === 'reschedule') {
+      return `Assalamu'alaikum Wr. Wb.\n\nDengan hormat, menindaklanjuti surat dari pihak sekolah ${refSurat}, sehubungan dengan padatnya agenda kegiatan institusi pada waktu yang diajukan sebelumnya, kami bermaksud mengajukan penjadwalan ulang (reschedule) pelaksanaan kegiatan menjadi:\n\n${jadwalBlock}\n\nApabila jadwal tersebut berkenan, mohon konfirmasi melalui kontak Pusat Admisi dan Promosi UINSSC.\n\nDemikian surat balasan ini kami sampaikan. Atas perhatian dan pengertian Bapak/Ibu, kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`;
+    }
+    return `Assalamu'alaikum Wr. Wb.\n\nDengan hormat, menindaklanjuti surat permohonan kunjungan kampus ${refSurat}, dengan ini kami sampaikan bahwa permohonan Kunjungan Edukatif (Edu-Visit) ke UIN Siber Syekh Nurjati Cirebon dapat kami setujui dan terima pada:\n\n${jadwalBlock}\n\nDalam kunjungan tersebut, para siswa akan mendapatkan pemaparan profil kampus siber, informasi jalur masuk PMB dan beasiswa, serta tur fasilitas Gedung Siber. Mohon pihak sekolah dapat mengonfirmasi jumlah peserta dan pendamping paling lambat 2 (dua) hari sebelum pelaksanaan.\n\nDemikian surat balasan ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`;
+  },
+
+  replyFromSuratMasuk(smId) {
+    const db = window.AdmisiStore.getDB();
+    const sm = (db.surat_masuk || []).find((x) => x.id === smId);
+    if (!sm) return;
+    const b = this.balasanData;
+    b.surat_masuk_id = sm.id;
+    b.no_surat_asal = sm.no_surat_asal || '';
+    b.tanggal_asal = sm.tanggal_terima || '';
+    b.tujuan = sm.pengirim ? (/^kepala/i.test(sm.pengirim) ? sm.pengirim : `Kepala ${sm.pengirim}`) : '';
+    if (sm.kategori === 'Undangan Edufair') {
+      b.template = 'edufair';
+      b.perihal = 'Konfirmasi Kesediaan Mengikuti Edufair / Pameran Pendidikan';
+      b.tempat = sm.pengirim || b.tempat;
+    } else if (sm.kategori === 'Kerja Sama Beasiswa') {
+      b.template = 'sosialisasi';
+      b.perihal = 'Balasan Permohonan Sosialisasi & Kerja Sama PMB';
+      b.tempat = sm.pengirim || b.tempat;
+    } else {
+      b.template = 'kunjungan';
+      b.perihal = 'Persetujuan Permohonan Kunjungan Kampus (Edu-Visit)';
+      b.tempat = 'Auditorium Gedung Siber UIN Siber Syekh Nurjati Cirebon';
+    }
+    if (!b.nomor_surat) {
+      b.nomor_surat = window.AdmisiStore.getNextSuratKeluarNumber(b.tanggal_surat);
+    }
+    b.isi_surat = this.buildBalasanBody(b.template, b);
+    this.activeTab = 'balasan';
+    this.render();
+  },
+
+  applyBalasanTemplate(tpl) {
+    this.balasanData.template = tpl;
+    const titles = {
+      kunjungan: 'Persetujuan Permohonan Kunjungan Kampus (Edu-Visit)',
+      sosialisasi: 'Konfirmasi Pelaksanaan Sosialisasi PMB di Sekolah',
+      edufair: 'Konfirmasi Kesediaan Mengikuti Edufair / Pameran Pendidikan',
+      reschedule: 'Pemberitahuan Penjadwalan Ulang Kegiatan'
+    };
+    this.balasanData.perihal = titles[tpl] || this.balasanData.perihal;
+    this.balasanData.isi_surat = this.buildBalasanBody(tpl, this.balasanData);
+    this.render();
+  },
+
+  renderBalasanTab() {
+    const db = window.AdmisiStore.getDB();
+    const { escapeHtml } = window.AdmisiUtils;
+    const b = this.balasanData;
+    const unit = db.unit_settings || {};
+    if (!b.nomor_surat) b.nomor_surat = window.AdmisiStore.getNextSuratKeluarNumber(b.tanggal_surat);
+    if (!b.isi_surat) b.isi_surat = this.buildBalasanBody(b.template, b);
+    const schools = db.sekolah_mitra || [];
+
+    return `
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <!-- Left: Form Pembuat Surat Balasan Sekolah -->
+        <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3 text-xs h-fit print:hidden">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Buat Surat Balasan kepada Sekolah</h3>
+              <p class="text-[11px] text-slate-500">Tarik dari Surat Masuk atau pilih sekolah tujuan secara langsung.</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">Format Resmi</span>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tarik dari Surat Masuk (Opsional)</label>
+            <select onchange="if(this.value) AdmisiModules.persuratan.replyFromSuratMasuk(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+              <option value="">-- Pilih Surat Masuk untuk Dibalas --</option>
+              ${(db.surat_masuk || []).map((s) => `<option value="${s.id}" ${b.surat_masuk_id === s.id ? 'selected' : ''}>${escapeHtml(s.no_agenda)} - ${escapeHtml(s.pengirim)} (${escapeHtml(s.no_surat_asal)})</option>`).join('')}
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Template Surat Balasan</label>
+            <select onchange="AdmisiModules.persuratan.applyBalasanTemplate(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold">
+              <option value="kunjungan" ${b.template === 'kunjungan' ? 'selected' : ''}>Persetujuan Kunjungan Kampus (Edu-Visit)</option>
+              <option value="sosialisasi" ${b.template === 'sosialisasi' ? 'selected' : ''}>Balasan Izin Sosialisasi / Roadshow</option>
+              <option value="edufair" ${b.template === 'edufair' ? 'selected' : ''}>Konfirmasi Undangan Edufair / Expo</option>
+              <option value="reschedule" ${b.template === 'reschedule' ? 'selected' : ''}>Penjadwalan Ulang (Reschedule)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Nomor Surat Balasan</label>
+              <input value="${escapeHtml(b.nomor_surat)}" oninput="AdmisiModules.persuratan.balasanData.nomor_surat=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-indigo-700" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Tanggal Surat</label>
+              <input type="date" value="${escapeHtml(b.tanggal_surat)}" onchange="AdmisiModules.persuratan.balasanData.tanggal_surat=this.value; AdmisiModules.persuratan.render();" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Kepada Yth. (Sekolah Tujuan) *</label>
+            <input list="balasan-sekolah-list" value="${escapeHtml(b.tujuan)}" oninput="AdmisiModules.persuratan.balasanData.tujuan=this.value" placeholder="Contoh: Kepala SMAN 1 Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            <datalist id="balasan-sekolah-list">
+              ${schools.map((s) => `<option value="Kepala ${escapeHtml(s.nama_sekolah)}"></option>`).join('')}
+            </datalist>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">No. Surat Masuk Asal</label>
+              <input value="${escapeHtml(b.no_surat_asal)}" oninput="AdmisiModules.persuratan.balasanData.no_surat_asal=this.value" placeholder="421.3/..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Tgl Surat Asal</label>
+              <input type="date" value="${escapeHtml(b.tanggal_asal)}" oninput="AdmisiModules.persuratan.balasanData.tanggal_asal=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Perihal Surat Balasan *</label>
+            <input value="${escapeHtml(b.perihal)}" oninput="AdmisiModules.persuratan.balasanData.perihal=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Hari / Tanggal Pelaksanaan</label>
+              <input value="${escapeHtml(b.hari_tanggal)}" oninput="AdmisiModules.persuratan.balasanData.hari_tanggal=this.value" placeholder="Contoh: Rabu, 20 Januari 2027" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Waktu</label>
+              <input value="${escapeHtml(b.waktu)}" oninput="AdmisiModules.persuratan.balasanData.waktu=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tempat Pelaksanaan</label>
+            <input value="${escapeHtml(b.tempat)}" oninput="AdmisiModules.persuratan.balasanData.tempat=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <span class="font-semibold text-slate-700">Isi Surat Balasan</span>
+            <button type="button" onclick="AdmisiModules.persuratan.applyBalasanTemplate(AdmisiModules.persuratan.balasanData.template)" class="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer">
+              <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Refresh Isi dari Template
+            </button>
+          </div>
+          <textarea rows="7" oninput="AdmisiModules.persuratan.balasanData.isi_surat=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200 leading-relaxed">${escapeHtml(b.isi_surat)}</textarea>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Penandatangan</label>
+              <input value="${escapeHtml(b.penandatangan)}" oninput="AdmisiModules.persuratan.balasanData.penandatangan=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">NIP (Opsional)</label>
+              <input value="${escapeHtml(b.nip)}" oninput="AdmisiModules.persuratan.balasanData.nip=this.value" placeholder="19..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+          </div>
+
+          <button type="button" onclick="AdmisiModules.persuratan.render()" class="w-full py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">
+            <i class="fa-solid fa-eye mr-1"></i>Perbarui Pratinjau Surat
+          </button>
+        </div>
+
+        <!-- Right: Pratinjau Surat Balasan Resmi -->
+        <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 print:hidden">
+            <h3 class="text-sm font-bold text-slate-900">Pratinjau Surat Balasan Resmi</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="AdmisiModules.persuratan.saveBalasanToKeluar()" class="px-3.5 py-1.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-floppy-disk mr-1"></i>Simpan ke Surat Keluar
+              </button>
+              <button type="button" onclick="AdmisiModules.persuratan.printBalasan()" class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-print mr-1"></i>Cetak / PDF
+              </button>
+              <button type="button" onclick="AdmisiModules.persuratan.downloadBalasanWord()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-word mr-1"></i>Word (.doc)
+              </button>
+            </div>
+          </div>
+
+          <div class="border border-slate-300 rounded-xl p-6 sm:p-8 bg-white text-slate-900 text-xs leading-relaxed font-serif space-y-4">
+            <div class="text-center border-b-2 border-slate-900 pb-3">
+              <div class="text-[11px] font-bold uppercase tracking-wide">Kementerian Agama Republik Indonesia</div>
+              <div class="text-sm font-extrabold uppercase">${escapeHtml(unit.instansi || 'Universitas Islam Negeri Siber Syekh Nurjati Cirebon')}</div>
+              <div class="text-xs font-bold uppercase text-emerald-800">${escapeHtml(unit.nama_unit || 'Pusat Admisi dan Promosi')}</div>
+              <div class="text-[10px] text-slate-600">Jl. Perjuangan By Pass Sunyaragi, Cirebon 45132 &bull; https://pmb.uinssc.ac.id/</div>
+            </div>
+
+            <div class="flex justify-between items-start gap-4">
+              <table>
+                <tr><td class="pr-3">Nomor</td><td>: ${escapeHtml(b.nomor_surat)}</td></tr>
+                <tr><td class="pr-3">Lampiran</td><td>: -</td></tr>
+                <tr><td class="pr-3">Hal</td><td>: <strong>${escapeHtml(b.perihal)}</strong></td></tr>
+              </table>
+              <div class="whitespace-nowrap">Cirebon, ${escapeHtml(this.formatIndoDateLong(b.tanggal_surat))}</div>
+            </div>
+
+            <div>
+              <div>Kepada Yth.</div>
+              <div class="font-bold">${escapeHtml(b.tujuan || 'Kepala Sekolah Tujuan')}</div>
+              <div>di Tempat</div>
+            </div>
+
+            <div class="whitespace-pre-line text-justify">${escapeHtml(b.isi_surat)}</div>
+
+            <div class="flex justify-end pt-4">
+              <div class="w-64">
+                <div>${escapeHtml(b.penandatangan || 'Kepala Pusat Admisi dan Promosi')},</div>
+                <div class="h-16"></div>
+                <div class="font-bold underline">${escapeHtml(unit.pimpinan_unit || '______________________')}</div>
+                ${b.nip ? `<div class="text-[11px]">NIP. ${escapeHtml(b.nip)}</div>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  saveBalasanToKeluar() {
+    const b = this.balasanData;
+    if (!b.tujuan.trim() || !b.perihal.trim()) {
+      window.AdmisiApp.toast('Mohon isi Tujuan Sekolah dan Perihal surat balasan.', 'warning');
+      return;
+    }
+    window.AdmisiStore.addSuratKeluar({
+      nomor_surat: b.nomor_surat,
+      tanggal_surat: b.tanggal_surat,
+      tujuan: b.tujuan.trim(),
+      perihal: b.perihal.trim(),
+      penandatangan: b.penandatangan.trim() || 'Kepala Pusat Admisi dan Promosi',
+      status_kirim: 'Terkirim'
+    });
+    window.AdmisiApp.toast('Surat balasan berhasil disimpan ke Daftar Surat Keluar!', 'success');
+    this.balasanData.nomor_surat = window.AdmisiStore.getNextSuratKeluarNumber(b.tanggal_surat);
+    this.render();
+  },
+
+  printBalasan() {
+    const db = window.AdmisiStore.getDB();
+    const unit = db.unit_settings || {};
+    const b = this.balasanData;
+    const { escapeHtml } = window.AdmisiUtils;
+    const w = window.open('', '_blank', 'width=900,height=760');
+    if (!w) { window.print(); return; }
+    w.document.write(`
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Surat Balasan - ${escapeHtml(b.tujuan || 'Sekolah')}</title>
+        <style>
+          body { font-family: 'Times New Roman', Times, serif; color: #0f172a; margin: 28px 42px; font-size: 12pt; line-height: 1.55; }
+          .kop { text-align: center; border-bottom: 3px double #0f172a; padding-bottom: 8px; margin-bottom: 16px; }
+          .kop .k1 { font-size: 11pt; font-weight: 700; text-transform: uppercase; }
+          .kop .k2 { font-size: 13pt; font-weight: 800; text-transform: uppercase; }
+          .kop .k3 { font-size: 11.5pt; font-weight: 700; text-transform: uppercase; color: #065232; }
+          .kop .k4 { font-size: 9.5pt; color: #334155; }
+          .meta { display: flex; justify-content: space-between; margin-bottom: 14px; }
+          .meta table td { padding: 1px 4px 1px 0; vertical-align: top; }
+          .body { white-space: pre-line; text-align: justify; margin: 14px 0 24px; }
+          .ttd { display: flex; justify-content: flex-end; margin-top: 24px; }
+          .ttd-box { width: 250px; }
+          .space { height: 64px; }
+          @media print { body { margin: 16px 24px; } }
+        </style>
+      </head>
+      <body>
+        <div class="kop">
+          <div class="k1">Kementerian Agama Republik Indonesia</div>
+          <div class="k2">${escapeHtml(unit.instansi || 'Universitas Islam Negeri Siber Syekh Nurjati Cirebon')}</div>
+          <div class="k3">${escapeHtml(unit.nama_unit || 'Pusat Admisi dan Promosi')}</div>
+          <div class="k4">Jl. Perjuangan By Pass Sunyaragi, Cirebon 45132 &bull; https://pmb.uinssc.ac.id/</div>
+        </div>
+        <div class="meta">
+          <table>
+            <tr><td>Nomor</td><td>: ${escapeHtml(b.nomor_surat)}</td></tr>
+            <tr><td>Lampiran</td><td>: -</td></tr>
+            <tr><td>Hal</td><td>: <strong>${escapeHtml(b.perihal)}</strong></td></tr>
+          </table>
+          <div>Cirebon, ${escapeHtml(this.formatIndoDateLong(b.tanggal_surat))}</div>
+        </div>
+        <div>
+          <div>Kepada Yth.</div>
+          <div><strong>${escapeHtml(b.tujuan || 'Kepala Sekolah Tujuan')}</strong></div>
+          <div>di Tempat</div>
+        </div>
+        <div class="body">${escapeHtml(b.isi_surat)}</div>
+        <div class="ttd">
+          <div class="ttd-box">
+            <div>${escapeHtml(b.penandatangan || 'Kepala Pusat Admisi dan Promosi')},</div>
+            <div class="space"></div>
+            <div style="font-weight:700;text-decoration:underline;">${escapeHtml(unit.pimpinan_unit || '______________________')}</div>
+            ${b.nip ? `<div>NIP. ${escapeHtml(b.nip)}</div>` : ''}
+          </div>
+        </div>
+      </body>
+      </html>
+    `);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 250);
+  },
+
+  downloadBalasanWord() {
+    const db = window.AdmisiStore.getDB();
+    const unit = db.unit_settings || {};
+    const b = this.balasanData;
+    const { escapeHtml } = window.AdmisiUtils;
+    const htmlDoc = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head><meta charset="utf-8"><title>Surat Balasan Sekolah</title></head>
+      <body style="font-family:'Times New Roman',serif;font-size:12pt;line-height:1.5;">
+        <div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:14px;">
+          <div style="font-size:11pt;font-weight:bold;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+          <div style="font-size:13pt;font-weight:bold;">${escapeHtml((unit.instansi || 'UIN SIBER SYEKH NURJATI CIREBON').toUpperCase())}</div>
+          <div style="font-size:11pt;font-weight:bold;">${escapeHtml((unit.nama_unit || 'PUSAT ADMISI DAN PROMOSI').toUpperCase())}</div>
+          <div style="font-size:9pt;">Jl. Perjuangan By Pass Sunyaragi, Cirebon 45132</div>
+        </div>
+        <p style="text-align:right;">Cirebon, ${escapeHtml(this.formatIndoDateLong(b.tanggal_surat))}</p>
+        <p>Nomor : ${escapeHtml(b.nomor_surat)}<br/>Lampiran : -<br/>Hal : <b>${escapeHtml(b.perihal)}</b></p>
+        <p>Kepada Yth.<br/><b>${escapeHtml(b.tujuan || 'Kepala Sekolah Tujuan')}</b><br/>di Tempat</p>
+        <div style="white-space:pre-line;text-align:justify;">${escapeHtml(b.isi_surat)}</div>
+        <br/><br/>
+        <p style="margin-left:55%;">${escapeHtml(b.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/><br/><br/><br/><b><u>${escapeHtml(unit.pimpinan_unit || '______________________')}</u></b>${b.nip ? `<br/>NIP. ${escapeHtml(b.nip)}` : ''}</p>
+      </body></html>
+    `;
+    const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Surat_Balasan_${(b.tujuan || 'Sekolah').replace(/[^a-zA-Z0-9]/g, '_')}.doc`;
+    a.click();
+    window.AdmisiApp.toast('File Surat Balasan (.doc) berhasil diunduh!', 'success');
   },
 
   renderKeluarTab() {
