@@ -101,6 +101,7 @@ window.AdmisiModules.duta = {
       { id: 'daftar', label: dutaSessionId ? 'Profil Duta Saya' : `Daftar Duta Kampus (${dutas.length})`, icon: 'fa-id-card' },
       { id: 'absensi', label: 'Absensi Harian', icon: 'fa-clipboard-user' },
       { id: 'laporan', label: `Laporan Harian (${laporanAll.length})`, icon: 'fa-file-lines' },
+      { id: 'leaderboard', label: 'Leaderboard & Surat Tugas', icon: 'fa-trophy' },
       ...(!dutaSessionId ? [{ id: 'wa', label: `Daftar WA & Share (${waDutas.length})`, icon: 'fa-comments' }] : [])
     ];
 
@@ -173,6 +174,7 @@ window.AdmisiModules.duta = {
           ${this.activeTab === 'daftar' ? this.renderDaftarTab() : ''}
           ${this.activeTab === 'absensi' ? this.renderAbsensiTab() : ''}
           ${this.activeTab === 'laporan' ? this.renderLaporanTab() : ''}
+          ${this.activeTab === 'leaderboard' ? this.renderLeaderboardTab() : ''}
           ${this.activeTab === 'wa' && !dutaSessionId ? this.renderWaTab() : ''}
         </div>
       </div>
@@ -2120,6 +2122,137 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
       </body>
       </html>
     `);
+    w.document.close();
+  },
+
+  leaderboardMonth: new Date().toISOString().slice(0, 7),
+
+  renderLeaderboardTab() {
+    const db = window.AdmisiStore.getDB();
+    const dutaSessionId = window.AdmisiStore.getDutaSessionId();
+    const dutas = (db.duta_kampus || []).filter((d) => !dutaSessionId || d.id === dutaSessionId);
+    const ym = this.leaderboardMonth || '';
+    const absenAll = (db.duta_absensi || []).filter((a) => !ym || (a.tanggal || '').startsWith(ym));
+    const lapAll = (db.duta_laporan || []).filter((l) => !ym || (l.tanggal || '').startsWith(ym));
+    const { escapeHtml } = window.AdmisiUtils;
+
+    const ranked = dutas.map((d) => {
+      const hadir = absenAll.filter((a) => a.duta_id === d.id && a.status === 'Hadir').length;
+      const laporan = lapAll.filter((l) => l.duta_id === d.id).length;
+      const skor = (hadir * 2) + (laporan * 3);
+      return { ...d, hadir, laporan, skor };
+    }).sort((a, b) => b.skor - a.skor || b.hadir - a.hadir);
+
+    return `
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Leaderboard Keaktifan, Surat Tugas &amp; Sertifikat Duta Kampus</h3>
+            <p class="text-xs text-slate-500">Skor dihitung otomatis dari Presensi Hadir (×2) + Laporan Harian (×3). Cetak Surat Tugas atau Sertifikat 1 klik.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-semibold text-slate-600">Periode Bulan:</label>
+            <input type="month" value="${escapeHtml(ym)}" onchange="AdmisiModules.duta.leaderboardMonth=this.value;AdmisiModules.duta.render()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs" />
+            <button type="button" onclick="AdmisiModules.duta.leaderboardMonth='';AdmisiModules.duta.render()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold hover:bg-slate-50 cursor-pointer">Semua</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500 bg-slate-50">
+                <th class="py-2.5 px-3 text-center w-14">Rank</th>
+                <th class="py-2.5 px-3">Nama Duta &amp; NIM</th>
+                <th class="py-2.5 px-3">Gelar / Divisi</th>
+                <th class="py-2.5 px-3 text-center">Hadir</th>
+                <th class="py-2.5 px-3 text-center">Laporan</th>
+                <th class="py-2.5 px-3 text-center">Skor Aktif</th>
+                <th class="py-2.5 px-3 text-right">Cetak Dokumen</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${ranked.map((d, idx) => {
+                const badge = idx === 0 ? '🥇 #1' : idx === 1 ? '🥈 #2' : idx === 2 ? '🥉 #3' : `#${idx + 1}`;
+                return `
+                  <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 px-3 text-center font-extrabold">${badge}</td>
+                    <td class="py-2.5 px-3">
+                      <div class="font-bold text-slate-900">${escapeHtml(d.nama_lengkap)}</div>
+                      <div class="text-[10px] text-slate-500">NIM: ${escapeHtml(d.nim || '-')} • ${escapeHtml(d.prodi || '-')}</div>
+                    </td>
+                    <td class="py-2.5 px-3">${this.getGelarBadge(d.gelar || d.divisi || 'Duta Kampus')}</td>
+                    <td class="py-2.5 px-3 text-center font-bold text-emerald-700">${d.hadir}</td>
+                    <td class="py-2.5 px-3 text-center font-bold text-indigo-700">${d.laporan}</td>
+                    <td class="py-2.5 px-3 text-center"><span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 font-extrabold">${d.skor}</span></td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                      <button type="button" onclick="AdmisiModules.duta.printSuratTugas('${d.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold mr-1 cursor-pointer">
+                        <i class="fa-solid fa-file-signature mr-1"></i>Surat Tugas
+                      </button>
+                      <button type="button" onclick="AdmisiModules.duta.printSertifikatDuta('${d.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer">
+                        <i class="fa-solid fa-certificate mr-1"></i>Sertifikat
+                      </button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  },
+
+  printSuratTugas(dutaId) {
+    const db = window.AdmisiStore.getDB();
+    const d = (db.duta_kampus || []).find((x) => x.id === dutaId);
+    if (!d) return;
+    const { escapeHtml, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const tugas = prompt('Masukkan keterangan tugas / lokasi piket atau roadshow:', 'Piket Layanan Informasi PMB & Pendampingan Kunjungan Sekolah di Pusat Admisi dan Promosi');
+    if (tugas === null) return;
+    const html = `
+      <div style="max-width:740px;margin:0 auto;font-family:'Times New Roman',serif;font-size:13px;line-height:1.55;">
+        <p style="text-align:center;font-weight:bold;text-decoration:underline;font-size:15px;margin:10px 0 4px;">SURAT TUGAS</p>
+        <p style="text-align:center;margin:0 0 18px;font-size:12px;">Nomor: B-ST/Un.30/Admisi/${new Date().getFullYear()}</p>
+        <p>Kepala Pusat Admisi dan Promosi UIN Siber Syekh Nurjati Cirebon dengan ini menugaskan kepada:</p>
+        <table style="border:none;margin:10px 0 14px;font-size:13px;">
+          <tr><td style="border:none;width:150px;padding:3px 0;">Nama Lengkap</td><td style="border:none;width:16px;">:</td><td style="border:none;"><b>${escapeHtml(d.nama_lengkap)}</b></td></tr>
+          <tr><td style="border:none;padding:3px 0;">NIM</td><td style="border:none;">:</td><td style="border:none;">${escapeHtml(d.nim || '-')}</td></tr>
+          <tr><td style="border:none;padding:3px 0;">Program Studi</td><td style="border:none;">:</td><td style="border:none;">${escapeHtml(d.prodi || '-')}</td></tr>
+          <tr><td style="border:none;padding:3px 0;">Jabatan / Gelar</td><td style="border:none;">:</td><td style="border:none;">${escapeHtml(d.gelar || d.divisi || 'Duta Kampus UINSSC')}</td></tr>
+          <tr><td style="border:none;padding:3px 0;vertical-align:top;">Tugas</td><td style="border:none;vertical-align:top;">:</td><td style="border:none;">${escapeHtml(tugas)}</td></tr>
+        </table>
+        <p>Demikian Surat Tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab serta melaporkan hasilnya melalui portal Admisi Superapps.</p>
+      </div>
+    `;
+    this.openPrintWindow(`Surat Tugas - ${d.nama_lengkap}`, 'SURAT TUGAS DUTA KAMPUS', html);
+  },
+
+  printSertifikatDuta(dutaId) {
+    const db = window.AdmisiStore.getDB();
+    const d = (db.duta_kampus || []).find((x) => x.id === dutaId);
+    if (!d) return;
+    const { escapeHtml, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const hadirCount = (db.duta_absensi || []).filter((a) => a.duta_id === d.id && a.status === 'Hadir').length;
+    const lapCount = (db.duta_laporan || []).filter((l) => l.duta_id === d.id).length;
+    const w = window.open('', '_blank', 'width=1050,height=740');
+    if (!w) return;
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Sertifikat - ${escapeHtml(d.nama_lengkap)}</title>
+      <style>@page{size:landscape;margin:12mm;} body{font-family:Georgia,serif;margin:0;padding:18px;color:#0f172a;} .cert{border:10px double #065232;padding:34px 44px;text-align:center;background:#fffdf7;}</style>
+      </head><body>
+      <div class="cert">
+        <div style="font-size:13px;font-weight:bold;letter-spacing:2px;color:#8f661c;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+        <div style="font-size:20px;font-weight:bold;color:#065232;margin-top:4px;">UIN SIBER SYEKH NURJATI CIREBON</div>
+        <div style="font-size:12px;font-weight:bold;color:#334155;">PUSAT ADMISI DAN PROMOSI</div>
+        <hr style="border:none;border-top:2px solid #b8862d;width:240px;margin:16px auto;">
+        <div style="font-size:30px;font-weight:bold;letter-spacing:3px;color:#042417;">SERTIFIKAT PENGHARGAAN</div>
+        <p style="font-size:13px;margin:10px 0 6px;">Diberikan dengan hormat kepada:</p>
+        <div style="font-size:26px;font-weight:bold;color:#065232;margin:6px 0;">${escapeHtml(d.nama_lengkap)}</div>
+        <div style="font-size:13px;color:#475569;margin-bottom:14px;">NIM: ${escapeHtml(d.nim || '-')} &bull; ${escapeHtml(d.prodi || '-')} &bull; <b>${escapeHtml(d.gelar || 'Duta Kampus')}</b></div>
+        <p style="font-size:13px;max-width:680px;margin:0 auto 18px;line-height:1.6;">Atas dedikasi, keaktifan, dan kontribusi aktif dalam melaksanakan tugas promosi Penerimaan Mahasiswa Baru (PMB), layanan informasi pengunjung, serta pendampingan kegiatan Pusat Admisi dan Promosi (${hadirCount} Presensi Hadir &amp; ${lapCount} Laporan Aktivitas).</p>
+        ${buildPrintSignatureHtml ? buildPrintSignatureHtml() : ''}
+      </div>
+      <script>window.onload=()=>window.print();</script>
+      </body></html>`);
     w.document.close();
   }
 };

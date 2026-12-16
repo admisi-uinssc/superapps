@@ -205,6 +205,22 @@ window.AdmisiModules.konten = {
       window.AdmisiApp.toast(res.message, 'error');
       return;
     }
+    if ((data.status === 'Tayang' || data.status === 'Selesai') && data.link_hasil && /^https?:\/\//i.test(data.link_hasil.trim())) {
+      const db = window.AdmisiStore.getDB();
+      const targetUrl = data.link_hasil.trim();
+      const exists = (db.rekap_link_promosi || []).some((l) => (l.url || '').trim() === targetUrl);
+      if (!exists && typeof window.AdmisiStore.addLinkPromosi === 'function') {
+        window.AdmisiStore.addLinkPromosi({
+          tanggal: data.tanggal_tayang || new Date().toISOString().slice(0, 10),
+          judul: data.judul || 'Konten Promosi',
+          platform: data.platform || 'Instagram',
+          url: targetUrl,
+          pic: data.pic || 'Tim Konten',
+          kategori: 'Konten Medsos'
+        });
+        window.AdmisiApp.toast('Konten tayang & link otomatis diarsipkan ke Rekap Link Promosi!', 'success');
+      }
+    }
     window.AdmisiApp.closeModal();
     window.AdmisiApp.toast('Jadwal konten disimpan!', 'success');
     this.render();

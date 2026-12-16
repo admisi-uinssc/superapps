@@ -749,6 +749,9 @@ window.AdmisiModules.keuangan = {
                           <button onclick="AdmisiModules.keuangan.openKegiatanDetailModal('${k.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer">
                             <i class="fa-regular fa-eye mr-1"></i>Detail
                           </button>
+                          <button onclick="AdmisiModules.keuangan.printLpjDetail('${k.id}')" class="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer" title="Cetak Rincian LPJ Kegiatan">
+                            <i class="fa-solid fa-print mr-1"></i>Cetak LPJ
+                          </button>
                           ${roleCfg.canEdit ? `
                             <button onclick="AdmisiModules.keuangan.openEditKegiatanModal('${k.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold cursor-pointer" title="Edit Kegiatan &amp; RAB">
                               <i class="fa-solid fa-pen-to-square mr-1"></i>Edit
@@ -1669,5 +1672,85 @@ window.AdmisiModules.keuangan = {
       colWidths: [5, 11, 32, 16, 12, 20, 22, 24, 15, 15, 15, 18]
     });
     window.AdmisiApp.toast('File Laporan_Realisasi_Anggaran_RKKL.xlsx (berborder rapi) berhasil diunduh.', 'success');
+  },
+
+  printLpjDetail(id) {
+    const db = window.AdmisiStore.getDB();
+    const k = (db.kegiatan_rab || []).find((x) => x.id === id);
+    if (!k) return;
+    const { escapeHtml, formatRupiah, formatDateID, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const rkkl = (db.master_rkkl || []).find((r) => r.id === k.rkkl_id);
+    const rab = Number(k.nominal_rab) || 0;
+    const real = Number(k.nominal_realisasi) || 0;
+    const varians = rab - real;
+    const items = Array.isArray(k.rincian_rab) && k.rincian_rab.length
+      ? k.rincian_rab
+      : [{ uraian: k.nama_kegiatan, qty: 1, satuan: 'Paket', harga: rab, realisasi: real }];
+    const rowsHtml = items.map((it, idx) => {
+      const qty = Number(it.qty || it.volume || 1);
+      const harga = Number(it.harga || it.harga_satuan || 0);
+      const subRab = Number(it.jumlah || (qty * harga)) || rab;
+      const subReal = it.realisasi !== undefined ? Number(it.realisasi) : Math.round((subRab / (rab || 1)) * real);
+      return `<tr>
+        <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:center;">${idx + 1}</td>
+        <td style="padding:6px 8px;border:1px solid #cbd5e1;">${escapeHtml(it.uraian || it.nama_item || '-')}</td>
+        <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:center;">${qty} ${escapeHtml(it.satuan || '')}</td>
+        <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;">${formatRupiah(subRab)}</td>
+        <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;">${formatRupiah(subReal)}</td>
+      </tr>`;
+    }).join('');
+    const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rincian LPJ - ${escapeHtml(k.nama_kegiatan)}</title>
+      <style>body{font-family:Arial,sans-serif;font-size:12px;color:#0f172a;margin:28px;} table{width:100%;border-collapse:collapse;} @media print{.no-print{display:none;}}</style>
+      </head><body>
+      <div style="text-align:center;border-bottom:3px double #0f172a;padding-bottom:10px;margin-bottom:16px;">
+        <div style="font-size:13px;font-weight:700;text-transform:uppercase;">Kementerian Agama Republik Indonesia</div>
+        <div style="font-size:15px;font-weight:800;">UIN SIBER SYEKH NURJATI CIREBON</div>
+        <div style="font-size:12px;font-weight:700;">PUSAT ADMISI DAN PROMOSI</div>
+      </div>
+      <h3 style="text-align:center;margin:0 0 14px;text-transform:uppercase;">Rincian Realisasi &amp; Pertanggungjawaban (LPJ) Kegiatan</h3>
+      <table style="margin-bottom:14px;font-size:12px;">
+        <tr><td style="width:170px;padding:3px 0;">Nomor Pengajuan</td><td>: ${escapeHtml(k.nomor_pengajuan || '-')}</td></tr>
+        <tr><td style="padding:3px 0;">Nama Kegiatan</td><td>: <b>${escapeHtml(k.nama_kegiatan || '-')}</b></td></tr>
+        <tr><td style="padding:3px 0;">Akun RKKL</td><td>: ${rkkl ? `${escapeHtml(rkkl.kode_akun)} - ${escapeHtml(rkkl.nama_akun)}` : '-'}</td></tr>
+        <tr><td style="padding:3px 0;">Tanggal Pelaksanaan</td><td>: ${formatDateID(k.tanggal_pelaksanaan)}</td></tr>
+        <tr><td style="padding:3px 0;">PIC / Pelaksana</td><td>: ${escapeHtml(k.pic || '-')}</td></tr>
+        <tr><td style="padding:3px 0;">No. Kuitansi / Berkas LPJ</td><td>: ${escapeHtml(k.nomor_kuitansi_lpj || '-')} ${k.berkas_lpj_nama ? `(${escapeHtml(k.berkas_lpj_nama)})` : ''}</td></tr>
+      </table>
+      <table>
+        <thead>
+          <tr style="background:#f1f5f9;">
+            <th style="padding:7px 8px;border:1px solid #cbd5e1;width:36px;">No</th>
+            <th style="padding:7px 8px;border:1px solid #cbd5e1;text-align:left;">Uraian Belanja / Item</th>
+            <th style="padding:7px 8px;border:1px solid #cbd5e1;width:90px;">Volume</th>
+            <th style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;width:130px;">Anggaran (RAB)</th>
+            <th style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;width:130px;">Realisasi (LPJ)</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot>
+          <tr style="font-weight:700;background:#f8fafc;">
+            <td colspan="3" style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;">TOTAL</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;">${formatRupiah(rab)}</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;">${formatRupiah(real)}</td>
+          </tr>
+          <tr style="font-weight:700;">
+            <td colspan="4" style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;">Sisa / Varians Anggaran</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;">${formatRupiah(varians)}</td>
+          </tr>
+        </tfoot>
+      </table>
+      ${buildPrintSignatureHtml ? buildPrintSignatureHtml() : ''}
+      <div class="no-print" style="margin-top:20px;text-align:center;">
+        <button onclick="window.print()" style="padding:8px 18px;background:#059669;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">Cetak Dokumen LPJ</button>
+      </div>
+      </body></html>`;
+    const w = window.open('', '_blank', 'width=900,height=700');
+    if (w) {
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+      w.focus();
+      setTimeout(() => w.print(), 300);
+    }
   }
 };

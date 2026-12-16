@@ -2,6 +2,7 @@ window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.audit = {
   filterModule: 'Semua',
+  filterActor: 'Semua',
   searchQuery: '',
 
   setFilter(key, val) {
@@ -25,14 +26,16 @@ window.AdmisiModules.audit = {
     const { escapeHtml } = window.AdmisiUtils;
 
     const modules = ['Semua', ...Array.from(new Set(logs.map((l) => l.module || 'sistem')))];
+    const actors = ['Semua', ...Array.from(new Set(logs.map((l) => l.actor || 'Sistem')))];
     const q = this.searchQuery.toLowerCase();
     const filtered = logs.filter((l) => {
       const matchMod = this.filterModule === 'Semua' || (l.module || 'sistem') === this.filterModule;
+      const matchActor = this.filterActor === 'Semua' || (l.actor || 'Sistem') === this.filterActor;
       const matchQ = !q ||
         (l.actor || '').toLowerCase().includes(q) ||
         (l.action || '').toLowerCase().includes(q) ||
         (l.detail || '').toLowerCase().includes(q);
-      return matchMod && matchQ;
+      return matchMod && matchActor && matchQ;
     });
 
     const html = `
@@ -47,6 +50,9 @@ window.AdmisiModules.audit = {
               <input type="text" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.audit.setFilter('searchQuery', this.value)" placeholder="Cari aktor / aksi / detail..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               <select onchange="AdmisiModules.audit.setFilter('filterModule', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
                 ${modules.map((m) => `<option value="${escapeHtml(m)}" ${this.filterModule === m ? 'selected' : ''}>Modul: ${escapeHtml(m)}</option>`).join('')}
+              </select>
+              <select onchange="AdmisiModules.audit.setFilter('filterActor', this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+                ${actors.map((a) => `<option value="${escapeHtml(a)}" ${this.filterActor === a ? 'selected' : ''}>User: ${escapeHtml(a)}</option>`).join('')}
               </select>
               <button onclick="AdmisiModules.audit.exportCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-file-csv mr-1"></i>Ekspor CSV

@@ -114,6 +114,9 @@ window.AdmisiModules.rekapwa = {
               <button type="button" onclick="AdmisiModules.rekapwa.shareBatch()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
                 <i class="fa-brands fa-whatsapp mr-1.5 text-sm"></i>Share ke ${selectedList.length} Nomor WA Terpilih
               </button>
+              <button type="button" onclick="AdmisiModules.rekapwa.sendViaFonnte()" class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                <i class="fa-solid fa-paper-plane mr-1.5"></i>Kirim Massal Otomatis (WA Gateway Fonnte)
+              </button>
               <div class="grid grid-cols-2 gap-2">
                 <button type="button" onclick="AdmisiModules.rekapwa.copyNumbers()" class="py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
                   <i class="fa-regular fa-copy mr-1"></i>Salin Daftar Nomor
@@ -271,6 +274,52 @@ window.AdmisiModules.rekapwa = {
       this.sentSessionIds[v.id] = true;
     });
     window.AdmisiApp.toast(`Membuka WhatsApp untuk ${targets.length} penerima.`, 'success');
+    this.render();
+  },
+
+  async sendViaFonnte() {
+    const filtered = this.getFilteredList();
+    const targets = filtered.filter((v) => this.selectedIds && this.selectedIds[v.id]);
+    if (targets.length === 0) {
+      window.AdmisiApp.toast('Pilih minimal 1 nomor WA terlebih dahulu.', 'error');
+      return;
+    }
+    let token = '';
+    try {
+      const cfg = JSON.parse(localStorage.getItem('admisi_duta_wa_auto_cfg') || 'null');
+      token = (cfg && cfg.token) ? cfg.token.trim() : '';
+    } catch (_) {}
+    if (!token) {
+      token = (prompt('Masukkan Token API Fonnte Anda (tersimpan di Duta Kampus / browser ini):') || '').trim();
+      if (!token) return;
+    }
+    if (!confirm(`Kirim pesan broadcast otomatis ke ${targets.length} nomor WA via Fonnte Gateway?`)) return;
+
+    let okCount = 0;
+    let failCount = 0;
+    window.AdmisiApp.toast(`Mengirim ${targets.length} pesan via Fonnte...`, 'info');
+    for (const v of targets) {
+      try {
+        const fd = new FormData();
+        fd.append('target', v.wa_normalized);
+        fd.append('message', this.buildMessageFor(v));
+        const res = await fetch('https://api.fonnte.com/send', {
+          method: 'POST',
+          headers: { Authorization: token },
+          body: fd
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.status !== false) {
+          okCount += 1;
+          this.sentSessionIds[v.id] = true;
+        } else {
+          failCount += 1;
+        }
+      } catch (_) {
+        failCount += 1;
+      }
+    }
+    window.AdmisiApp.toast(`Broadcast Fonnte selesai: ${okCount} terkirim, ${failCount} gagal.`, okCount > 0 ? 'success' : 'error');
     this.render();
   },
 

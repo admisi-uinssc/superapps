@@ -2,6 +2,8 @@ window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.kunjungan = {
   preselectedSuratId: '',
+  filterStatus: 'Semua',
+  searchQuery: '',
 
   scheduleFromSuratMasuk(smId) {
     this.preselectedSuratId = smId;
@@ -117,9 +119,17 @@ window.AdmisiModules.kunjungan = {
           </div>
 
           <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div>
-              <h3 class="text-sm font-bold text-slate-900">Jadwal Kunjungan Sekolah (Campus Tour / Edu-Visit)</h3>
-              <p class="text-xs text-slate-500">Catat kunjungan sekolah ke Gedung Siber UINSSC beserta ruangan &amp; Duta pendamping.</p>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Jadwal Kunjungan Sekolah (Campus Tour / Edu-Visit)</h3>
+                <p class="text-xs text-slate-500">Catat kunjungan sekolah ke Gedung Siber UINSSC beserta ruangan &amp; Duta pendamping.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="text" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.kunjungan.searchQuery=this.value;AdmisiModules.kunjungan.render()" placeholder="Cari sekolah / kota / pendamping..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <select onchange="AdmisiModules.kunjungan.filterStatus=this.value;AdmisiModules.kunjungan.render()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white">
+                  ${['Semua', 'Menunggu', 'Dikonfirmasi', 'Selesai'].map((st) => `<option value="${st}" ${this.filterStatus === st ? 'selected' : ''}>${st === 'Semua' ? 'Semua Status' : st}</option>`).join('')}
+                </select>
+              </div>
             </div>
 
           <div class="overflow-x-auto">
@@ -135,33 +145,42 @@ window.AdmisiModules.kunjungan = {
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${list.length === 0 ? '<tr><td colspan="6" class="py-10 text-center text-slate-400">Belum ada jadwal kunjungan sekolah.</td></tr>' : list.map((k) => {
-                  const wa = this.waConfirmUrl(k.kontak_pic, k.nama_sekolah, k.tanggal, k.jam);
-                  return `
-                    <tr class="hover:bg-slate-50/70">
-                      <td class="py-3 pr-3 whitespace-nowrap">
-                        <div class="font-bold text-slate-800">${escapeHtml(k.tanggal)}</div>
-                        <div class="text-[11px] text-slate-500">${escapeHtml(k.jam || '09:00')} WIB</div>
-                      </td>
-                      <td class="py-3 pr-3">
-                        <div class="font-bold text-slate-900">${escapeHtml(k.nama_sekolah)} (${escapeHtml(k.kota || '-')})</div>
-                        <div class="text-[11px] text-slate-500">${Number(k.jumlah_peserta) || 0} peserta &bull; ${escapeHtml(k.catatan || '')}</div>
-                      </td>
-                      <td class="py-3 pr-3">
-                        <div class="font-semibold text-slate-800">${escapeHtml(k.ruang_penerimaan || '-')}</div>
-                        <div class="text-[11px] text-slate-500">Pendamping: ${escapeHtml(k.pendamping || '-')}</div>
-                      </td>
-                      <td class="py-3 pr-3">
-                        ${wa ? `<a href="${wa}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold"><i class="fa-brands fa-whatsapp"></i>${escapeHtml(k.kontak_pic)}</a>` : escapeHtml(k.kontak_pic || '-')}
-                      </td>
-                      <td class="py-3 pr-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${badge(k.status)}">${escapeHtml(k.status)}</span></td>
-                      <td class="py-3 text-right whitespace-nowrap">
-                        ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.kunjungan.openModal('${k.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
-                        ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.kunjungan.remove('${k.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : ''}
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
+                ${(() => {
+                  const q = (this.searchQuery || '').toLowerCase().trim();
+                  const filtered = list.filter((k) => {
+                    const matchSt = this.filterStatus === 'Semua' || k.status === this.filterStatus;
+                    const matchQ = !q || (k.nama_sekolah || '').toLowerCase().includes(q) || (k.kota || '').toLowerCase().includes(q) || (k.pendamping || '').toLowerCase().includes(q);
+                    return matchSt && matchQ;
+                  });
+                  return filtered.length === 0 ? '<tr><td colspan="6" class="py-10 text-center text-slate-400">Belum ada jadwal kunjungan sekolah yang sesuai.</td></tr>' : filtered.map((k) => {
+                    const wa = this.waConfirmUrl(k.kontak_pic, k.nama_sekolah, k.tanggal, k.jam);
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-3 pr-3 whitespace-nowrap">
+                          <div class="font-bold text-slate-800">${escapeHtml(k.tanggal)}</div>
+                          <div class="text-[11px] text-slate-500">${escapeHtml(k.jam || '09:00')} WIB</div>
+                        </td>
+                        <td class="py-3 pr-3">
+                          <div class="font-bold text-slate-900">${escapeHtml(k.nama_sekolah)} (${escapeHtml(k.kota || '-')})</div>
+                          <div class="text-[11px] text-slate-500">${Number(k.jumlah_peserta) || 0} peserta &bull; ${escapeHtml(k.catatan || '')}</div>
+                        </td>
+                        <td class="py-3 pr-3">
+                          <div class="font-semibold text-slate-800">${escapeHtml(k.ruang_penerimaan || '-')}</div>
+                          <div class="text-[11px] text-slate-500">Pendamping: ${escapeHtml(k.pendamping || '-')}</div>
+                        </td>
+                        <td class="py-3 pr-3">
+                          ${wa ? `<a href="${wa}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold"><i class="fa-brands fa-whatsapp"></i>${escapeHtml(k.kontak_pic)}</a>` : escapeHtml(k.kontak_pic || '-')}
+                        </td>
+                        <td class="py-3 pr-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${badge(k.status)}">${escapeHtml(k.status)}</span></td>
+                        <td class="py-3 text-right whitespace-nowrap">
+                          <button type="button" onclick="AdmisiModules.kunjungan.printRundown('${k.id}')" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 font-bold mr-1 cursor-pointer" title="Cetak Rundown Penerimaan Tamu"><i class="fa-solid fa-print"></i></button>
+                          ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.kunjungan.openModal('${k.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                          ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.kunjungan.remove('${k.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('');
+                })()}
               </tbody>
             </table>
           </div>
@@ -291,5 +310,45 @@ window.AdmisiModules.kunjungan = {
     }
     window.AdmisiApp.toast('Jadwal kunjungan dihapus.', 'success');
     this.render();
+  },
+
+  printRundown(id) {
+    const k = (window.AdmisiStore.getDB().kunjungan_sekolah || []).find((x) => x.id === id);
+    if (!k) return;
+    const { escapeHtml, formatDateID, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const jamMulai = k.jam || '09:00';
+    const w = window.open('', '_blank', 'width=880,height=720');
+    if (!w) return;
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rundown Kunjungan - ${escapeHtml(k.nama_sekolah)}</title>
+      <style>body{font-family:Arial,sans-serif;font-size:12px;color:#0f172a;margin:28px;} table{width:100%;border-collapse:collapse;margin-top:12px;} th,td{border:1px solid #cbd5e1;padding:7px 9px;} th{background:#f1f5f9;}</style>
+      </head><body>
+      <div style="text-align:center;border-bottom:3px double #0f172a;padding-bottom:8px;margin-bottom:14px;">
+        <div style="font-size:12px;font-weight:700;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+        <div style="font-size:15px;font-weight:800;">UIN SIBER SYEKH NURJATI CIREBON</div>
+        <div style="font-size:11px;font-weight:700;">PUSAT ADMISI DAN PROMOSI</div>
+      </div>
+      <h3 style="text-align:center;margin:0 0 12px;">RUNDOWN &amp; JADWAL PENERIMAAN KUNJUNGAN SEKOLAH (EDU-VISIT)</h3>
+      <table style="border:none;margin-bottom:14px;">
+        <tr><td style="border:none;width:160px;padding:3px 0;">Sekolah Asal</td><td style="border:none;">: <b>${escapeHtml(k.nama_sekolah)}</b> (${escapeHtml(k.kota || '-')})</td></tr>
+        <tr><td style="border:none;padding:3px 0;">Hari / Tanggal</td><td style="border:none;">: ${formatDateID(k.tanggal)} • Pukul ${escapeHtml(jamMulai)} WIB</td></tr>
+        <tr><td style="border:none;padding:3px 0;">Jumlah Peserta</td><td style="border:none;">: ${Number(k.jumlah_peserta) || 0} Siswa &amp; Guru Pendamping</td></tr>
+        <tr><td style="border:none;padding:3px 0;">Ruang Penerimaan</td><td style="border:none;">: ${escapeHtml(k.ruang_penerimaan || 'Auditorium Gedung Siber')}</td></tr>
+        <tr><td style="border:none;padding:3px 0;">PIC / Duta Pendamping</td><td style="border:none;">: ${escapeHtml(k.pendamping || 'Tim Admisi & Duta Kampus')}</td></tr>
+      </table>
+      <table>
+        <thead><tr><th style="width:110px;">Waktu (WIB)</th><th>Susunan Acara / Kegiatan</th><th style="width:170px;">Penanggung Jawab</th></tr></thead>
+        <tbody>
+          <tr><td style="text-align:center;">${escapeHtml(jamMulai)} - +15 mnt</td><td>Penyambutan Tamu, Registrasi QR Buku Tamu &amp; Pengarahan ke Ruangan</td><td>Duta Kampus</td></tr>
+          <tr><td style="text-align:center;">+15 - +30 mnt</td><td>Pembukaan, Sambutan Perwakilan Sekolah &amp; Kepala Pusat Admisi</td><td>MC / Kepala Pusat</td></tr>
+          <tr><td style="text-align:center;">+30 - +60 mnt</td><td>Sosialisasi Profil UINSSC, Fakultas, Jalur PMB 2027 &amp; Beasiswa</td><td>Tim Pusat Admisi</td></tr>
+          <tr><td style="text-align:center;">+60 - +80 mnt</td><td>Sesi Tanya Jawab Interaktif &amp; Pembagian Media Kit Promosi</td><td>Tim Admisi &amp; Duta</td></tr>
+          <tr><td style="text-align:center;">+80 - +105 mnt</td><td>Campus Tour Gedung Siber, Foto Bersama &amp; Pengisian Survey Kepuasan</td><td>Duta Pendamping</td></tr>
+        </tbody>
+      </table>
+      ${buildPrintSignatureHtml ? buildPrintSignatureHtml() : ''}
+      <script>window.onload=()=>window.print();</script>
+      </body></html>`);
+    w.document.close();
   }
 };

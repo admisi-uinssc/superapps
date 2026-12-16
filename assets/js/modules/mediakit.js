@@ -74,6 +74,7 @@ window.AdmisiModules.mediakit = {
                   <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 text-xs">
                     ${m.teks_caption ? `<button type="button" onclick="AdmisiModules.mediakit.copyCaption('${m.id}')" class="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold cursor-pointer"><i class="fa-regular fa-copy mr-1"></i>Salin Teks</button>` : ''}
                     ${m.tautan_drive ? `<a href="${escapeHtml(m.tautan_drive)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-center"><i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>Buka Link</a>` : ''}
+                    ${m.tautan_drive ? `<button type="button" onclick="AdmisiModules.mediakit.openQrModal('${m.id}')" class="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold cursor-pointer" title="Generate QR Code Siap Cetak"><i class="fa-solid fa-qrcode mr-1"></i>QR Code</button>` : ''}
                     ${m.berkas_data ? `<a href="${m.berkas_data}" download="${escapeHtml(m.berkas_nama || 'materi-admisi')}" class="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-center"><i class="fa-solid fa-download mr-1"></i>Unduh</a>` : ''}
                   </div>
                 </div>
@@ -90,6 +91,52 @@ window.AdmisiModules.mediakit = {
     if (!item || !item.teks_caption) return;
     navigator.clipboard?.writeText(item.teks_caption);
     window.AdmisiApp.toast('Teks / caption disalin ke clipboard!', 'success');
+  },
+
+  openQrModal(id) {
+    const item = (window.AdmisiStore.getDB().media_kit || []).find((m) => m.id === id);
+    if (!item || !item.tautan_drive) return;
+    const { escapeHtml } = window.AdmisiUtils;
+    window.AdmisiApp.openModal(
+      'QR Code Media Kit Siap Cetak',
+      `
+      <div class="text-center space-y-4 py-2">
+        <div class="text-sm font-extrabold text-slate-900">${escapeHtml(item.judul)}</div>
+        <div class="text-[11px] text-slate-500 break-all">${escapeHtml(item.tautan_drive)}</div>
+        <div id="mediakit-qr-box" class="inline-flex p-4 bg-white rounded-2xl border-2 border-emerald-700 shadow-sm mx-auto"></div>
+        <div class="flex flex-wrap justify-center gap-2 pt-2">
+          <button type="button" onclick="AdmisiModules.mediakit.downloadQr('${escapeHtml(item.judul)}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+            <i class="fa-solid fa-download mr-1.5"></i>Unduh Gambar QR (PNG)
+          </button>
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold cursor-pointer">Tutup</button>
+        </div>
+      </div>
+      `
+    );
+    setTimeout(() => {
+      const box = document.getElementById('mediakit-qr-box');
+      if (box && typeof window.QRCode !== 'undefined') {
+        box.innerHTML = '';
+        new window.QRCode(box, { text: item.tautan_drive, width: 200, height: 200, colorDark: '#065232', colorLight: '#ffffff' });
+      } else if (box) {
+        box.innerHTML = '<div class="text-xs text-rose-600">Library QRCode belum termuat.</div>';
+      }
+    }, 60);
+  },
+
+  downloadQr(title) {
+    const box = document.getElementById('mediakit-qr-box');
+    const canvas = box?.querySelector('canvas');
+    const img = box?.querySelector('img');
+    const dataUrl = canvas ? canvas.toDataURL('image/png') : img?.src;
+    if (!dataUrl) {
+      window.AdmisiApp.toast('QR Code belum siap diunduh.', 'warning');
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `QR_${String(title || 'MediaKit').replace(/[^a-z0-9]+/gi, '_')}.png`;
+    a.click();
   },
 
   openModal(id = '') {

@@ -86,6 +86,9 @@ window.AdmisiModules.pmb = {
             ` : ''}
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <button onclick="AdmisiModules.pmb.printPmbReport(AdmisiModules.pmb.selectedYear)" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-print mr-1.5"></i>Cetak Laporan Resmi
+            </button>
             <button onclick="AdmisiModules.pmb.downloadExcelTemplate()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-excel text-emerald-600 mr-1.5"></i>Template Excel
             </button>
@@ -214,6 +217,9 @@ window.AdmisiModules.pmb = {
             <div class="text-xl font-extrabold text-slate-900 mt-1">${formatNumber(sumBayar)}</div>
           </div>
         </div>
+
+        <!-- Ringkasan per Fakultas & Rasio Lulus vs Daftar Ulang (%) -->
+        ${this.renderFakultasSummaryCard(filtered, year)}
 
         <!-- Toolbar -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3 print:hidden">
@@ -1266,6 +1272,155 @@ window.AdmisiModules.pmb = {
       </body>
       </html>
     `);
+    w.document.close();
+  },
+
+  getFakultasLabel(row) {
+    if (row.fakultas) return row.fakultas;
+    const nama = String(row.nama_prodi || '').toLowerCase();
+    if (nama.includes('pascasarjana') || nama.includes('s2') || nama.includes('s3') || nama.includes('magister') || nama.includes('doktor')) return 'Pascasarjana';
+    if (nama.includes('pjj')) return 'Program PJJ';
+    if (nama.includes('ekonomi') || nama.includes('perbankan') || nama.includes('akuntansi') || nama.includes('manajemen')) return 'FEBI';
+    if (nama.includes('hukum') || nama.includes('syariah') || nama.includes('falak') || nama.includes('pidana')) return 'FAS / Syariah';
+    if (nama.includes('komunikasi') || nama.includes('dakwah') || nama.includes('bimbingan') || nama.includes('jurnalistik')) return 'FDK / Dakwah';
+    if (nama.includes('ilmu al-qur') || nama.includes('tafsir') || nama.includes('hadis') || nama.includes('aqidah') || nama.includes('tasawuf') || nama.includes('sejarah') || nama.includes('sastra')) return 'FUA / Adab';
+    return 'FITK / Tarbiyah & Sains';
+  },
+
+  getFakultasBreakdown(rows) {
+    const map = {};
+    (rows || []).forEach((r) => {
+      const fak = this.getFakultasLabel(r);
+      if (!map[fak]) map[fak] = { fakultas: fak, prodiCount: 0, kuota: 0, daftar: 0, lulus: 0, regist: 0, bayar: 0 };
+      map[fak].prodiCount += 1;
+      map[fak].kuota += Number(r.kuota_pmb) || 0;
+      map[fak].daftar += this.getTotalDaftar(r);
+      map[fak].lulus += this.getTotalLulus(r);
+      map[fak].regist += this.getTotalRegist(r);
+      map[fak].bayar += this.getTotalBayar(r);
+    });
+    return Object.values(map).sort((a, b) => b.daftar - a.daftar);
+  },
+
+  renderFakultasSummaryCard(rows, year) {
+    const groups = this.getFakultasBreakdown(rows);
+    const { formatNumber, escapeHtml } = window.AdmisiUtils;
+    if (!groups.length) return '';
+    return `
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h4 class="text-xs font-extrabold text-slate-900 uppercase tracking-wide">Ringkasan per Fakultas &amp; Rasio Daftar Ulang (PMB ${year})</h4>
+            <p class="text-[11px] text-slate-500">Perbandingan Kuota, Pendaftar, Kelulusan, dan Persentase Lulus vs Daftar Ulang (Registrasi).</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500 bg-slate-50">
+                <th class="py-2 px-3">Fakultas / Unit</th>
+                <th class="py-2 px-3 text-center">Prodi</th>
+                <th class="py-2 px-3 text-right">Kuota</th>
+                <th class="py-2 px-3 text-right">Pendaftar</th>
+                <th class="py-2 px-3 text-right">Lulus</th>
+                <th class="py-2 px-3 text-right">Daftar Ulang</th>
+                <th class="py-2 px-3 text-right">Bayar</th>
+                <th class="py-2 px-3 text-right">Rasio Lulus → Daftar Ulang</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${groups.map((g) => {
+                const ratio = g.lulus > 0 ? ((g.regist / g.lulus) * 100).toFixed(1) : '0.0';
+                return `
+                  <tr class="hover:bg-slate-50">
+                    <td class="py-2 px-3 font-bold text-slate-800">${escapeHtml(g.fakultas)}</td>
+                    <td class="py-2 px-3 text-center text-slate-600">${g.prodiCount}</td>
+                    <td class="py-2 px-3 text-right">${formatNumber(g.kuota)}</td>
+                    <td class="py-2 px-3 text-right font-semibold text-indigo-700">${formatNumber(g.daftar)}</td>
+                    <td class="py-2 px-3 text-right font-semibold text-emerald-700">${formatNumber(g.lulus)}</td>
+                    <td class="py-2 px-3 text-right font-bold text-amber-700">${formatNumber(g.regist)}</td>
+                    <td class="py-2 px-3 text-right font-semibold">${formatNumber(g.bayar)}</td>
+                    <td class="py-2 px-3 text-right">
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${Number(ratio) >= 75 ? 'bg-emerald-50 text-emerald-700' : Number(ratio) >= 50 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}">${ratio}%</span>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  },
+
+  printPmbReport(year) {
+    const rows = this.getYearRows(year);
+    const groups = this.getFakultasBreakdown(rows);
+    const { formatNumber, escapeHtml, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const totK = rows.reduce((s, r) => s + (Number(r.kuota_pmb) || 0), 0);
+    const totD = rows.reduce((s, r) => s + this.getTotalDaftar(r), 0);
+    const totL = rows.reduce((s, r) => s + this.getTotalLulus(r), 0);
+    const totR = rows.reduce((s, r) => s + this.getTotalRegist(r), 0);
+    const totB = rows.reduce((s, r) => s + this.getTotalBayar(r), 0);
+    const totRatio = totL > 0 ? ((totR / totL) * 100).toFixed(1) : '0.0';
+
+    const w = window.open('', '_blank', 'width=960,height=720');
+    if (!w) return;
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Laporan Resmi PMB ${year}</title>
+      <style>body{font-family:Arial,sans-serif;font-size:11px;color:#0f172a;margin:24px;} table{width:100%;border-collapse:collapse;margin-bottom:16px;} th,td{border:1px solid #cbd5e1;padding:5px 7px;} th{background:#f1f5f9;} .num{text-align:right;} .ctr{text-align:center;}</style>
+      </head><body>
+      <div style="text-align:center;border-bottom:3px double #0f172a;padding-bottom:8px;margin-bottom:14px;">
+        <div style="font-size:12px;font-weight:700;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+        <div style="font-size:15px;font-weight:800;">UIN SIBER SYEKH NURJATI CIREBON</div>
+        <div style="font-size:11px;font-weight:700;">PUSAT ADMISI DAN PROMOSI</div>
+      </div>
+      <h3 style="text-align:center;margin:0 0 12px;">LAPORAN REKAPITULASI PENERIMAAN MAHASISWA BARU (PMB) TAHUN ${year}</h3>
+      <h4>A. Ringkasan per Fakultas &amp; Rasio Daftar Ulang</h4>
+      <table>
+        <thead><tr><th>No</th><th style="text-align:left;">Fakultas / Unit</th><th>Prodi</th><th>Kuota</th><th>Pendaftar</th><th>Lulus</th><th>Daftar Ulang</th><th>Bayar</th><th>Rasio (%)</th></tr></thead>
+        <tbody>
+          ${groups.map((g, idx) => `<tr>
+            <td class="ctr">${idx + 1}</td>
+            <td><b>${escapeHtml(g.fakultas)}</b></td>
+            <td class="ctr">${g.prodiCount}</td>
+            <td class="num">${formatNumber(g.kuota)}</td>
+            <td class="num">${formatNumber(g.daftar)}</td>
+            <td class="num">${formatNumber(g.lulus)}</td>
+            <td class="num">${formatNumber(g.regist)}</td>
+            <td class="num">${formatNumber(g.bayar)}</td>
+            <td class="num"><b>${g.lulus > 0 ? ((g.regist / g.lulus) * 100).toFixed(1) : '0.0'}%</b></td>
+          </tr>`).join('')}
+        </tbody>
+        <tfoot><tr style="font-weight:700;background:#f8fafc;">
+          <td colspan="3" style="text-align:right;">TOTAL KESELURUHAN</td>
+          <td class="num">${formatNumber(totK)}</td><td class="num">${formatNumber(totD)}</td><td class="num">${formatNumber(totL)}</td><td class="num">${formatNumber(totR)}</td><td class="num">${formatNumber(totB)}</td><td class="num">${totRatio}%</td>
+        </tr></tfoot>
+      </table>
+      <h4>B. Rincian per Program Studi</h4>
+      <table>
+        <thead><tr><th>No</th><th>ID</th><th style="text-align:left;">Program Studi</th><th>Kuota</th><th>Pendaftar</th><th>Lulus</th><th>Daftar Ulang</th><th>Bayar</th><th>Rasio (%)</th></tr></thead>
+        <tbody>
+          ${rows.map((r, i) => {
+            const l = this.getTotalLulus(r);
+            const reg = this.getTotalRegist(r);
+            return `<tr>
+              <td class="ctr">${i + 1}</td>
+              <td class="ctr">${escapeHtml(r.id_prodi)}</td>
+              <td>${escapeHtml(r.nama_prodi)}</td>
+              <td class="num">${formatNumber(r.kuota_pmb)}</td>
+              <td class="num">${formatNumber(this.getTotalDaftar(r))}</td>
+              <td class="num">${formatNumber(l)}</td>
+              <td class="num">${formatNumber(reg)}</td>
+              <td class="num">${formatNumber(this.getTotalBayar(r))}</td>
+              <td class="num">${l > 0 ? ((reg / l) * 100).toFixed(1) : '0.0'}%</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+      ${buildPrintSignatureHtml ? buildPrintSignatureHtml() : ''}
+      <script>window.onload = () => { window.print(); };</script>
+      </body></html>`);
     w.document.close();
   }
 };

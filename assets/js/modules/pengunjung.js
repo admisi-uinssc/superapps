@@ -5,6 +5,8 @@ window.AdmisiModules.pengunjung = {
   activeTab: 'tamu', // 'tamu' | 'survey'
   dateFrom: '',
   dateTo: '',
+  surveyRatingFilter: 'Semua', // 'Semua' | 'high' (>=4) | 'low' (<=3)
+  surveySearch: '',
 
   setTab(tab) {
     this.activeTab = tab;
@@ -708,10 +710,22 @@ window.AdmisiModules.pengunjung = {
   },
 
   renderSurveyTab() {
-    const surveys = window.AdmisiStore.getDB().survey_kepuasan || [];
-    const total = surveys.length;
-    const avgAdmin = total ? (surveys.reduce((s, r) => s + (Number(r.layanan_petugas) || 0), 0) / total).toFixed(2) : '0.00';
-    const avgPmb = total ? (surveys.reduce((s, r) => s + (Number(r.kemudahan_info_pmb) || 0), 0) / total).toFixed(2) : '0.00';
+    const allSurveys = window.AdmisiStore.getDB().survey_kepuasan || [];
+    const q = (this.surveySearch || '').toLowerCase().trim();
+    const surveys = allSurveys.filter((s) => {
+      const avg = ((Number(s.layanan_petugas) || 0) + (Number(s.kemudahan_info_pmb) || 0)) / 2;
+      const matchRating = this.surveyRatingFilter === 'Semua'
+        || (this.surveyRatingFilter === 'high' && avg >= 4)
+        || (this.surveyRatingFilter === 'low' && avg <= 3);
+      const matchQ = !q
+        || (s.nama_responden || '').toLowerCase().includes(q)
+        || (s.petugas_layanan || '').toLowerCase().includes(q)
+        || (s.saran || '').toLowerCase().includes(q);
+      return matchRating && matchQ;
+    });
+    const total = allSurveys.length;
+    const avgAdmin = total ? (allSurveys.reduce((s, r) => s + (Number(r.layanan_petugas) || 0), 0) / total).toFixed(2) : '0.00';
+    const avgPmb = total ? (allSurveys.reduce((s, r) => s + (Number(r.kemudahan_info_pmb) || 0), 0) / total).toFixed(2) : '0.00';
     const isSuper = window.AdmisiStore.isSuperAdmin();
     const { escapeHtml } = window.AdmisiUtils;
     const stars = (n) => Array.from({ length: 5 }, (_, i) => `<i class="fa-solid fa-star ${i < Number(n) ? 'text-amber-400' : 'text-slate-200'}"></i>`).join('');
@@ -739,7 +753,13 @@ window.AdmisiModules.pengunjung = {
               <h3 class="text-sm font-bold text-slate-900">Rekap Survey Kepuasan Layanan Pengunjung</h3>
               <p class="text-xs text-slate-500">Diisi oleh pengunjung setelah mendapatkan layanan di Pusat Admisi &amp; Promosi.</p>
             </div>
-            <div class="flex items-center gap-2 print:hidden">
+            <div class="flex flex-wrap items-center gap-2 print:hidden">
+              <input type="text" value="${escapeHtml(this.surveySearch)}" oninput="AdmisiModules.pengunjung.surveySearch=this.value;AdmisiModules.pengunjung.render()" placeholder="Cari responden / petugas / saran..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <select onchange="AdmisiModules.pengunjung.surveyRatingFilter=this.value;AdmisiModules.pengunjung.render()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+                <option value="Semua" ${this.surveyRatingFilter === 'Semua' ? 'selected' : ''}>Semua Rating</option>
+                <option value="high" ${this.surveyRatingFilter === 'high' ? 'selected' : ''}>Puas (≥ 4 ★)</option>
+                <option value="low" ${this.surveyRatingFilter === 'low' ? 'selected' : ''}>Perlu Evaluasi (≤ 3 ★)</option>
+              </select>
               <button type="button" onclick="AdmisiModules.pengunjung.openSurveyQrModal()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-qrcode mr-1.5"></i>QR &amp; Cetak Poster Survey
               </button>

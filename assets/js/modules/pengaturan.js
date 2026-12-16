@@ -293,6 +293,18 @@ window.AdmisiModules.pengaturan = {
               <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-600">
                 Terakhir: <strong>${s.last_gdrive_backup_at ? new Date(s.last_gdrive_backup_at).toLocaleString('id-ID') : 'Belum pernah'}</strong>
               </span>
+              ${(() => {
+                const hasUrl = !!(s.gdrive_webhook_url || '').trim();
+                const lastMs = s.last_gdrive_backup_at ? new Date(s.last_gdrive_backup_at).getTime() : 0;
+                const daysAgo = lastMs ? Math.floor((Date.now() - lastMs) / 86400000) : 999;
+                if (!hasUrl) {
+                  return '<span class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>URL Apps Script belum diisi</span>';
+                }
+                if (!lastMs || daysAgo >= 7) {
+                  return '<span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold"><i class="fa-solid fa-bell mr-1"></i>Perlu Backup Segera</span>';
+                }
+                return '<span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Backup Terjaga</span>';
+              })()}
             </div>
           </div>
         </div>

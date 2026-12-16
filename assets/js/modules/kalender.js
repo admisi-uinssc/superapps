@@ -61,6 +61,32 @@ window.AdmisiModules.kalender = {
       });
     });
 
+    (db.kunjungan_sekolah || []).forEach((k) => {
+      events.push({
+        id: k.id,
+        source: 'kunjungan',
+        date: k.tanggal,
+        title: `[Kunjungan] ${k.nama_sekolah}`,
+        subtitle: `${k.jam || '09:00'} WIB • ${k.ruang_penerimaan || '-'} • ${Number(k.jumlah_peserta) || 0} org`,
+        status: k.status,
+        nominal: null,
+        color: 'bg-teal-600 text-white'
+      });
+    });
+
+    (db.kalender_konten || []).forEach((c) => {
+      events.push({
+        id: c.id,
+        source: 'konten',
+        date: c.tanggal_tayang,
+        title: `[Konten ${c.platform}] ${c.judul}`,
+        subtitle: `PIC: ${c.pic || '-'} • Status: ${c.status}`,
+        status: c.status,
+        nominal: null,
+        color: 'bg-pink-600 text-white'
+      });
+    });
+
     return events.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   },
 
