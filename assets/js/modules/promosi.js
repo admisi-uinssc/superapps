@@ -1,10 +1,13 @@
 window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.promosi = {
-  activeTab: 'jadwal', // 'jadwal' | 'links' | 'laporan'
+  activeTab: 'jadwal', // 'jadwal' | 'links' | 'berita' | 'laporan'
   searchQuery: '',
   filterPlatform: 'Semua',
   filterKategori: 'Semua',
+  beritaSearch: '',
+  beritaDateFrom: '',
+  beritaDateTo: '',
   reportPlatform: 'Semua',
   reportKategori: 'Semua',
   reportDateFrom: '',
@@ -39,8 +42,12 @@ window.AdmisiModules.promosi = {
     const tabs = [
       { id: 'jadwal', label: 'Penjadwalan Sosialisasi & Promosi', icon: 'fa-calendar-plus' },
       { id: 'links', label: 'Rekap Link & Konten Promosi', icon: 'fa-bullhorn' },
+      { id: 'berita', label: 'Rekap Link Berita', icon: 'fa-newspaper' },
       { id: 'laporan', label: 'Rekap Laporan Promosi', icon: 'fa-chart-bar' }
     ];
+
+    const excelFn = this.activeTab === 'jadwal' ? 'exportJadwalExcel' : this.activeTab === 'berita' ? 'exportBeritaExcel' : 'exportExcel';
+    const csvFn = this.activeTab === 'jadwal' ? 'exportJadwalCSV' : this.activeTab === 'berita' ? 'exportBeritaCSV' : 'exportCSV';
 
     const html = `
       <div class="space-y-6">
@@ -59,11 +66,11 @@ window.AdmisiModules.promosi = {
             `).join('')}
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button onclick="AdmisiModules.promosi.${this.activeTab === 'jadwal' ? 'exportJadwalExcel' : 'exportExcel'}()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <button onclick="AdmisiModules.promosi.${excelFn}()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
               <i class="fa-solid fa-file-excel"></i>
               <span>Ekspor Excel (.xlsx)</span>
             </button>
-            <button onclick="AdmisiModules.promosi.${this.activeTab === 'jadwal' ? 'exportJadwalCSV' : 'exportCSV'}()" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <button onclick="AdmisiModules.promosi.${csvFn}()" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
               <i class="fa-solid fa-file-csv"></i>
               <span>CSV</span>
             </button>
@@ -71,7 +78,7 @@ window.AdmisiModules.promosi = {
         </div>
 
         <div>
-          ${this.activeTab === 'jadwal' ? this.renderJadwalTab() : this.activeTab === 'links' ? this.renderLinksTab() : this.renderLaporanTab()}
+          ${this.activeTab === 'jadwal' ? this.renderJadwalTab() : this.activeTab === 'links' ? this.renderLinksTab() : this.activeTab === 'berita' ? this.renderBeritaTab() : this.renderLaporanTab()}
         </div>
       </div>
     `;
@@ -435,6 +442,7 @@ window.AdmisiModules.promosi = {
                 <option value="Semua" ${this.reportKategori === 'Semua' ? 'selected' : ''}>Semua Kategori</option>
                 <option value="Sosialisasi" ${this.reportKategori === 'Sosialisasi' ? 'selected' : ''}>Sosialisasi</option>
                 <option value="Promosi" ${this.reportKategori === 'Promosi' ? 'selected' : ''}>Promosi</option>
+                <option value="Berita" ${this.reportKategori === 'Berita' ? 'selected' : ''}>Berita</option>
               </select>
               <input type="date" value="${this.reportDateFrom}" onchange="AdmisiModules.promosi.setReportFilter('reportDateFrom', this.value)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white" />
               <span class="text-slate-400">s/d</span>
@@ -457,6 +465,290 @@ window.AdmisiModules.promosi = {
         </div>
       </div>
     `;
+  },
+
+  getFilteredBeritaLinks() {
+    const list = (window.AdmisiStore.getDB().rekap_link_promosi || []).filter(
+      (x) => x.kategori === 'Berita' || x.platform === 'Portal Berita'
+    );
+    const q = (this.beritaSearch || '').toLowerCase();
+    return list.filter((item) => {
+      const mQ = !q ||
+        (item.judul || '').toLowerCase().includes(q) ||
+        (item.nama_media || '').toLowerCase().includes(q) ||
+        (item.pic || '').toLowerCase().includes(q) ||
+        (item.url || '').toLowerCase().includes(q);
+      const tgl = item.tanggal_upload || '';
+      const mFrom = !this.beritaDateFrom || tgl >= this.beritaDateFrom;
+      const mTo = !this.beritaDateTo || tgl <= this.beritaDateTo;
+      return mQ && mFrom && mTo;
+    });
+  },
+
+  renderBeritaTab() {
+    const db = window.AdmisiStore.getDB();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
+    const { formatNumber, escapeHtml } = window.AdmisiUtils;
+    const allBerita = (db.rekap_link_promosi || []).filter((x) => x.kategori === 'Berita' || x.platform === 'Portal Berita');
+    const filtered = this.getFilteredBeritaLinks();
+    const mediaCount = new Set(allBerita.map((x) => (x.nama_media || x.platform || 'Portal Berita').trim())).size;
+    const totalViews = allBerita.reduce((s, x) => s + (Number(x.views_reach) || 0), 0);
+    const today = new Date().toISOString().slice(0, 10);
+
+    return `
+      <div class="space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 print:hidden">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="text-xs font-semibold text-slate-500">Total Link Berita Terarsip</div>
+            <div class="text-2xl font-extrabold text-sky-600 mt-1">${allBerita.length}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="text-xs font-semibold text-slate-500">Media / Portal Berita</div>
+            <div class="text-2xl font-extrabold text-indigo-600 mt-1">${mediaCount}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div class="text-xs font-semibold text-slate-500">Total Pembaca / Views</div>
+            <div class="text-2xl font-extrabold text-emerald-600 mt-1">${formatNumber(totalViews)}</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Form Input Link Berita -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit print:hidden">
+            <h3 class="text-sm font-bold text-slate-900 mb-1 flex items-center gap-1.5">
+              <i class="fa-regular fa-newspaper text-sky-600"></i>Arsipkan Link Berita
+            </h3>
+            <p class="text-xs text-slate-500 mb-4">Rekap berita rilis media eksternal maupun website resmi UINSSC.</p>
+            <form onsubmit="AdmisiModules.promosi.submitBerita(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Judul Berita *</label>
+                <input name="judul" required placeholder="Contoh: UINSSC Buka Jalur PMB Mandiri 2027" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Media / Portal Berita *</label>
+                <input name="nama_media" required placeholder="Contoh: Radar Cirebon / Website UINSSC" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">URL / Link Berita *</label>
+                <input name="url" type="url" required placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Terbit *</label>
+                  <input name="tanggal_upload" type="date" value="${today}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Pembaca / Views</label>
+                  <input name="views_reach" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Penulis / Reporter / PIC *</label>
+                <input name="pic" required placeholder="Nama Penulis / PIC" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+              ${window.AdmisiStore.isSuperAdmin() ? `
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tautkan Kegiatan RKKL</label>
+                  <select name="kegiatan_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    <option value="">-- Umum / Non-RKKL --</option>
+                    ${db.kegiatan_rab.map((k) => `<option value="${k.id}">${escapeHtml(k.nama_kegiatan)}</option>`).join('')}
+                  </select>
+                </div>
+              ` : ''}
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition cursor-pointer">
+                <i class="fa-solid fa-plus mr-1.5"></i>Simpan Link Berita
+              </button>
+            </form>
+          </div>
+
+          <!-- Daftar Rekap Link Berita -->
+          <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <h3 class="text-sm font-bold text-slate-900">Daftar Rekap Link Berita (${filtered.length})</h3>
+              <div class="flex flex-wrap items-center gap-2 print:hidden">
+                <input type="search" value="${escapeHtml(this.beritaSearch)}" oninput="AdmisiModules.promosi.beritaSearch=this.value; AdmisiModules.promosi.render();" placeholder="Cari judul, media, penulis..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-44" />
+                <input type="date" value="${this.beritaDateFrom}" onchange="AdmisiModules.promosi.beritaDateFrom=this.value; AdmisiModules.promosi.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs" title="Dari Tanggal" />
+                <span class="text-slate-400 text-xs">s/d</span>
+                <input type="date" value="${this.beritaDateTo}" onchange="AdmisiModules.promosi.beritaDateTo=this.value; AdmisiModules.promosi.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs" title="Sampai Tanggal" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100 print:hidden">
+              <button type="button" onclick="AdmisiModules.promosi.copyBeritaLinks()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">
+                <i class="fa-regular fa-copy mr-1"></i>Salin Semua Link Berita
+              </button>
+              <button type="button" onclick="AdmisiModules.promosi.printBeritaReport()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-print mr-1"></i>Cetak Rekap Berita
+              </button>
+              <button type="button" onclick="AdmisiModules.promosi.exportBeritaExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-excel mr-1"></i>Excel
+              </button>
+              <button type="button" onclick="AdmisiModules.promosi.exportBeritaCSV()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-csv mr-1"></i>CSV
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                    <th class="pb-2.5 pr-3">Judul &amp; Link Berita</th>
+                    <th class="pb-2.5 pr-3">Media / Portal</th>
+                    <th class="pb-2.5 pr-3">Tanggal</th>
+                    <th class="pb-2.5 pr-3">Penulis / PIC</th>
+                    <th class="pb-2.5 text-right print:hidden">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.length === 0 ? `
+                    <tr><td colspan="5" class="py-10 text-center text-slate-400">Belum ada rekap link berita sesuai filter.</td></tr>
+                  ` : filtered.map((item) => {
+                    const mediaName = item.nama_media || item.platform || 'Portal Berita';
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-3 pr-3">
+                          <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="font-bold text-sky-700 hover:underline inline-flex items-center gap-1.5">
+                            <span>${escapeHtml(item.judul)}</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                          </a>
+                          <div class="text-[11px] text-slate-400 truncate max-w-md mt-0.5">${escapeHtml(item.url)}</div>
+                        </td>
+                        <td class="py-3 pr-3 whitespace-nowrap">
+                          <span class="px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 text-[11px] font-bold">${escapeHtml(mediaName)}</span>
+                        </td>
+                        <td class="py-3 pr-3 whitespace-nowrap text-slate-700">${escapeHtml(item.tanggal_upload)}</td>
+                        <td class="py-3 pr-3 whitespace-nowrap text-slate-700 font-medium">${escapeHtml(item.pic)}</td>
+                        <td class="py-3 text-right whitespace-nowrap print:hidden">
+                          ${roleCfg.canDelete ? `
+                            <button onclick="AdmisiModules.promosi.remove('${item.id}')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Hapus">
+                              <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                          ` : `<span class="text-[11px] text-slate-300">-</span>`}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  submitBerita(e) {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target).entries());
+    data.kategori = 'Berita';
+    data.platform = 'Portal Berita';
+    window.AdmisiStore.addLinkPromosi(data);
+    window.AdmisiApp.toast('Link berita berhasil diarsipkan!', 'success');
+    window.AdmisiApp.refreshAll();
+  },
+
+  copyBeritaLinks() {
+    const list = this.getFilteredBeritaLinks();
+    if (list.length === 0) {
+      window.AdmisiApp.toast('Belum ada link berita untuk disalin.', 'warning');
+      return;
+    }
+    const text = list.map((b, i) => `${i + 1}. ${b.judul} (${b.nama_media || b.platform || 'Portal Berita'} - ${b.tanggal_upload})\n   ${b.url}`).join('\n\n');
+    navigator.clipboard?.writeText(text);
+    window.AdmisiApp.toast(`${list.length} link berita disalin ke clipboard!`, 'success');
+  },
+
+  printBeritaReport() {
+    const db = window.AdmisiStore.getDB();
+    const unit = db.unit_settings || {};
+    const namaUnit = (unit.nama_unit || 'PUSAT ADMISI DAN PROMOSI').toUpperCase();
+    const instansi = (unit.instansi || 'UIN SIBER SYEKH NURJATI CIREBON').toUpperCase();
+    const list = this.getFilteredBeritaLinks();
+    const { escapeHtml } = window.AdmisiUtils;
+    const rowsHtml = list.length === 0
+      ? '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:16px;">Belum ada data link berita.</td></tr>'
+      : list.map((b, i) => `
+          <tr>
+            <td style="text-align:center;">${i + 1}</td>
+            <td>${escapeHtml(b.tanggal_upload)}</td>
+            <td><strong>${escapeHtml(b.judul)}</strong></td>
+            <td>${escapeHtml(b.nama_media || b.platform || 'Portal Berita')}</td>
+            <td>${escapeHtml(b.pic)}</td>
+            <td>${escapeHtml(b.url)}</td>
+          </tr>
+        `).join('');
+
+    const w = window.open('', '_blank', 'width=1080,height=720');
+    if (!w) { window.print(); return; }
+    w.document.write(`
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Cetak Rekap Link Berita</title>
+        <style>
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 20px; }
+          .head { text-align: center; margin-bottom: 14px; }
+          .head h2 { margin: 0; font-size: 15px; text-transform: uppercase; }
+          .head p { margin: 2px 0 0; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+          table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }
+          th, td { border: 1px solid #1e293b; padding: 5px 7px; text-align: left; word-break: break-word; }
+          th { background: #f8fafc; text-align: center; font-weight: 700; }
+          @media print { body { margin: 10px; } }
+        </style>
+      </head>
+      <body>
+        <div class="head">
+          <h2>REKAP LINK BERITA &amp; PUBLIKASI MEDIA</h2>
+          <p>${escapeHtml(namaUnit)} &bull; ${escapeHtml(instansi)}</p>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:32px;">NO</th>
+              <th>TANGGAL TERBIT</th>
+              <th>JUDUL BERITA</th>
+              <th>MEDIA / PORTAL</th>
+              <th>PENULIS / PIC</th>
+              <th>LINK BERITA</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        ${window.AdmisiUtils.buildPrintSignatureHtml()}
+      </body>
+      </html>
+    `);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 250);
+  },
+
+  exportBeritaCSV() {
+    const list = this.getFilteredBeritaLinks();
+    const headers = ['NO', 'TANGGAL TERBIT', 'JUDUL BERITA', 'MEDIA / PORTAL', 'PENULIS / PIC', 'VIEWS', 'LINK BERITA'];
+    const rows = list.map((b, i) => [
+      i + 1, b.tanggal_upload, b.judul, b.nama_media || b.platform || 'Portal Berita', b.pic, Number(b.views_reach) || 0, b.url
+    ]);
+    window.AdmisiUtils.exportCSV(`Rekap_Link_Berita_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+    window.AdmisiApp.toast('File Rekap Link Berita (CSV) berhasil diunduh.', 'success');
+  },
+
+  async exportBeritaExcel() {
+    const list = this.getFilteredBeritaLinks();
+    const headers = ['NO', 'TANGGAL TERBIT', 'JUDUL BERITA', 'MEDIA / PORTAL', 'PENULIS / PIC', 'VIEWS', 'LINK BERITA'];
+    const rows = list.map((b, i) => [
+      i + 1, b.tanggal_upload, b.judul, b.nama_media || b.platform || 'Portal Berita', b.pic, Number(b.views_reach) || 0, b.url
+    ]);
+    await window.AdmisiUtils.exportStyledExcel({
+      filename: `Rekap_Link_Berita_${new Date().toISOString().slice(0, 10)}.xlsx`,
+      sheetName: 'Rekap Link Berita',
+      title: 'REKAP LINK BERITA & PUBLIKASI MEDIA',
+      headers,
+      rows,
+      colWidths: [5, 14, 34, 22, 18, 10, 42]
+    });
+    window.AdmisiApp.toast('File Rekap Link Berita (.xlsx) berhasil diunduh.', 'success');
   },
 
   renderLinksTab() {
@@ -508,6 +800,7 @@ window.AdmisiModules.promosi = {
                 <select name="kategori" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
                   <option value="Sosialisasi">Sosialisasi</option>
                   <option value="Promosi">Promosi</option>
+                  <option value="Berita">Berita</option>
                 </select>
               </div>
               <div>
@@ -561,6 +854,7 @@ window.AdmisiModules.promosi = {
                   <option value="Semua" ${this.filterKategori === 'Semua' ? 'selected' : ''}>Semua Kategori</option>
                   <option value="Sosialisasi" ${this.filterKategori === 'Sosialisasi' ? 'selected' : ''}>Sosialisasi</option>
                   <option value="Promosi" ${this.filterKategori === 'Promosi' ? 'selected' : ''}>Promosi</option>
+                  <option value="Berita" ${this.filterKategori === 'Berita' ? 'selected' : ''}>Berita</option>
                 </select>
                 <select onchange="AdmisiModules.promosi.setPlatform(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
                   <option value="Semua" ${this.filterPlatform === 'Semua' ? 'selected' : ''}>Semua Platform</option>

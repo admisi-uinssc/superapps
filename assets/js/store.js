@@ -1206,6 +1206,7 @@ window.AdmisiStore = (function () {
       kategori: payload.kategori || 'Promosi',
       url: payload.url.trim(),
       platform: payload.platform,
+      nama_media: (payload.nama_media || '').trim(),
       tanggal_upload: payload.tanggal_upload,
       pic: payload.pic.trim(),
       views_reach: Number(payload.views_reach) || 0,
