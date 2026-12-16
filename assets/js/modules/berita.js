@@ -670,6 +670,10 @@ window.AdmisiModules.berita = {
     const fullText = title && body ? `${title}\n\n${body}` : (title || body);
     navigator.clipboard?.writeText(fullText);
 
+    if (title || body) {
+      try { sessionStorage.setItem('admisi_pending_pmb_sync', '1'); } catch (_) {}
+    }
+
     const params = new URLSearchParams();
     if (title) params.set('post_title', title);
     if (body) params.set('content', body);

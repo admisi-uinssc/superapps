@@ -8,6 +8,8 @@ window.AdmisiModules.promosi = {
   beritaSearch: '',
   beritaDateFrom: '',
   beritaDateTo: '',
+  _pmbSyncing: false,
+  _lastPmbSync: 0,
   reportPlatform: 'Semua',
   reportKategori: 'Semua',
   reportDateFrom: '',
@@ -486,6 +488,9 @@ window.AdmisiModules.promosi = {
   },
 
   renderBeritaTab() {
+    if (!this._pmbSyncing && Date.now() - this._lastPmbSync > 30000) {
+      setTimeout(() => this.syncPmbNews(true), 50);
+    }
     const db = window.AdmisiStore.getDB();
     const roleCfg = window.AdmisiStore.getRoleConfig();
     const { formatNumber, escapeHtml } = window.AdmisiUtils;
@@ -574,6 +579,9 @@ window.AdmisiModules.promosi = {
             </div>
 
             <div class="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100 print:hidden">
+              <button type="button" onclick="AdmisiModules.promosi.syncPmbNews(false)" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-arrows-rotate ${this._pmbSyncing ? 'fa-spin' : ''} mr-1"></i>${this._pmbSyncing ? 'Menyinkronkan...' : 'Sinkronkan Website PMB'}
+              </button>
               <button type="button" onclick="AdmisiModules.promosi.copyBeritaLinks()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">
                 <i class="fa-regular fa-copy mr-1"></i>Salin Semua Link Berita
               </button>
@@ -749,6 +757,84 @@ window.AdmisiModules.promosi = {
       colWidths: [5, 14, 34, 22, 18, 10, 42]
     });
     window.AdmisiApp.toast('File Rekap Link Berita (.xlsx) berhasil diunduh.', 'success');
+  },
+
+  normalizeNewsUrl(u) {
+    return String(u || '').trim().replace(/\/+$/, '').toLowerCase();
+  },
+
+  async syncPmbNews(silent = false) {
+    if (this._pmbSyncing) return;
+    this._pmbSyncing = true;
+    this._lastPmbSync = Date.now();
+    if (!silent && this.activeTab === 'berita') this.render();
+
+    try {
+      let posts = [];
+      try {
+        const res = await fetch('/api/pmb-news?per_page=20');
+        const json = await res.json();
+        if (json?.ok && Array.isArray(json.posts)) posts = json.posts;
+      } catch (_) {}
+
+      if (posts.length === 0) {
+        const direct = await fetch('https://pmb.uinssc.ac.id/wp-json/wp/v2/posts?per_page=20&_embed=author');
+        if (direct.ok) {
+          const raw = await direct.json();
+          if (Array.isArray(raw)) {
+            const tmp = document.createElement('textarea');
+            posts = raw.map((p) => {
+              tmp.innerHTML = p.title?.rendered || '';
+              return {
+                judul: tmp.value.trim(),
+                url: p.link || '',
+                tanggal_upload: String(p.date || '').slice(0, 10),
+                pic: p._embedded?.author?.[0]?.name || 'Website PMB UINSSC',
+                nama_media: 'Website PMB UINSSC'
+              };
+            }).filter((p) => p.judul && p.url);
+          }
+        }
+      }
+
+      const existing = window.AdmisiStore.getDB().rekap_link_promosi || [];
+      const existingUrls = new Set(existing.map((x) => this.normalizeNewsUrl(x.url)));
+      let added = 0;
+
+      // Tambahkan dari yang paling lama ke terbaru agar urutan unshift tetap terbaru di atas
+      [...posts].reverse().forEach((p) => {
+        const norm = this.normalizeNewsUrl(p.url);
+        if (!norm || existingUrls.has(norm)) return;
+        existingUrls.add(norm);
+        window.AdmisiStore.addLinkPromosi({
+          judul: p.judul,
+          kategori: 'Berita',
+          url: p.url,
+          platform: 'Portal Berita',
+          nama_media: p.nama_media || 'Website PMB UINSSC',
+          tanggal_upload: p.tanggal_upload || new Date().toISOString().slice(0, 10),
+          pic: p.pic || 'Website PMB UINSSC',
+          views_reach: 0
+        });
+        added += 1;
+      });
+
+      if (added > 0) {
+        window.AdmisiApp.toast(`${added} berita baru dari Website PMB otomatis terekap ke Rekap Link Berita!`, 'success');
+        if (this.activeTab === 'berita' || this.activeTab === 'links' || this.activeTab === 'laporan') {
+          this.render();
+        }
+      } else if (!silent) {
+        window.AdmisiApp.toast('Rekap Link Berita sudah sinkron dengan Website PMB terbaru.', 'info');
+      }
+    } catch (err) {
+      if (!silent) {
+        window.AdmisiApp.toast('Gagal menyinkronkan berita dari Website PMB.', 'warning');
+      }
+    } finally {
+      this._pmbSyncing = false;
+      if (!silent && this.activeTab === 'berita') this.render();
+    }
   },
 
   renderLinksTab() {
@@ -1080,3 +1166,12 @@ window.AdmisiModules.promosi = {
     window.AdmisiApp.toast(`File Rekap_Link_${safeName}_Admisi.xlsx berhasil diunduh.`, 'success');
   }
 };
+
+window.addEventListener('focus', () => {
+  try {
+    if (sessionStorage.getItem('admisi_pending_pmb_sync') === '1') {
+      sessionStorage.removeItem('admisi_pending_pmb_sync');
+      window.AdmisiModules?.promosi?.syncPmbNews(false);
+    }
+  } catch (_) {}
+});
