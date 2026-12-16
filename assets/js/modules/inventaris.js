@@ -406,7 +406,8 @@ window.AdmisiModules.inventaris = {
         <meta charset="UTF-8" />
         <title>Berita Acara Peminjaman Inventaris</title>
         <style>
-          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 28px 36px; font-size: 12px; line-height: 1.5; }
+          @page { margin: 0; }
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 14mm 16mm; font-size: 12px; line-height: 1.5; }
           .kop { text-align: center; border-bottom: 2px solid #065232; padding-bottom: 10px; margin-bottom: 16px; }
           .kop h2 { margin: 0; font-size: 14px; text-transform: uppercase; color: #065232; }
           .kop p { margin: 2px 0 0; font-size: 11px; font-weight: 700; text-transform: uppercase; }

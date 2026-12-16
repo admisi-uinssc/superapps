@@ -387,7 +387,8 @@ window.AdmisiModules.promosi = {
         <meta charset="UTF-8" />
         <title>Cetak Rekap Link Sosialisasi dan Promosi</title>
         <style>
-          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 20px; }
+          @page { margin: 0; }
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 12mm 14mm; }
           .text-center { text-align: center; }
           .mb-4 { margin-bottom: 14px; }
           .uppercase { text-transform: uppercase; }
@@ -397,7 +398,7 @@ window.AdmisiModules.promosi = {
           th, td { border: 1px solid #1e293b; padding: 5px 7px; text-align: left; word-break: break-word; }
           th { background: #f8fafc; text-align: center; font-weight: 700; }
           td:first-child { text-align: center; width: 32px; }
-          @media print { body { margin: 10px; } }
+          @media print { body { padding: 12mm 14mm; } }
         </style>
       </head>
       <body>${content}${window.AdmisiUtils.buildPrintSignatureHtml()}</body>
@@ -695,14 +696,15 @@ window.AdmisiModules.promosi = {
         <meta charset="UTF-8" />
         <title>Cetak Rekap Link Berita</title>
         <style>
-          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 20px; }
+          @page { margin: 0; }
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 12mm 14mm; }
           .head { text-align: center; margin-bottom: 14px; }
           .head h2 { margin: 0; font-size: 15px; text-transform: uppercase; }
           .head p { margin: 2px 0 0; font-size: 12px; font-weight: 700; text-transform: uppercase; }
           table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }
           th, td { border: 1px solid #1e293b; padding: 5px 7px; text-align: left; word-break: break-word; }
           th { background: #f8fafc; text-align: center; font-weight: 700; }
-          @media print { body { margin: 10px; } }
+          @media print { body { padding: 12mm 14mm; } }
         </style>
       </head>
       <body>

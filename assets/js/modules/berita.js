@@ -601,14 +601,15 @@ window.AdmisiModules.berita = {
         <meta charset="UTF-8" />
         <title>${escapeHtml(this.generatedTitle || 'Siaran Pers')}</title>
         <style>
-          body { font-family: Georgia, 'Times New Roman', serif; color: #0f172a; margin: 28px 36px; line-height: 1.7; }
+          @page { margin: 0; }
+          body { font-family: Georgia, 'Times New Roman', serif; color: #0f172a; margin: 0; padding: 14mm 18mm; line-height: 1.7; }
           .kop { border-bottom: 2px solid #065232; padding-bottom: 8px; margin-bottom: 18px; font-family: Arial, sans-serif; }
           .kop h3 { margin: 0; font-size: 13px; color: #065232; text-transform: uppercase; }
           .kop p { margin: 2px 0 0; font-size: 11px; color: #475569; }
           h1 { font-size: 20px; line-height: 1.3; margin: 0 0 8px; }
           .meta { font-family: Arial, sans-serif; font-size: 12px; color: #475569; margin-bottom: 14px; }
           .body { font-size: 14px; white-space: pre-line; text-align: justify; }
-          @media print { body { margin: 16px; } }
+          @media print { body { padding: 14mm 18mm; } }
         </style>
       </head>
       <body>

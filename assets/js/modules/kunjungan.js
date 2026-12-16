@@ -322,7 +322,7 @@ window.AdmisiModules.kunjungan = {
     if (!w) return;
     w.document.open();
     w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rundown Kunjungan - ${escapeHtml(k.nama_sekolah)}</title>
-      <style>body{font-family:Arial,sans-serif;font-size:12px;color:#0f172a;margin:28px;} table{width:100%;border-collapse:collapse;margin-top:12px;} th,td{border:1px solid #cbd5e1;padding:7px 9px;} th{background:#f1f5f9;}</style>
+      <style>@page{margin:0;} body{font-family:Arial,sans-serif;font-size:12px;color:#0f172a;margin:0;padding:14mm 16mm;} table{width:100%;border-collapse:collapse;margin-top:12px;} th,td{border:1px solid #cbd5e1;padding:7px 9px;} th{background:#f1f5f9;}</style>
       </head><body>
       <div style="text-align:center;border-bottom:3px double #0f172a;padding-bottom:8px;margin-bottom:14px;">
         <div style="font-size:12px;font-weight:700;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>

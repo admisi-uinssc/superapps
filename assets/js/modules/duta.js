@@ -2100,8 +2100,8 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
       <head>
         <title>${docTitle}</title>
         <style>
-          @page { size: landscape; margin: 10mm; }
-          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 12px; }
+          @page { size: landscape; margin: 0; }
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 10mm 12mm; }
           .header { text-align: center; margin-bottom: 14px; }
           .header h1 { font-size: 14px; margin: 0; font-weight: 800; }
           .header p { font-size: 11px; margin: 3px 0 0; font-weight: 600; color: #334155; }
@@ -2239,7 +2239,7 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
     if (!w) return;
     w.document.open();
     w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Sertifikat - ${escapeHtml(d.nama_lengkap)}</title>
-      <style>@page{size:landscape;margin:12mm;} body{font-family:Georgia,serif;margin:0;padding:18px;color:#0f172a;} .cert{border:10px double #065232;padding:34px 44px;text-align:center;background:#fffdf7;}</style>
+      <style>@page{size:landscape;margin:0;} body{font-family:Georgia,serif;margin:0;padding:12mm 14mm;color:#0f172a;} .cert{border:10px double #065232;padding:34px 44px;text-align:center;background:#fffdf7;}</style>
       </head><body>
       <div class="cert">
         <div style="font-size:13px;font-weight:bold;letter-spacing:2px;color:#8f661c;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>

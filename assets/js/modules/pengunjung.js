@@ -428,7 +428,8 @@ window.AdmisiModules.pengunjung = {
         <meta charset="UTF-8" />
         <title>Cetak Buku Tamu / Daftar Pengunjung</title>
         <style>
-          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 24px; }
+          @page { margin: 0; }
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 14mm 16mm; }
           .text-center { text-align: center; }
           .mb-4 { margin-bottom: 16px; }
           .uppercase { text-transform: uppercase; }
@@ -640,9 +641,9 @@ window.AdmisiModules.pengunjung = {
         <meta charset="UTF-8" />
         <title>Poster A4 QR Buku Tamu Admisi UINSSC</title>
         <style>
-          @page { size: A4 portrait; margin: 12mm; }
+          @page { size: A4 portrait; margin: 0; }
           * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif; margin: 0; padding: 16px; background: #f8fafc; color: #0f172a; display: flex; justify-content: center; }
+          body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif; margin: 0; padding: 12mm; background: #f8fafc; color: #0f172a; display: flex; justify-content: center; }
           .poster { width: 100%; max-width: 680px; background: #ffffff; border: 4px solid #065232; border-radius: 28px; overflow: hidden; box-shadow: 0 20px 45px rgba(4, 36, 23, 0.12); }
           .header { background: linear-gradient(135deg, #042417 0%, #065232 60%, #8f661c 100%); color: #ffffff; padding: 34px 28px 28px; text-align: center; border-bottom: 5px solid #B8862D; }
           .logo-box { width: 84px; height: 84px; margin: 0 auto 14px; background: #ffffff; border-radius: 20px; padding: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,0.18); }
@@ -900,9 +901,9 @@ window.AdmisiModules.pengunjung = {
         <meta charset="UTF-8" />
         <title>Poster A4 QR Survey Kepuasan Admisi UINSSC</title>
         <style>
-          @page { size: A4 portrait; margin: 12mm; }
+          @page { size: A4 portrait; margin: 0; }
           * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif; margin: 0; padding: 16px; background: #f8fafc; color: #0f172a; display: flex; justify-content: center; }
+          body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif; margin: 0; padding: 12mm; background: #f8fafc; color: #0f172a; display: flex; justify-content: center; }
           .poster { width: 100%; max-width: 680px; background: #ffffff; border: 4px solid #B8862D; border-radius: 28px; overflow: hidden; box-shadow: 0 20px 45px rgba(4, 36, 23, 0.12); }
           .header { background: linear-gradient(135deg, #042417 0%, #065232 55%, #B8862D 100%); color: #ffffff; padding: 34px 28px 28px; text-align: center; border-bottom: 5px solid #B8862D; }
           .logo-box { width: 84px; height: 84px; margin: 0 auto 14px; background: #ffffff; border-radius: 20px; padding: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,0.18); }

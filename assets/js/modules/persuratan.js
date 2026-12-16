@@ -1073,7 +1073,8 @@ window.AdmisiModules.persuratan = {
         <meta charset="UTF-8" />
         <title>Lembar Disposisi - ${escapeHtml(sm.no_agenda)}</title>
         <style>
-          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 24px 34px; font-size: 11pt; }
+          @page { margin: 0; }
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 14mm 16mm; font-size: 11pt; }
           .kop { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid #000; padding-bottom: 8px; margin-bottom: 14px; }
           .kop img { width: 72px; height: auto; }
           .kop-text { flex: 1; text-align: center; line-height: 1.25; }
@@ -1171,7 +1172,8 @@ window.AdmisiModules.persuratan = {
         <meta charset="UTF-8" />
         <title>${escapeHtml(letter.nomor_surat || 'Surat Resmi UINSSC')}</title>
         <style>
-          body { font-family: 'Times New Roman', Times, serif; color: #0f172a; margin: 28px 46px; font-size: 12pt; line-height: 1.5; }
+          @page { margin: 0; }
+          body { font-family: 'Times New Roman', Times, serif; color: #0f172a; margin: 0; padding: 15mm 18mm; font-size: 12pt; line-height: 1.5; }
           .kop { display: flex; align-items: center; gap: 16px; border-bottom: 3px solid #000; padding-bottom: 8px; margin-bottom: 16px; }
           .kop img { width: 82px; height: auto; }
           .kop-text { flex: 1; text-align: center; line-height: 1.25; }
@@ -2197,7 +2199,8 @@ window.AdmisiModules.persuratan = {
         <meta charset="UTF-8" />
         <title>Cetak Laporan Persuratan</title>
         <style>
-          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 24px; }
+          @page { margin: 0; }
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 14mm 16mm; }
           .text-center { text-align: center; }
           .mb-4 { margin-bottom: 16px; }
           .uppercase { text-transform: uppercase; }

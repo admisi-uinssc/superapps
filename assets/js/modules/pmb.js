@@ -1048,8 +1048,8 @@ window.AdmisiModules.pmb = {
       <head>
         <title>Rekap PMB ${year} (${scopeLabel}) - Pusat Admisi & Promosi UINSSC</title>
         <style>
-          @page { size: landscape; margin: 8mm; }
-          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 8px; }
+          @page { size: landscape; margin: 0; }
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 8mm 10mm; }
           .header { text-align: center; margin-bottom: 10px; }
           .header h1 { font-size: 14px; margin: 0; font-weight: 800; letter-spacing: 0.3px; }
           .header p { font-size: 11px; margin: 2px 0 0; font-weight: 600; }
@@ -1228,8 +1228,8 @@ window.AdmisiModules.pmb = {
       <head>
         <title>Perbandingan PMB 2026 vs 2027</title>
         <style>
-          @page { size: portrait; margin: 12mm; }
-          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; }
+          @page { size: portrait; margin: 0; }
+          body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 12mm 14mm; }
           .header { text-align: center; margin-bottom: 14px; }
           .header h1 { font-size: 14px; margin: 0; font-weight: 800; }
           .header p { font-size: 11px; margin: 3px 0 0; font-weight: 600; }
@@ -1369,7 +1369,7 @@ window.AdmisiModules.pmb = {
     if (!w) return;
     w.document.open();
     w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Laporan Resmi PMB ${year}</title>
-      <style>body{font-family:Arial,sans-serif;font-size:11px;color:#0f172a;margin:24px;} table{width:100%;border-collapse:collapse;margin-bottom:16px;} th,td{border:1px solid #cbd5e1;padding:5px 7px;} th{background:#f1f5f9;} .num{text-align:right;} .ctr{text-align:center;}</style>
+      <style>@page{margin:0;} body{font-family:Arial,sans-serif;font-size:11px;color:#0f172a;margin:0;padding:12mm 14mm;} table{width:100%;border-collapse:collapse;margin-bottom:16px;} th,td{border:1px solid #cbd5e1;padding:5px 7px;} th{background:#f1f5f9;} .num{text-align:right;} .ctr{text-align:center;}</style>
       </head><body>
       <div style="text-align:center;border-bottom:3px double #0f172a;padding-bottom:8px;margin-bottom:14px;">
         <div style="font-size:12px;font-weight:700;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>

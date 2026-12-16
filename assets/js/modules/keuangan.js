@@ -1701,7 +1701,7 @@ window.AdmisiModules.keuangan = {
       </tr>`;
     }).join('');
     const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rincian LPJ - ${escapeHtml(k.nama_kegiatan)}</title>
-      <style>body{font-family:Arial,sans-serif;font-size:12px;color:#0f172a;margin:28px;} table{width:100%;border-collapse:collapse;} @media print{.no-print{display:none;}}</style>
+      <style>@page{margin:0;} body{font-family:Arial,sans-serif;font-size:12px;color:#0f172a;margin:0;padding:14mm 16mm;} table{width:100%;border-collapse:collapse;} @media print{.no-print{display:none;}}</style>
       </head><body>
       <div style="text-align:center;border-bottom:3px double #0f172a;padding-bottom:10px;margin-bottom:16px;">
         <div style="font-size:13px;font-weight:700;text-transform:uppercase;">Kementerian Agama Republik Indonesia</div>
