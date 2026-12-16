@@ -50,6 +50,112 @@ window.AdmisiModules.persuratan = {
     }
   },
 
+  OFFICIAL_TEMPLATES: [
+    {
+      id: 'undangan_sosialisasi',
+      name: 'Undangan Rapat Persiapan Sosialisasi PMB',
+      badge: 'Undangan Rapat',
+      sifat: 'Penting',
+      lampiran: '1 (satu) Lembar',
+      perihal: 'Undangan Rapat Evaluasi & Persiapan Sosialisasi PMB',
+      tujuan: '(Daftar Nama Terlampir)',
+      penandatangan: 'Kepala Pusat Admisi dan Promosi',
+      nama_pejabat: 'Basiran, S.Ag., M.A.',
+      nip: '',
+      tembusan: '',
+      isi_surat: `Assalamu'alaikum Wr. Wb.\n\nDalam rangka meningkatkan peminat pendaftar calon mahasiswa baru pada UIN Siber Syekh Nurjati Cirebon, dengan ini kami mengundang Bapak/Ibu untuk hadir dalam kegiatan rapat persiapan & evaluasi sosialisasi PMB yang akan dilaksanakan pada:\n\nHari/Tanggal : Jum'at, 09 Mei 2026\nPukul        : 08.00 WIB s.d. 16.00 WIB\nTempat       : Ruang Rapat Gedung Siber UINSSC\nAgenda       : 1. Evaluasi Sosialisasi PMB\n               2. Persiapan Jadwal Kunjungan Sekolah\n\nDemikian undangan ini kami sampaikan. Atas perhatian dan kerja samanya diucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`,
+      lampiran_judul: 'LAMPIRAN: DAFTAR NAMA PESERTA RAPAT PERSIAPAN SOSIALISASI PMB',
+      lampiran_tabel: `NO | NAMA | JABATAN\n1 | Zainal Arifin, S.Ag | Kepala Bagian Umum dan Layanan Akademik\n2 | Hj. Lina Hartina, S.Sos. | Pengembang Teknologi Pembelajaran Ahli Muda\n3 | Rita Rachmawati R, S.E., M.Ak | Arsiparis Ahli Muda\n4 | Asep Saiwan, S.Kom | Pranata Komputer Ahli Pertama\n5 | Mukti Ali Fauzi, S.Pd.I | Arsiparis Ahli Muda\n6 | Tia Triana Suharyantini, S.IP | Analis SDM Aparatur Ahli Pertama\n7 | Indri Nurhidayati, S.E | Analis SDM Aparatur Ahli Pertama\n8 | Oktavianus Bere, S.Sos. | Pranata Hubungan Masyarakat Ahli Pertama\n9 | Suhari, SE | Layanan Akademik\n10 | Sugeng, SE | Layanan Akademik\n11 | Tim Admisi & Duta Kampus | Tim Admisi & Promosi`
+    },
+    {
+      id: 'perbaikan_mobil',
+      name: 'Permohonan Perbaikan Mobil Dinas',
+      badge: 'Operasional',
+      sifat: 'Penting',
+      lampiran: '1 (satu) Berkas',
+      perihal: 'Permohonan Perbaikan Mobil',
+      tujuan: 'Kepala Bagian Umum dan Layanan Akademik\nUIN Siber Syekh Nurjati Cirebon',
+      penandatangan: 'Kepala Unit Admisi dan Promosi\nUniversitas Islam Negeri Siber Syekh Nurjati Cirebon',
+      nama_pejabat: 'Basiran, S.Ag., MA.',
+      nip: '',
+      tembusan: '',
+      isi_surat: `Assalamu'alaikum warahmatullahi wabarakatuh,\n\nSehubungan dengan adanya kerusakan pada kendaraan dinas/operasional Pusat Admisi dan Promosi dengan rincian sebagai berikut:\n\n• Jenis/Model Mobil : INNOVA\n• Nomor Polisi      : E 607 A\n\nMaka dengan ini kami mengajukan permohonan perbaikan mobil tersebut agar dapat kembali digunakan dengan baik untuk menunjang kegiatan operasional.\n\nDemikian surat permohonan ini kami sampaikan, atas perhatian dan tindak lanjutnya kami ucapkan terima kasih.\n\nWassalamu'alaikum warahmatullahi wabarakatuh.`,
+      lampiran_judul: 'LAMPIRAN: DAFTAR JENIS KERUSAKAN KENDARAAN DINAS',
+      lampiran_tabel: `NO | JENIS KERUSAKAN\n1 | Cek Aki dan Kelistrikan (Aki tekor ketika mobil tidak dipakai)\n2 | Oli Mesin\n3 | Oli Rem\n4 | Coolant Radiator\n5 | Air Wiper\n6 | Perawatan Mesin\n7 | Ganti Headunit\n8 | Perawatan AC\n9 | Power Steering\n10 | Cat Ulang Body\n11 | Kunci Pintu Remot tidak berfungsi\n12 | Stir Keras dan Berat\n13 | Pintu Rembes Ketika Hujan\n14 | Servis Filter\n15 | Tune up`
+    },
+    {
+      id: 'dispensasi_ami',
+      name: 'Permohonan Dispensasi AMI Tim Admisi',
+      badge: 'Dispensasi AMI',
+      sifat: 'Penting',
+      lampiran: '1 (satu) Lembar',
+      perihal: 'Permohonan Dispensasi Tugas Duta Kampus (AMI)',
+      tujuan: 'Bapak/Ibu Dosen Pengampu Mata Kuliah\ndi lingkungan UIN Siber Syekh Nurjati Cirebon',
+      penandatangan: 'Kepala Pusat Admisi dan Promosi\nUIN Siber Syekh Nurjati Cirebon',
+      nama_pejabat: 'Basiran, S.Ag., MA',
+      nip: '',
+      tembusan: '',
+      isi_surat: `Assalamu'alaikum warahmatullahi wabarakatuh,\n\nDalam rangka mendukung kelancaran Audit Mutu Internal (AMI) Pusat Admisi dan Promosi UIN Siber Syekh Nurjati Cirebon yang akan dilaksanakan pada:\n\nHari/Tanggal : Jumat, 26 September 2025\nWaktu        : Pukul 13.00 WIB s.d. selesai\nTempat       : Gedung Siber Lt. 1, UIN Siber Syekh Nurjati Cirebon\n\nDengan ini kami mengajukan dispensasi akademik bagi para Tim Admisi yang terlibat langsung dalam kegiatan tersebut sebagai bagian dari tim pendukung strategis.\n\nKami memohon kepada Bapak/Ibu Dosen untuk memberikan kebijaksanaan berupa izin kepada yang bersangkutan untuk tidak mengikuti perkuliahan atau kegiatan akademik lainnya pada hari dan tanggal tersebut.\n\nDemikian surat ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.\n\nWassalamu'alaikum warahmatullahi wabarakatuh.`,
+      lampiran_judul: 'LAMPIRAN: DAFTAR NAMA TIM ADMISI DAN PROMOSI UIN SIBER SYEKH NURJATI CIREBON',
+      lampiran_tabel: `NO | NAMA | NIM | JURUSAN\n1 | Hikmat Nasori | 2381050047 | Tadris Matematika\n2 | Maghfiroh | 2284110126 | Komunikasi dan Penyiaran Islam\n3 | Mochamad Ramadhan | 2284110141 | Komunikasi dan Penyiaran Islam\n4 | Lisma Amelia | 2285110174 | Sejarah dan Peradaban Islam\n5 | Intan Maulana | 2384110080 | Komunikasi dan Penyiaran Islam`
+    },
+    {
+      id: 'undangan_mou',
+      name: 'Undangan Rapat Kerja Sama / MOU PJJ',
+      badge: 'Undangan MOU',
+      sifat: 'Penting',
+      lampiran: '4 (Empat) Lembar',
+      perihal: 'Undangan Rapat Tata Kelola PJJ & Kerja Sama (MOU)',
+      tujuan: 'Bapak/Ibu Peserta\n(Daftar Terlampir)',
+      penandatangan: 'Wakil Rektor Bidang Kemahasiswaan dan Kerja Sama\nUIN Siber Syekh Nurjati Cirebon',
+      nama_pejabat: 'Prof. Dr. H. Hajam, M.Ag.',
+      nip: '196707212003121002',
+      tembusan: 'Rektor UIN Siber Syekh Nurjati Cirebon',
+      isi_surat: `Assalamu'alaikum Wr. Wb.\n\nDalam rangka mendiskusikan Tata Kelola Pendidikan Jarak Jauh (PJJ) antara UPT PJJ UIN Siber Syekh Nurjati Cirebon dan Mitra Kerja Sama (MOU), kami mengundang Bapak/Ibu untuk hadir pada:\n\nHari   : Rabu, 16 Desember 2026\nPukul  : 09.00 – 16.00 WIB\nTempat : Ruang IKA Gedung Siber Lt. 3, UIN SSC\n\nDemikian undangan ini kami sampaikan. Atas perhatian dan kerjasamanya, kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`,
+      lampiran_judul: 'LAMPIRAN: RUNDOWN KEGIATAN & DAFTAR PESERTA',
+      lampiran_tabel: `WAKTU (WIB) | KEGIATAN | PIC / NARASUMBER\n09.00–09.30 | Pembukaan, sambutan pimpinan & penyampaian profil institusi | MC, Pimpinan UINSSC, UPT PJJ, Pimpinan Mitra\n09.30–10.45 | Rapat Sesi I: Tata kelola kelembagaan, regulasi PJJ & SPMI | Pimpinan UPT PJJ, LPM, Tim Akademik\n10.45–12.00 | Rapat Sesi II: Infrastruktur teknologi, LMS & pemanfaatan AI | Pustikom, Admin LMS, Tim IT\n12.00–13.00 | Ishoma (istirahat, salat, dan ramah tamah) | Seluruh peserta\n13.00–14.30 | Rapat Sesi III: Sistem PMB digital, promosi digital & rekrutmen | Tim Admisi, Humas, Pengelola PJJ\n14.30–15.30 | Rapat Sesi IV: Pengembangan SDM, konten digital & studio siber | Tim PIPD, UPT PJJ, Delegasi Mitra\n15.30–16.00 | Perumusan rekomendasi, rencana tindak lanjut & penutupan | Pimpinan, Moderator, Seluruh peserta`
+    },
+    {
+      id: 'dispensasi_apt',
+      name: 'Dispensasi Tugas Duta Kampus (APT / Akreditasi)',
+      badge: 'Dispensasi APT',
+      sifat: 'Penting',
+      lampiran: '1 (satu) Lembar',
+      perihal: 'Permohonan Dispensasi Tugas Duta Kampus',
+      tujuan: 'Bapak/Ibu Dosen Pengampu Mata Kuliah\ndi lingkungan UIN Siber Syekh Nurjati Cirebon',
+      penandatangan: 'Kepala Unit Admisi dan Promosi\nUniversitas Islam Negeri Siber Syekh Nurjati Cirebon',
+      nama_pejabat: 'Basiran, S.Ag., MA.',
+      nip: '',
+      tembusan: '',
+      isi_surat: `Assalamu'alaikum warahmatullahi wabarakatuh,\n\nDalam rangka mendukung kelancaran Akreditasi Perguruan Tinggi (APT) yang akan dilaksanakan pada:\n\nHari/Tanggal : Senin, 5 Mei 2025\nWaktu        : Pukul 07.00 WIB s.d. selesai\nTempat       : Gedung Siber, UIN Siber Syekh Nurjati Cirebon\n\nDengan ini kami mengajukan dispensasi akademik bagi para Duta Kampus yang terlibat langsung dalam kegiatan tersebut sebagai bagian dari tim pendukung strategis. Para mahasiswa tersebut akan menjalankan tugas-tugas penting yang berkaitan dengan representasi institusi, kehumasan, serta pelayanan informasi kepada asesor akreditasi.\n\nKami memohon kepada Bapak/Ibu Dosen untuk memberikan kebijaksanaan berupa izin kepada yang bersangkutan untuk tidak mengikuti perkuliahan atau kegiatan akademik lainnya pada hari dan tanggal tersebut.\n\nDemikian surat ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.\n\nWassalamu'alaikum warahmatullahi wabarakatuh.`,
+      lampiran_judul: 'LAMPIRAN: DAFTAR NAMA DUTA KAMPUS PESERTA AKREDITASI PERGURUAN TINGGI',
+      lampiran_tabel: `NO | NAMA | NIM | JURUSAN | JABATAN\n1 | Hikmat Nasori | 2381050047 | Tadris Matematika | Duta Kampus Utama Putra\n2 | Maghfiroh | 2284110126 | Komunikasi dan Penyiaran Islam | Duta Kampus Utama Putri\n3 | Mochamad Ramadhan | 2284110141 | Komunikasi dan Penyiaran Islam | Duta Kampus Wakil 1\n4 | Lisma Amelia | 2285110174 | Sejarah dan Peradaban Islam | Duta Kampus Wakil 1\n5 | Intan Maulana | 2384110080 | Komunikasi dan Penyiaran Islam | Duta Kampus Wakil 2\n6 | Syifa Soraya | 2281060073 | Tadris Biologi | Duta Kampus Wakil 2\n7 | Muhamad Syihabudin Anam | 2382130031 | Akuntansi Syariah | Duta Fakultas Ekonomi dan Bisnis Islam\n8 | Sahla Aina Muflihah | 2381030135 | Tadris Bahasa Inggris | Duta Fakultas Ilmu Tarbiyah dan Keguruan`
+    }
+  ],
+
+  templateData: null,
+
+  initTemplateData(tplId = 'undangan_sosialisasi') {
+    const tpl = this.OFFICIAL_TEMPLATES.find((t) => t.id === tplId) || this.OFFICIAL_TEMPLATES[0];
+    const tanggal = new Date().toISOString().slice(0, 10);
+    this.templateData = {
+      tplId: tpl.id,
+      nomor_surat: window.AdmisiStore.getNextSuratKeluarNumber(tanggal),
+      tanggal_surat: tanggal,
+      sifat: tpl.sifat,
+      lampiran: tpl.lampiran,
+      perihal: tpl.perihal,
+      tujuan: tpl.tujuan,
+      isi_surat: tpl.isi_surat,
+      penandatangan: tpl.penandatangan,
+      nama_pejabat: tpl.nama_pejabat,
+      nip: tpl.nip,
+      tembusan: tpl.tembusan,
+      lampiran_judul: tpl.lampiran_judul,
+      lampiran_tabel: tpl.lampiran_tabel
+    };
+  },
+
   setTab(tab) {
     this.activeTab = tab;
     this.render();
@@ -79,6 +185,7 @@ window.AdmisiModules.persuratan = {
       { id: 'masuk', label: 'Surat Masuk & Disposisi', icon: 'fa-inbox' },
       { id: 'keluar', label: 'Surat Keluar & Penomoran', icon: 'fa-paper-plane' },
       { id: 'balasan', label: 'Surat Balasan Sekolah', icon: 'fa-reply' },
+      { id: 'template', label: 'Template Surat (5)', icon: 'fa-file-lines' },
       { id: 'arsip', label: 'Arsip & Nomor Terpakai', icon: 'fa-box-archive' },
       { id: 'laporan', label: 'Laporan Persuratan', icon: 'fa-chart-column' }
     ];
@@ -114,6 +221,7 @@ window.AdmisiModules.persuratan = {
           ${this.activeTab === 'masuk' ? this.renderMasukTab() : ''}
           ${this.activeTab === 'keluar' ? this.renderKeluarTab() : ''}
           ${this.activeTab === 'balasan' ? this.renderBalasanTab() : ''}
+          ${this.activeTab === 'template' ? this.renderTemplateTab() : ''}
           ${this.activeTab === 'arsip' ? this.renderArsipTab() : ''}
           ${this.activeTab === 'laporan' ? this.renderLaporanTab() : ''}
         </div>
@@ -599,6 +707,227 @@ window.AdmisiModules.persuratan = {
     this.render();
   },
 
+  buildLampiranTableHtml(judul, rawText, forWord = false) {
+    const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 0) return '';
+    const { escapeHtml } = window.AdmisiUtils;
+    const rows = lines.map((l) => l.split('|').map((c) => c.trim()));
+    const header = rows[0] || [];
+    const body = rows.slice(1);
+    const cellStyle = forWord
+      ? 'border:1px solid #0f172a;padding:5px 7px;font-size:10.5pt;'
+      : 'border:1px solid #1e293b;padding:5px 8px;font-size:11px;';
+    const thStyle = forWord
+      ? 'border:1px solid #0f172a;padding:6px 7px;background:#f8fafc;font-weight:bold;text-align:center;font-size:10.5pt;'
+      : 'border:1px solid #1e293b;padding:6px 8px;background:#f8fafc;font-weight:700;text-align:center;font-size:11px;';
+    return `
+      <div style="margin-top:16px;">
+        ${judul ? `<div style="font-weight:700;font-size:11.5pt;margin-bottom:8px;text-transform:uppercase;">${escapeHtml(judul)}</div>` : ''}
+        <table style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr>${header.map((h) => `<th style="${thStyle}">${escapeHtml(h)}</th>`).join('')}</tr>
+          </thead>
+          <tbody>
+            ${body.map((r) => `<tr>${header.map((_, ci) => `<td style="${cellStyle}${ci === 0 ? 'text-align:center;' : ''}">${escapeHtml(r[ci] || '')}</td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  },
+
+  renderTemplateTab() {
+    if (!this.templateData) this.initTemplateData();
+    const t = this.templateData;
+    const { escapeHtml } = window.AdmisiUtils;
+    const lampiranHtml = this.buildLampiranTableHtml(t.lampiran_judul, t.lampiran_tabel, false);
+
+    return `
+      <div class="space-y-5">
+        <!-- Pilihan 5 Template Surat -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs flex flex-wrap gap-2">
+          ${this.OFFICIAL_TEMPLATES.map((tpl) => {
+            const active = t.tplId === tpl.id;
+            return `
+              <button type="button" onclick="AdmisiModules.persuratan.initTemplateData('${tpl.id}'); AdmisiModules.persuratan.render();" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+                active ? 'bg-[#065232] text-white shadow-xs' : 'bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100'
+              }">
+                <i class="fa-regular fa-file-lines"></i>
+                <span>${escapeHtml(tpl.name)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+          <!-- Left: Form Editor Template Surat -->
+          <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3 text-xs h-fit print:hidden">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Edit Template Surat Resmi</h3>
+              <p class="text-[11px] text-slate-500">Sesuaikan nomor, tujuan, tanggal, isi, dan lampiran sebelum disimpan atau dicetak.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nomor Surat</label>
+                <input value="${escapeHtml(t.nomor_surat)}" oninput="AdmisiModules.persuratan.templateData.nomor_surat=this.value; AdmisiModules.persuratan.checkNomorInput(this.value, 'tpl-nomor-warn')" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-indigo-700" />
+                <div id="tpl-nomor-warn" class="hidden mt-1 text-[10px] font-bold text-rose-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Nomor surat ini sudah terpakai!</div>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Tanggal Surat</label>
+                <input type="date" value="${escapeHtml(t.tanggal_surat)}" onchange="AdmisiModules.persuratan.templateData.tanggal_surat=this.value; AdmisiModules.persuratan.render();" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Sifat</label>
+                <select onchange="AdmisiModules.persuratan.templateData.sifat=this.value; AdmisiModules.persuratan.render();" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                  ${['Penting', 'Segera', 'Biasa'].map((sf) => `<option value="${sf}" ${t.sifat === sf ? 'selected' : ''}>${sf}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Lampiran</label>
+                <input value="${escapeHtml(t.lampiran || '')}" oninput="AdmisiModules.persuratan.templateData.lampiran=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Perihal / Hal *</label>
+              <input value="${escapeHtml(t.perihal)}" oninput="AdmisiModules.persuratan.templateData.perihal=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Kepada Yth. *</label>
+              <textarea rows="2" oninput="AdmisiModules.persuratan.templateData.tujuan=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200">${escapeHtml(t.tujuan)}</textarea>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Isi Surat</label>
+              <textarea rows="8" oninput="AdmisiModules.persuratan.templateData.isi_surat=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200 leading-relaxed">${escapeHtml(t.isi_surat)}</textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Jabatan Penandatangan</label>
+                <textarea rows="2" oninput="AdmisiModules.persuratan.templateData.penandatangan=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200">${escapeHtml(t.penandatangan)}</textarea>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nama Pejabat &amp; NIP</label>
+                <input value="${escapeHtml(t.nama_pejabat)}" oninput="AdmisiModules.persuratan.templateData.nama_pejabat=this.value" placeholder="Nama Pejabat" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 mb-1.5" />
+                <input value="${escapeHtml(t.nip || '')}" oninput="AdmisiModules.persuratan.templateData.nip=this.value" placeholder="NIP (opsional)" class="w-full px-3 py-1.5 rounded-xl border border-slate-200" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Tembusan (Opsional)</label>
+              <input value="${escapeHtml(t.tembusan || '')}" oninput="AdmisiModules.persuratan.templateData.tembusan=this.value" placeholder="Rektor UIN Siber Syekh Nurjati Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Judul Lampiran Tabel</label>
+              <input value="${escapeHtml(t.lampiran_judul || '')}" oninput="AdmisiModules.persuratan.templateData.lampiran_judul=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Isi Tabel Lampiran (pisahkan kolom dengan tanda <code class="text-indigo-600">|</code>)</label>
+              <textarea rows="6" oninput="AdmisiModules.persuratan.templateData.lampiran_tabel=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-[11px]">${escapeHtml(t.lampiran_tabel || '')}</textarea>
+            </div>
+            <button type="button" onclick="AdmisiModules.persuratan.render()" class="w-full py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">
+              <i class="fa-solid fa-eye mr-1"></i>Perbarui Pratinjau
+            </button>
+          </div>
+
+          <!-- Right: Pratinjau Template Surat & Lampiran -->
+          <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 print:hidden">
+              <h3 class="text-sm font-bold text-slate-900">Pratinjau Surat Siap Cetak</h3>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="AdmisiModules.persuratan.saveTemplateToKeluar()" class="px-3.5 py-1.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
+                  <i class="fa-solid fa-floppy-disk mr-1"></i>Simpan ke Surat Keluar
+                </button>
+                <button type="button" onclick="AdmisiModules.persuratan.printOfficialLetterDoc(AdmisiModules.persuratan.templateData)" class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
+                  <i class="fa-solid fa-print mr-1"></i>Cetak / PDF
+                </button>
+                <button type="button" onclick="AdmisiModules.persuratan.downloadOfficialLetterWord(AdmisiModules.persuratan.templateData)" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                  <i class="fa-solid fa-file-word mr-1"></i>Word (.doc)
+                </button>
+              </div>
+            </div>
+
+            <div class="border border-slate-300 rounded-xl p-6 sm:p-8 bg-white text-slate-900 text-xs leading-relaxed font-serif space-y-4">
+              <div class="flex items-center gap-4 border-b-[3px] border-slate-900 pb-3">
+                <img src="/assets/img/logo-uinssc-kop.png" alt="Logo UINSSC" class="w-16 sm:w-20 h-auto object-contain shrink-0" />
+                <div class="flex-1 text-center leading-tight">
+                  <div class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-900">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+                  <div class="text-xs sm:text-sm font-semibold uppercase text-slate-900 mt-0.5">UNIVERSITAS ISLAM NEGERI (UIN) SIBER</div>
+                  <div class="text-xs sm:text-sm font-semibold uppercase text-slate-900">SYEKH NURJATI CIREBON</div>
+                  <div class="text-[10px] text-slate-700 mt-1">Alamat : Jl. Perjuangan By Pass Sunyaragi Telp. (0231) 481264 Faks. (0231) 489926</div>
+                  <div class="text-[10px] text-slate-700">Cirebon 45132 Website: uinssc.ac.id</div>
+                </div>
+              </div>
+
+              <div class="flex justify-between items-start gap-4">
+                <table>
+                  <tr><td class="pr-3">Nomor</td><td>: ${escapeHtml(t.nomor_surat)}</td></tr>
+                  <tr><td class="pr-3">Sifat</td><td>: ${escapeHtml(t.sifat || 'Penting')}</td></tr>
+                  ${t.lampiran ? `<tr><td class="pr-3">Lampiran</td><td>: ${escapeHtml(t.lampiran)}</td></tr>` : ''}
+                  <tr><td class="pr-3">Perihal</td><td>: <strong>${escapeHtml(t.perihal)}</strong></td></tr>
+                </table>
+                <div class="whitespace-nowrap">Cirebon, ${escapeHtml(this.formatIndoDateLong(t.tanggal_surat))}</div>
+              </div>
+
+              <div>
+                <div>Kepada Yth.</div>
+                <div class="font-bold whitespace-pre-line">${escapeHtml(t.tujuan)}</div>
+                <div>di Tempat</div>
+              </div>
+
+              <div class="whitespace-pre-line text-justify">${escapeHtml(t.isi_surat)}</div>
+
+              <div class="flex justify-end pt-4">
+                <div class="w-72">
+                  <div class="whitespace-pre-line">${escapeHtml(t.penandatangan)},</div>
+                  <div class="h-16"></div>
+                  <div class="font-bold underline">${escapeHtml(t.nama_pejabat || '______________________')}</div>
+                  ${t.nip ? `<div class="text-[11px]">NIP. ${escapeHtml(t.nip)}</div>` : ''}
+                </div>
+              </div>
+              ${t.tembusan ? `
+                <div class="pt-3 text-[11px]">
+                  <div class="font-bold underline">Tembusan Yth.:</div>
+                  <div class="whitespace-pre-line">${escapeHtml(t.tembusan)}</div>
+                </div>
+              ` : ''}
+
+              ${lampiranHtml ? `
+                <div class="pt-6 mt-6 border-t-2 border-dashed border-slate-300">
+                  ${lampiranHtml}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  saveTemplateToKeluar() {
+    const t = this.templateData;
+    if (!t || !t.tujuan.trim() || !t.perihal.trim()) {
+      window.AdmisiApp.toast('Mohon isi Tujuan dan Perihal surat.', 'warning');
+      return;
+    }
+    const res = window.AdmisiStore.addSuratKeluar({
+      nomor_surat: t.nomor_surat,
+      tanggal_surat: t.tanggal_surat,
+      sifat: t.sifat || 'Penting',
+      tujuan: t.tujuan.trim(),
+      perihal: t.perihal.trim(),
+      isi_surat: t.isi_surat || '',
+      tembusan: t.tembusan || '',
+      penandatangan: t.nama_pejabat || t.penandatangan || 'Kepala Pusat Admisi dan Promosi',
+      status_kirim: 'Terkirim'
+    });
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message || 'Nomor surat sudah dipakai.', 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Surat dari template berhasil disimpan ke Daftar Surat Keluar!', 'success');
+    this.templateData.nomor_surat = window.AdmisiStore.getNextSuratKeluarNumber(t.tanggal_surat);
+    this.render();
+  },
+
   printOfficialLetterDoc(letter) {
     const db = window.AdmisiStore.getDB();
     const unit = db.unit_settings || {};
@@ -647,6 +976,7 @@ window.AdmisiModules.persuratan = {
           <table>
             <tr><td>Nomor</td><td>: ${escapeHtml(letter.nomor_surat)}</td></tr>
             <tr><td>Sifat</td><td>: ${escapeHtml(letter.sifat || 'Penting')}</td></tr>
+            ${letter.lampiran ? `<tr><td>Lampiran</td><td>: ${escapeHtml(letter.lampiran)}</td></tr>` : ''}
             <tr><td>Perihal</td><td>: <strong>${escapeHtml(letter.perihal)}</strong></td></tr>
           </table>
           <div>Cirebon, ${escapeHtml(this.formatIndoDateLong(letter.tanggal_surat))}</div>
@@ -659,7 +989,7 @@ window.AdmisiModules.persuratan = {
         <div class="body">${escapeHtml(bodyText)}</div>
         <div class="ttd">
           <div class="ttd-box">
-            <div>${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},</div>
+            <div style="white-space:pre-line;">${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},</div>
             <div class="space"></div>
             <div style="font-weight:700;text-decoration:underline;">${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || '______________________')}</div>
             ${letter.nip ? `<div>NIP. ${escapeHtml(letter.nip)}</div>` : ''}
@@ -669,6 +999,20 @@ window.AdmisiModules.persuratan = {
           <div class="tembusan">
             <div style="font-weight:700;text-decoration:underline;">Tembusan Yth.:</div>
             <div style="white-space:pre-line;">${escapeHtml(letter.tembusan)}</div>
+          </div>
+        ` : ''}
+        ${letter.lampiran_tabel ? `
+          <div style="page-break-before:always;padding-top:8px;">
+            <div class="kop">
+              <img src="${logoUrl}" alt="Logo UINSSC" />
+              <div class="kop-text">
+                <div class="k1">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+                <div class="k2">UNIVERSITAS ISLAM NEGERI (UIN) SIBER</div>
+                <div class="k2">SYEKH NURJATI CIREBON</div>
+                <div class="k3">Alamat : Jl. Perjuangan By Pass Sunyaragi Telp. (0231) 481264 Faks. (0231) 489926<br/>Cirebon 45132 Website: uinssc.ac.id</div>
+              </div>
+            </div>
+            ${this.buildLampiranTableHtml(letter.lampiran_judul, letter.lampiran_tabel, false)}
           </div>
         ` : ''}
       </body>
@@ -713,6 +1057,7 @@ window.AdmisiModules.persuratan = {
         <br/><br/>
         <p style="margin-left:55%;">${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/><br/><br/><br/><b><u>${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || '______________________')}</u></b>${letter.nip ? `<br/>NIP. ${escapeHtml(letter.nip)}` : ''}</p>
         ${letter.tembusan ? `<p style="font-size:11pt;"><b><u>Tembusan Yth.:</u></b><br/>${escapeHtml(letter.tembusan).replace(/\n/g, '<br/>')}</p>` : ''}
+        ${letter.lampiran_tabel ? `<br clear="all" style="page-break-before:always;" />${this.buildLampiranTableHtml(letter.lampiran_judul, letter.lampiran_tabel, true)}` : ''}
       </body></html>
     `;
     const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword' });
