@@ -32,21 +32,75 @@ window.AdmisiModules.inventaris = {
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 class="text-sm font-bold text-slate-900">Inventaris &amp; Peminjaman Perlengkapan Promosi</h3>
-              <p class="text-xs text-slate-500">Pantau stok brosur, merchandise, banner, serta peminjaman alat liputan roadshow.</p>
-            </div>
-            <div class="flex flex-wrap gap-2">
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Form Inline Inventaris -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit">
+            <h3 class="text-sm font-bold text-slate-900 mb-1">Form Input Inventaris Promosi</h3>
+            <p class="text-xs text-slate-500 mb-4">Catat stok barang, merchandise &amp; peminjaman roadshow.</p>
+            <form onsubmit="AdmisiModules.inventaris.submit(event)" class="space-y-3 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nama Barang / Perlengkapan *</label>
+                <input name="nama_barang" required placeholder="Contoh: Totebag PMB UINSSC" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Kategori</label>
+                  <select name="kategori" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                    <option value="Brosur & Cetak">Brosur &amp; Cetak</option>
+                    <option value="Merchandise">Merchandise</option>
+                    <option value="Banner & Booth">Banner &amp; Booth</option>
+                    <option value="Alat Liputan">Alat Liputan</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Kondisi</label>
+                  <select name="kondisi" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                    <option value="Baik">Baik</option>
+                    <option value="Perlu Restock">Perlu Restock</option>
+                    <option value="Rusak">Rusak</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Stok Total *</label>
+                  <input name="stok_total" type="number" min="0" required value="10" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Keluar / Dipinjam</label>
+                  <input name="stok_dipinjam" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Peminjam / PIC</label>
+                  <input name="peminjam" placeholder="Nama / Tim" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Tgl Kembali</label>
+                  <input name="tanggal_kembali" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Keperluan</label>
+                <input name="keperluan" placeholder="Contoh: Edu-Expo / Roadshow" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">
+                <i class="fa-solid fa-plus mr-1.5"></i>Simpan Barang
+              </button>
+            </form>
+          </div>
+
+          <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Daftar Inventaris &amp; Peminjaman</h3>
+                <p class="text-xs text-slate-500">Pantau stok brosur, merchandise, banner, serta peminjaman alat liputan.</p>
+              </div>
               <button type="button" onclick="AdmisiModules.inventaris.exportCSV()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-file-csv mr-1.5"></i>Export CSV
               </button>
-              <button type="button" onclick="AdmisiModules.inventaris.openModal()" class="px-4 py-2 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-plus mr-1.5"></i>Tambah Barang
-              </button>
             </div>
-          </div>
 
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -89,6 +143,7 @@ window.AdmisiModules.inventaris = {
               </tbody>
             </table>
           </div>
+        </div>
         </div>
       </div>
     `;

@@ -57,26 +57,80 @@ window.AdmisiModules.sekolah = {
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.sekolah.searchQuery=this.value; AdmisiModules.sekolah.render();" placeholder="Cari sekolah, kota, guru BK..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-56" />
-              <select onchange="AdmisiModules.sekolah.filterStatus=this.value; AdmisiModules.sekolah.render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
-                <option value="Semua" ${this.filterStatus === 'Semua' ? 'selected' : ''}>Semua Status</option>
-                <option value="Belum Dikunjungi" ${this.filterStatus === 'Belum Dikunjungi' ? 'selected' : ''}>Belum Dikunjungi</option>
-                <option value="Dijadwalkan" ${this.filterStatus === 'Dijadwalkan' ? 'selected' : ''}>Dijadwalkan</option>
-                <option value="Sudah Dikunjungi" ${this.filterStatus === 'Sudah Dikunjungi' ? 'selected' : ''}>Sudah Dikunjungi</option>
-              </select>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Form Inline Tambah Sekolah Mitra -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit">
+            <h3 class="text-sm font-bold text-slate-900 mb-1">Form Input Sekolah Mitra</h3>
+            <p class="text-xs text-slate-500 mb-4">Catat data sekolah sasaran &amp; kontak Guru BK.</p>
+            <form onsubmit="AdmisiModules.sekolah.submit(event)" class="space-y-3 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nama Sekolah / Pesantren *</label>
+                <input name="nama_sekolah" required placeholder="Contoh: SMAN 2 Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Jenjang</label>
+                  <select name="jenjang" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                    <option value="SMA">SMA</option>
+                    <option value="MA">MA</option>
+                    <option value="SMK">SMK</option>
+                    <option value="Pesantren">Pesantren</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Kota / Kab. *</label>
+                  <input name="kota" required placeholder="Kota Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Nama Guru BK</label>
+                  <input name="nama_guru_bk" placeholder="Nama PIC / BK" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">No. WA Guru BK</label>
+                  <input name="no_wa_bk" placeholder="08xxx" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Estimasi Siswa XII</label>
+                  <input name="estimasi_siswa" type="number" min="0" value="150" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Status Kunjungan</label>
+                  <select name="status_kunjungan" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                    <option value="Belum Dikunjungi">Belum Dikunjungi</option>
+                    <option value="Dijadwalkan">Dijadwalkan</option>
+                    <option value="Sudah Dikunjungi">Sudah Dikunjungi</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Catatan</label>
+                <textarea name="catatan" rows="2" placeholder="Catatan potensi / jadwal..." class="w-full px-3 py-2 rounded-xl border border-slate-200"></textarea>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">
+                <i class="fa-solid fa-plus mr-1.5"></i>Simpan Sekolah Mitra
+              </button>
+            </form>
+          </div>
+
+          <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.sekolah.searchQuery=this.value; AdmisiModules.sekolah.render();" placeholder="Cari sekolah, kota, guru BK..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-48" />
+                <select onchange="AdmisiModules.sekolah.filterStatus=this.value; AdmisiModules.sekolah.render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                  <option value="Semua" ${this.filterStatus === 'Semua' ? 'selected' : ''}>Semua Status</option>
+                  <option value="Belum Dikunjungi" ${this.filterStatus === 'Belum Dikunjungi' ? 'selected' : ''}>Belum Dikunjungi</option>
+                  <option value="Dijadwalkan" ${this.filterStatus === 'Dijadwalkan' ? 'selected' : ''}>Dijadwalkan</option>
+                  <option value="Sudah Dikunjungi" ${this.filterStatus === 'Sudah Dikunjungi' ? 'selected' : ''}>Sudah Dikunjungi</option>
+                </select>
+              </div>
               <button type="button" onclick="AdmisiModules.sekolah.exportCSV()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-file-csv mr-1.5"></i>Export CSV
               </button>
-              <button type="button" onclick="AdmisiModules.sekolah.openModal()" class="px-4 py-2 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-plus mr-1.5"></i>Tambah Sekolah
-              </button>
             </div>
-          </div>
 
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -116,6 +170,7 @@ window.AdmisiModules.sekolah = {
               </tbody>
             </table>
           </div>
+        </div>
         </div>
       </div>
     `;

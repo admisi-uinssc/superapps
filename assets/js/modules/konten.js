@@ -42,15 +42,68 @@ window.AdmisiModules.konten = {
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <select onchange="AdmisiModules.konten.filterPlatform=this.value; AdmisiModules.konten.render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
-              ${['Semua', 'Instagram', 'TikTok', 'YouTube', 'Website', 'WhatsApp Channel'].map((p) => `<option value="${p}" ${this.filterPlatform === p ? 'selected' : ''}>${p === 'Semua' ? 'Semua Platform' : p}</option>`).join('')}
-            </select>
-            <button type="button" onclick="AdmisiModules.konten.openModal()" class="px-4 py-2 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
-              <i class="fa-solid fa-plus mr-1.5"></i>Jadwalkan Konten
-            </button>
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Form Inline Kalender Konten -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit">
+            <h3 class="text-sm font-bold text-slate-900 mb-1">Form Jadwal Konten</h3>
+            <p class="text-xs text-slate-500 mb-4">Rencanakan produksi konten promosi &amp; jadwal tayangnya.</p>
+            <form onsubmit="AdmisiModules.konten.submit(event)" class="space-y-3 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Judul / Topik Konten *</label>
+                <input name="judul" required placeholder="Contoh: Reels Jalur UM-PTKIN" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Platform</label>
+                  <select name="platform" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                    <option value="Instagram">Instagram</option>
+                    <option value="TikTok">TikTok</option>
+                    <option value="YouTube">YouTube</option>
+                    <option value="Website">Website</option>
+                    <option value="WhatsApp Channel">WhatsApp Channel</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Target Tayang</label>
+                  <input name="tanggal_tayang" type="date" value="${new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Status</label>
+                  <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                    <option value="Ide">Ide</option>
+                    <option value="Produksi">Produksi</option>
+                    <option value="Siap Tayang">Siap Tayang</option>
+                    <option value="Tayang">Tayang</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">PIC / Kreator</label>
+                  <input name="pic" placeholder="Nama PIC / Duta" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Link Hasil (Opsional)</label>
+                <input name="link_hasil" type="url" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Catatan</label>
+                <textarea name="catatan" rows="2" placeholder="Catatan konsep / brief..." class="w-full px-3 py-2 rounded-xl border border-slate-200"></textarea>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">
+                <i class="fa-solid fa-plus mr-1.5"></i>Jadwalkan Konten
+              </button>
+            </form>
           </div>
+
+          <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h3 class="text-sm font-bold text-slate-900">Daftar Jadwal Konten &amp; Publikasi</h3>
+              <select onchange="AdmisiModules.konten.filterPlatform=this.value; AdmisiModules.konten.render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
+                ${['Semua', 'Instagram', 'TikTok', 'YouTube', 'Website', 'WhatsApp Channel'].map((p) => `<option value="${p}" ${this.filterPlatform === p ? 'selected' : ''}>${p === 'Semua' ? 'Semua Platform' : p}</option>`).join('')}
+              </select>
+            </div>
 
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -84,6 +137,7 @@ window.AdmisiModules.konten = {
               </tbody>
             </table>
           </div>
+        </div>
         </div>
       </div>
     `;

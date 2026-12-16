@@ -47,16 +47,73 @@ window.AdmisiModules.kunjungan = {
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Form Inline Kunjungan Sekolah -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit">
+            <h3 class="text-sm font-bold text-slate-900 mb-1">Form Kunjungan Sekolah</h3>
+            <p class="text-xs text-slate-500 mb-4">Daftarkan jadwal Edu-Visit / Campus Tour sekolah ke UINSSC.</p>
+            <form onsubmit="AdmisiModules.kunjungan.submit(event)" class="space-y-3 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nama Sekolah / Lembaga *</label>
+                <input name="nama_sekolah" required placeholder="Contoh: MAN 1 Indramayu" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Kota / Kab.</label>
+                  <input name="kota" placeholder="Indramayu" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Jumlah Peserta</label>
+                  <input name="jumlah_peserta" type="number" min="1" value="50" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Tanggal *</label>
+                  <input name="tanggal" type="date" required value="${new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Jam</label>
+                  <input name="jam" type="time" value="09:00" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Ruang Penerimaan</label>
+                <input name="ruang_penerimaan" value="Auditorium Gedung Siber" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Petugas / Pendamping</label>
+                  <input name="pendamping" placeholder="Tim Admisi & Duta" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Kontak WA PIC</label>
+                  <input name="kontak_pic" placeholder="08xxx" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Status</label>
+                <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                  <option value="Menunggu">Menunggu</option>
+                  <option value="Dikonfirmasi">Dikonfirmasi</option>
+                  <option value="Selesai">Selesai</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Catatan</label>
+                <textarea name="catatan" rows="2" placeholder="Kebutuhan konsumsi, materi, dll..." class="w-full px-3 py-2 rounded-xl border border-slate-200"></textarea>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">
+                <i class="fa-solid fa-plus mr-1.5"></i>Simpan Jadwal Kunjungan
+              </button>
+            </form>
+          </div>
+
+          <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div>
               <h3 class="text-sm font-bold text-slate-900">Jadwal Kunjungan Sekolah (Campus Tour / Edu-Visit)</h3>
               <p class="text-xs text-slate-500">Catat kunjungan sekolah ke Gedung Siber UINSSC beserta ruangan &amp; Duta pendamping.</p>
             </div>
-            <button type="button" onclick="AdmisiModules.kunjungan.openModal()" class="px-4 py-2 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
-              <i class="fa-solid fa-plus mr-1.5"></i>Tambah Kunjungan
-            </button>
-          </div>
 
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -101,6 +158,7 @@ window.AdmisiModules.kunjungan = {
               </tbody>
             </table>
           </div>
+        </div>
         </div>
       </div>
     `;
