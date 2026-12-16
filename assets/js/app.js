@@ -5,6 +5,7 @@ window.AdmisiApp = (function () {
     keuangan: '/keuangan-rkkl',
     persuratan: '/persuratan-agenda',
     promosi: '/rekap-link-promosi',
+    berita: '/buat-berita',
     pengunjung: '/pengunjung-survey',
     rekapwa: '/rekap-wa',
     pmb: '/rekap-pmb',
@@ -49,6 +50,10 @@ window.AdmisiApp = (function () {
     promosi: {
       title: 'Rekap Link Sosialisasi & Promosi',
       subtitle: 'Repositori Tautan Kampanye Multi-Platform & Metrik Tayangan'
+    },
+    berita: {
+      title: 'Buat Berita Otomatis (5W+1H)',
+      subtitle: 'Generator Naskah Berita dari Form 5W+1H atau Notulensi Kegiatan Lengkap dengan Upload Foto'
     },
     pengunjung: {
       title: 'Laporan Pengunjung Admisi',
@@ -104,14 +109,15 @@ window.AdmisiApp = (function () {
     }
   };
 
-  const ADMIN_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'pengunjung', 'rekapwa', 'pmb', 'duta', 'sekolah', 'mediakit', 'inventaris', 'konten', 'kunjungan'];
-  const DUTA_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'pengunjung', 'rekapwa', 'pmb', 'duta', 'sekolah', 'mediakit', 'inventaris', 'konten', 'kunjungan'];
+  const ADMIN_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'berita', 'pengunjung', 'rekapwa', 'pmb', 'duta', 'sekolah', 'mediakit', 'inventaris', 'konten', 'kunjungan'];
+  const DUTA_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'berita', 'pengunjung', 'rekapwa', 'pmb', 'duta', 'sekolah', 'mediakit', 'inventaris', 'konten', 'kunjungan'];
 
   const LAUNCHER_MODULES = [
     { id: 'dashboard', label: 'Dashboard Eksekutif', icon: 'fa-solid fa-chart-pie', accent: 'from-[#065232] to-[#B8862D]' },
     { id: 'keuangan', label: 'Keuangan & RKKL', icon: 'fa-solid fa-wallet', accent: 'from-[#046c32] to-[#B8862D]' },
     { id: 'persuratan', label: 'Persuratan & Agenda', icon: 'fa-solid fa-envelope-open-text', accent: 'from-[#065232] to-[#d99b26]' },
     { id: 'promosi', label: 'Rekap Link Promosi', icon: 'fa-solid fa-bullhorn', accent: 'from-[#00873E] to-[#B8862D]' },
+    { id: 'berita', label: 'Buat Berita 5W+1H', icon: 'fa-solid fa-newspaper', accent: 'from-[#065232] to-[#B8862D]' },
     { id: 'pengunjung', label: 'Pengunjung & Survey', icon: 'fa-solid fa-users-viewfinder', accent: 'from-[#00873E] to-[#c99636]' },
     { id: 'rekapwa', label: 'Rekap WA & Share', icon: 'fa-brands fa-whatsapp', accent: 'from-[#059669] to-[#B8862D]' },
     { id: 'pmb', label: 'Rekap PMB', icon: 'fa-solid fa-graduation-cap', accent: 'from-[#042417] to-[#B8862D]' },

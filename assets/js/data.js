@@ -771,6 +771,8 @@ window.AdmisiData = {
       { id: 'knj-1', nama_sekolah: 'MA Negeri 1 Indramayu', kota: 'Indramayu', tanggal: '2026-12-22', jam: '09:00', jumlah_peserta: 120, ruang_penerimaan: 'Auditorium Gedung Siber Lt. 1', pendamping: 'Tim Admisi & Duta Utama', kontak_pic: '081398765432', status: 'Dikonfirmasi', catatan: 'Kunjungan edukasi & pengenalan kampus siber.' }
     ],
 
+    berita_draft: [],
+
     unit_settings: {
       nama_unit: 'Pusat Admisi dan Promosi',
       kode_unit: 'PUSAT - P.AP',

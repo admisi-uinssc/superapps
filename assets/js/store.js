@@ -35,6 +35,7 @@ window.AdmisiStore = (function () {
     'inventaris_promosi',
     'kalender_konten',
     'kunjungan_sekolah',
+    'berita_draft',
     'notifications'
   ];
 
@@ -92,7 +93,7 @@ window.AdmisiStore = (function () {
         parsed.survey_kepuasan = [];
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
-      ['sekolah_mitra', 'media_kit', 'inventaris_promosi', 'kalender_konten', 'kunjungan_sekolah'].forEach((k) => {
+      ['sekolah_mitra', 'media_kit', 'inventaris_promosi', 'kalender_konten', 'kunjungan_sekolah', 'berita_draft'].forEach((k) => {
         if (!Array.isArray(parsed[k])) {
           parsed[k] = cloneInitial()[k] || [];
           localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));

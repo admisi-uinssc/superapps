@@ -7,6 +7,7 @@
     { "source": "/keuangan-rkkl", "destination": "/" },
     { "source": "/persuratan-agenda", "destination": "/" },
     { "source": "/rekap-link-promosi", "destination": "/" },
+    { "source": "/buat-berita", "destination": "/" },
     { "source": "/pengunjung-survey", "destination": "/" },
     { "source": "/rekap-wa", "destination": "/" },
     { "source": "/rekap-pmb", "destination": "/" },
