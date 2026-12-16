@@ -16,7 +16,14 @@ window.AdmisiModules.sekolah = {
   },
 
   render() {
-    const list = window.AdmisiStore.getDB().sekolah_mitra || [];
+    let list = window.AdmisiStore.getDB().sekolah_mitra || [];
+    if (list.length <= 2 && window.AdmisiData?.INITIAL_DB?.sekolah_mitra?.length > 2) {
+      list = JSON.parse(JSON.stringify(window.AdmisiData.INITIAL_DB.sekolah_mitra));
+      window.AdmisiStore.getDB().sekolah_mitra = list;
+      if (typeof window.AdmisiStore.upsertCollectionItem === 'function' && list[0]) {
+        window.AdmisiStore.upsertCollectionItem('sekolah_mitra', 'sek', list[0], 'sekolah');
+      }
+    }
     const roleCfg = window.AdmisiStore.getRolePermissions();
     const { escapeHtml } = window.AdmisiUtils;
 
