@@ -224,9 +224,14 @@ window.AdmisiModules.berita = {
                         <div class="text-[10px] font-bold text-slate-500">Foto ${idx + 1} ${idx === 0 ? '(Foto Utama)' : ''}</div>
                         <input value="${escapeHtml(ph.caption)}" oninput="AdmisiModules.berita.updatePhotoCaption(${idx}, this.value)" placeholder="Keterangan / caption foto..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px]" />
                       </div>
-                      <button type="button" onclick="AdmisiModules.berita.removePhoto(${idx})" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer" title="Hapus foto">
-                        <i class="fa-solid fa-trash-can"></i>
-                      </button>
+                      <div class="flex flex-col gap-1">
+                        <a href="${ph.dataUrl}" download="foto-berita-${idx + 1}.jpg" class="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg cursor-pointer" title="Unduh foto untuk upload ke WordPress">
+                          <i class="fa-solid fa-download"></i>
+                        </a>
+                        <button type="button" onclick="AdmisiModules.berita.removePhoto(${idx})" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer" title="Hapus foto">
+                          <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                      </div>
                     </div>
                   `).join('')}
                 </div>
@@ -654,13 +659,31 @@ window.AdmisiModules.berita = {
   publishToPmb() {
     const title = (this.generatedTitle || '').trim();
     const body = (this.generatedBody || '').trim();
-    if (title || body) {
-      const text = title && body ? `${title}\n\n${body}` : (title || body);
-      navigator.clipboard?.writeText(text);
-      window.AdmisiApp.toast('Naskah berita disalin! Membuka halaman Upload Berita PMB (WordPress)...', 'success');
-    } else {
+    const baseUrl = 'https://pmb.uinssc.ac.id/wp-admin/post-new.php';
+
+    if (!title && !body) {
       window.AdmisiApp.toast('Membuka halaman Upload Berita PMB (WordPress)...', 'info');
+      window.open(baseUrl, '_blank', 'noopener,noreferrer');
+      return;
     }
-    window.open('https://pmb.uinssc.ac.id/wp-admin/post-new.php', '_blank', 'noopener,noreferrer');
+
+    const fullText = title && body ? `${title}\n\n${body}` : (title || body);
+    navigator.clipboard?.writeText(fullText);
+
+    const params = new URLSearchParams();
+    if (title) params.set('post_title', title);
+    if (body) params.set('content', body);
+    const targetUrl = `${baseUrl}?${params.toString()}`;
+
+    if (targetUrl.length > 3500) {
+      const shortParams = new URLSearchParams();
+      if (title) shortParams.set('post_title', title);
+      shortParams.set('content', body.slice(0, 1800) + '\n\n[Naskah lengkap sudah disalin ke clipboard — silakan Paste jika terpotong]');
+      window.AdmisiApp.toast('Membuka WordPress PMB dengan judul & isi terisi otomatis (naskah lengkap juga disalin).', 'success');
+      window.open(`${baseUrl}?${shortParams.toString()}`, '_blank', 'noopener,noreferrer');
+    } else {
+      window.AdmisiApp.toast('Membuka WordPress PMB dengan judul & isi berita terisi otomatis!', 'success');
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    }
   }
 };
