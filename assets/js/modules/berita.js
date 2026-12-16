@@ -255,6 +255,9 @@ window.AdmisiModules.berita = {
                   <button type="button" onclick="AdmisiModules.berita.downloadWord()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
                     <i class="fa-solid fa-file-word mr-1"></i>Word (.doc)
                   </button>
+                  <button type="button" onclick="AdmisiModules.berita.publishToPmb()" class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer">
+                    <i class="fa-solid fa-cloud-arrow-up mr-1"></i>Upload ke Website PMB
+                  </button>
                 </div>
               </div>
 
@@ -646,5 +649,18 @@ window.AdmisiModules.berita = {
     a.download = `Berita_Admisi_${new Date().toISOString().slice(0, 10)}.doc`;
     a.click();
     window.AdmisiApp.toast('Dokumen berita (.doc) berhasil diunduh!', 'success');
+  },
+
+  publishToPmb() {
+    const title = (this.generatedTitle || '').trim();
+    const body = (this.generatedBody || '').trim();
+    if (title || body) {
+      const text = title && body ? `${title}\n\n${body}` : (title || body);
+      navigator.clipboard?.writeText(text);
+      window.AdmisiApp.toast('Naskah berita disalin! Membuka halaman Upload Berita PMB (WordPress)...', 'success');
+    } else {
+      window.AdmisiApp.toast('Membuka halaman Upload Berita PMB (WordPress)...', 'info');
+    }
+    window.open('https://pmb.uinssc.ac.id/wp-admin/post-new.php', '_blank', 'noopener,noreferrer');
   }
 };
