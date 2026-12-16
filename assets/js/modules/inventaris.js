@@ -3,7 +3,7 @@ window.AdmisiModules = window.AdmisiModules || {};
 window.AdmisiModules.inventaris = {
   render() {
     const list = window.AdmisiStore.getDB().inventaris_promosi || [];
-    const roleCfg = window.AdmisiStore.getRolePermissions();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
     const { escapeHtml } = window.AdmisiUtils;
 
     const totalItem = list.length;

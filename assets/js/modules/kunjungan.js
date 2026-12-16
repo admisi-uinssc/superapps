@@ -12,7 +12,7 @@ window.AdmisiModules.kunjungan = {
 
   render() {
     const list = window.AdmisiStore.getDB().kunjungan_sekolah || [];
-    const roleCfg = window.AdmisiStore.getRolePermissions();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
     const { escapeHtml } = window.AdmisiUtils;
 
     const total = list.length;

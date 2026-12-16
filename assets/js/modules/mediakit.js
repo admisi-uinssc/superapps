@@ -5,7 +5,7 @@ window.AdmisiModules.mediakit = {
 
   render() {
     const list = window.AdmisiStore.getDB().media_kit || [];
-    const roleCfg = window.AdmisiStore.getRolePermissions();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
     const { escapeHtml } = window.AdmisiUtils;
     const cats = ['Semua', 'Brosur PMB', 'Profil Prodi', 'Info UKT & Beasiswa', 'Template Caption WA/Medsos', 'Logo & Desain'];
     const filtered = list.filter((m) => this.filterKategori === 'Semua' || m.kategori === this.filterKategori);

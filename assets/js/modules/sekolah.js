@@ -24,7 +24,7 @@ window.AdmisiModules.sekolah = {
         window.AdmisiStore.upsertCollectionItem('sekolah_mitra', 'sek', list[0], 'sekolah');
       }
     }
-    const roleCfg = window.AdmisiStore.getRolePermissions();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
     const { escapeHtml } = window.AdmisiUtils;
 
     const q = (this.searchQuery || '').toLowerCase();

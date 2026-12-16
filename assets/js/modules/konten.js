@@ -5,7 +5,7 @@ window.AdmisiModules.konten = {
 
   render() {
     const list = window.AdmisiStore.getDB().kalender_konten || [];
-    const roleCfg = window.AdmisiStore.getRolePermissions();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
     const { escapeHtml } = window.AdmisiUtils;
     const filtered = list.filter((k) => this.filterPlatform === 'Semua' || k.platform === this.filterPlatform);
 

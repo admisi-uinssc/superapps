@@ -354,7 +354,14 @@ window.AdmisiApp = (function () {
     }
     const mod = window.AdmisiModules[route];
     if (mod && typeof mod.render === 'function') {
-      mod.render();
+      try {
+        mod.render();
+      } catch (err) {
+        const mainEl = document.getElementById('main-content');
+        if (mainEl) {
+          mainEl.innerHTML = `<div class="p-6 bg-white rounded-2xl border border-rose-200 text-rose-700 text-xs font-bold">Gagal merender modul: ${window.AdmisiUtils.escapeHtml(err.message || String(err))}</div>`;
+        }
+      }
       return;
     }
     const main = document.getElementById('main-content');
