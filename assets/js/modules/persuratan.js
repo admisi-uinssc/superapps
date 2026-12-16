@@ -52,90 +52,58 @@ window.AdmisiModules.persuratan = {
 
   OFFICIAL_TEMPLATES: [
     {
-      id: 'undangan_sosialisasi',
-      name: 'Undangan Rapat Persiapan Sosialisasi PMB',
+      id: 'undangan_rapat',
+      name: 'Undangan Rapat',
       badge: 'Undangan Rapat',
       sifat: 'Penting',
       lampiran: '1 (satu) Lembar',
-      perihal: 'Undangan Rapat Evaluasi & Persiapan Sosialisasi PMB',
+      perihal: 'Undangan Rapat',
       tujuan: '(Daftar Nama Terlampir)',
       penandatangan: 'Kepala Pusat Admisi dan Promosi',
       nama_pejabat: 'Basiran, S.Ag., M.A.',
       nip: '',
       tembusan: '',
-      isi_surat: `Assalamu'alaikum Wr. Wb.\n\nDalam rangka meningkatkan peminat pendaftar calon mahasiswa baru pada UIN Siber Syekh Nurjati Cirebon, dengan ini kami mengundang Bapak/Ibu untuk hadir dalam kegiatan rapat persiapan & evaluasi sosialisasi PMB yang akan dilaksanakan pada:\n\nHari/Tanggal : Jum'at, 09 Mei 2026\nPukul        : 08.00 WIB s.d. 16.00 WIB\nTempat       : Ruang Rapat Gedung Siber UINSSC\nAgenda       : 1. Evaluasi Sosialisasi PMB\n               2. Persiapan Jadwal Kunjungan Sekolah\n\nDemikian undangan ini kami sampaikan. Atas perhatian dan kerja samanya diucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`,
-      lampiran_judul: 'LAMPIRAN: DAFTAR NAMA PESERTA RAPAT PERSIAPAN SOSIALISASI PMB',
-      lampiran_tabel: `NO | NAMA | JABATAN\n1 | Zainal Arifin, S.Ag | Kepala Bagian Umum dan Layanan Akademik\n2 | Hj. Lina Hartina, S.Sos. | Pengembang Teknologi Pembelajaran Ahli Muda\n3 | Rita Rachmawati R, S.E., M.Ak | Arsiparis Ahli Muda\n4 | Asep Saiwan, S.Kom | Pranata Komputer Ahli Pertama\n5 | Mukti Ali Fauzi, S.Pd.I | Arsiparis Ahli Muda\n6 | Tia Triana Suharyantini, S.IP | Analis SDM Aparatur Ahli Pertama\n7 | Indri Nurhidayati, S.E | Analis SDM Aparatur Ahli Pertama\n8 | Oktavianus Bere, S.Sos. | Pranata Hubungan Masyarakat Ahli Pertama\n9 | Suhari, SE | Layanan Akademik\n10 | Sugeng, SE | Layanan Akademik\n11 | Tim Admisi & Duta Kampus | Tim Admisi & Promosi`
+      isi_surat: `Assalamu'alaikum Wr. Wb.\n\nDalam rangka koordinasi dan pembahasan program kerja Pusat Admisi dan Promosi UIN Siber Syekh Nurjati Cirebon, dengan ini kami mengundang Bapak/Ibu untuk hadir pada rapat yang akan dilaksanakan pada:\n\nHari/Tanggal : Jum'at, 09 Mei 2026\nPukul        : 08.00 WIB s.d. selesai\nTempat       : Ruang Rapat Gedung Siber UINSSC\nAgenda       : 1. Evaluasi & Persiapan Sosialisasi PMB\n               2. Koordinasi Teknis & Tindak Lanjut\n\nDemikian undangan ini kami sampaikan. Atas perhatian dan kehadirannya kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`,
+      lampiran_judul: 'LAMPIRAN: DAFTAR NAMA PESERTA RAPAT',
+      lampiran_tabel: `NO | NAMA | JABATAN\n1 | Zainal Arifin, S.Ag | Kepala Bagian Umum dan Layanan Akademik\n2 | Hj. Lina Hartina, S.Sos. | Pengembang Teknologi Pembelajaran Ahli Muda\n3 | Rita Rachmawati R, S.E., M.Ak | Arsiparis Ahli Muda\n4 | Asep Saiwan, S.Kom | Pranata Komputer Ahli Pertama\n5 | Oktavianus Bere, S.Sos. | Pranata Hubungan Masyarakat Ahli Pertama\n6 | Tim Admisi & Duta Kampus | Tim Admisi & Promosi`
     },
     {
-      id: 'perbaikan_mobil',
-      name: 'Permohonan Perbaikan Mobil Dinas',
-      badge: 'Operasional',
-      sifat: 'Penting',
-      lampiran: '1 (satu) Berkas',
-      perihal: 'Permohonan Perbaikan Mobil',
-      tujuan: 'Kepala Bagian Umum dan Layanan Akademik\nUIN Siber Syekh Nurjati Cirebon',
-      penandatangan: 'Kepala Unit Admisi dan Promosi\nUniversitas Islam Negeri Siber Syekh Nurjati Cirebon',
-      nama_pejabat: 'Basiran, S.Ag., MA.',
-      nip: '',
-      tembusan: '',
-      isi_surat: `Assalamu'alaikum warahmatullahi wabarakatuh,\n\nSehubungan dengan adanya kerusakan pada kendaraan dinas/operasional Pusat Admisi dan Promosi dengan rincian sebagai berikut:\n\n• Jenis/Model Mobil : INNOVA\n• Nomor Polisi      : E 607 A\n\nMaka dengan ini kami mengajukan permohonan perbaikan mobil tersebut agar dapat kembali digunakan dengan baik untuk menunjang kegiatan operasional.\n\nDemikian surat permohonan ini kami sampaikan, atas perhatian dan tindak lanjutnya kami ucapkan terima kasih.\n\nWassalamu'alaikum warahmatullahi wabarakatuh.`,
-      lampiran_judul: 'LAMPIRAN: DAFTAR JENIS KERUSAKAN KENDARAAN DINAS',
-      lampiran_tabel: `NO | JENIS KERUSAKAN\n1 | Cek Aki dan Kelistrikan (Aki tekor ketika mobil tidak dipakai)\n2 | Oli Mesin\n3 | Oli Rem\n4 | Coolant Radiator\n5 | Air Wiper\n6 | Perawatan Mesin\n7 | Ganti Headunit\n8 | Perawatan AC\n9 | Power Steering\n10 | Cat Ulang Body\n11 | Kunci Pintu Remot tidak berfungsi\n12 | Stir Keras dan Berat\n13 | Pintu Rembes Ketika Hujan\n14 | Servis Filter\n15 | Tune up`
-    },
-    {
-      id: 'dispensasi_ami',
-      name: 'Permohonan Dispensasi AMI Tim Admisi',
-      badge: 'Dispensasi AMI',
+      id: 'surat_dispensasi',
+      name: 'Surat Dispensasi',
+      badge: 'Dispensasi',
       sifat: 'Penting',
       lampiran: '1 (satu) Lembar',
-      perihal: 'Permohonan Dispensasi Tugas Duta Kampus (AMI)',
+      perihal: 'Permohonan Dispensasi Tugas Mahasiswa / Duta Kampus',
       tujuan: 'Bapak/Ibu Dosen Pengampu Mata Kuliah\ndi lingkungan UIN Siber Syekh Nurjati Cirebon',
       penandatangan: 'Kepala Pusat Admisi dan Promosi\nUIN Siber Syekh Nurjati Cirebon',
-      nama_pejabat: 'Basiran, S.Ag., MA',
+      nama_pejabat: 'Basiran, S.Ag., M.A.',
       nip: '',
       tembusan: '',
-      isi_surat: `Assalamu'alaikum warahmatullahi wabarakatuh,\n\nDalam rangka mendukung kelancaran Audit Mutu Internal (AMI) Pusat Admisi dan Promosi UIN Siber Syekh Nurjati Cirebon yang akan dilaksanakan pada:\n\nHari/Tanggal : Jumat, 26 September 2025\nWaktu        : Pukul 13.00 WIB s.d. selesai\nTempat       : Gedung Siber Lt. 1, UIN Siber Syekh Nurjati Cirebon\n\nDengan ini kami mengajukan dispensasi akademik bagi para Tim Admisi yang terlibat langsung dalam kegiatan tersebut sebagai bagian dari tim pendukung strategis.\n\nKami memohon kepada Bapak/Ibu Dosen untuk memberikan kebijaksanaan berupa izin kepada yang bersangkutan untuk tidak mengikuti perkuliahan atau kegiatan akademik lainnya pada hari dan tanggal tersebut.\n\nDemikian surat ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.\n\nWassalamu'alaikum warahmatullahi wabarakatuh.`,
-      lampiran_judul: 'LAMPIRAN: DAFTAR NAMA TIM ADMISI DAN PROMOSI UIN SIBER SYEKH NURJATI CIREBON',
-      lampiran_tabel: `NO | NAMA | NIM | JURUSAN\n1 | Hikmat Nasori | 2381050047 | Tadris Matematika\n2 | Maghfiroh | 2284110126 | Komunikasi dan Penyiaran Islam\n3 | Mochamad Ramadhan | 2284110141 | Komunikasi dan Penyiaran Islam\n4 | Lisma Amelia | 2285110174 | Sejarah dan Peradaban Islam\n5 | Intan Maulana | 2384110080 | Komunikasi dan Penyiaran Islam`
+      isi_surat: `Assalamu'alaikum warahmatullahi wabarakatuh,\n\nDalam rangka mendukung kelancaran kegiatan Pusat Admisi dan Promosi UIN Siber Syekh Nurjati Cirebon yang akan dilaksanakan pada:\n\nHari/Tanggal : Senin, 5 Mei 2025\nWaktu        : Pukul 07.00 WIB s.d. selesai\nTempat       : Gedung Siber, UIN Siber Syekh Nurjati Cirebon\n\nDengan ini kami mengajukan dispensasi akademik bagi mahasiswa / Tim Admisi & Duta Kampus yang terlibat langsung dalam kegiatan tersebut.\n\nKami memohon kepada Bapak/Ibu Dosen untuk memberikan kebijaksanaan berupa izin kepada yang bersangkutan untuk tidak mengikuti perkuliahan atau kegiatan akademik lainnya pada hari dan tanggal tersebut.\n\nDemikian surat ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.\n\nWassalamu'alaikum warahmatullahi wabarakatuh.`,
+      lampiran_judul: 'LAMPIRAN: DAFTAR NAMA PENERIMA DISPENSASI',
+      lampiran_tabel: `NO | NAMA | NIM | JURUSAN | JABATAN\n1 | Hikmat Nasori | 2381050047 | Tadris Matematika | Duta Kampus Utama Putra\n2 | Maghfiroh | 2284110126 | Komunikasi dan Penyiaran Islam | Duta Kampus Utama Putri\n3 | Mochamad Ramadhan | 2284110141 | Komunikasi dan Penyiaran Islam | Duta Kampus Wakil 1\n4 | Lisma Amelia | 2285110174 | Sejarah dan Peradaban Islam | Duta Kampus Wakil 1\n5 | Intan Maulana | 2384110080 | Komunikasi dan Penyiaran Islam | Duta Kampus Wakil 2`
     },
     {
-      id: 'undangan_mou',
-      name: 'Undangan Rapat Kerja Sama / MOU PJJ',
-      badge: 'Undangan MOU',
+      id: 'peminjaman_mobil',
+      name: 'Peminjaman Mobil',
+      badge: 'Operasional',
       sifat: 'Penting',
-      lampiran: '4 (Empat) Lembar',
-      perihal: 'Undangan Rapat Tata Kelola PJJ & Kerja Sama (MOU)',
-      tujuan: 'Bapak/Ibu Peserta\n(Daftar Terlampir)',
-      penandatangan: 'Wakil Rektor Bidang Kemahasiswaan dan Kerja Sama\nUIN Siber Syekh Nurjati Cirebon',
-      nama_pejabat: 'Prof. Dr. H. Hajam, M.Ag.',
-      nip: '196707212003121002',
-      tembusan: 'Rektor UIN Siber Syekh Nurjati Cirebon',
-      isi_surat: `Assalamu'alaikum Wr. Wb.\n\nDalam rangka mendiskusikan Tata Kelola Pendidikan Jarak Jauh (PJJ) antara UPT PJJ UIN Siber Syekh Nurjati Cirebon dan Mitra Kerja Sama (MOU), kami mengundang Bapak/Ibu untuk hadir pada:\n\nHari   : Rabu, 16 Desember 2026\nPukul  : 09.00 – 16.00 WIB\nTempat : Ruang IKA Gedung Siber Lt. 3, UIN SSC\n\nDemikian undangan ini kami sampaikan. Atas perhatian dan kerjasamanya, kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`,
-      lampiran_judul: 'LAMPIRAN: RUNDOWN KEGIATAN & DAFTAR PESERTA',
-      lampiran_tabel: `WAKTU (WIB) | KEGIATAN | PIC / NARASUMBER\n09.00–09.30 | Pembukaan, sambutan pimpinan & penyampaian profil institusi | MC, Pimpinan UINSSC, UPT PJJ, Pimpinan Mitra\n09.30–10.45 | Rapat Sesi I: Tata kelola kelembagaan, regulasi PJJ & SPMI | Pimpinan UPT PJJ, LPM, Tim Akademik\n10.45–12.00 | Rapat Sesi II: Infrastruktur teknologi, LMS & pemanfaatan AI | Pustikom, Admin LMS, Tim IT\n12.00–13.00 | Ishoma (istirahat, salat, dan ramah tamah) | Seluruh peserta\n13.00–14.30 | Rapat Sesi III: Sistem PMB digital, promosi digital & rekrutmen | Tim Admisi, Humas, Pengelola PJJ\n14.30–15.30 | Rapat Sesi IV: Pengembangan SDM, konten digital & studio siber | Tim PIPD, UPT PJJ, Delegasi Mitra\n15.30–16.00 | Perumusan rekomendasi, rencana tindak lanjut & penutupan | Pimpinan, Moderator, Seluruh peserta`
-    },
-    {
-      id: 'dispensasi_apt',
-      name: 'Dispensasi Tugas Duta Kampus (APT / Akreditasi)',
-      badge: 'Dispensasi APT',
-      sifat: 'Penting',
-      lampiran: '1 (satu) Lembar',
-      perihal: 'Permohonan Dispensasi Tugas Duta Kampus',
-      tujuan: 'Bapak/Ibu Dosen Pengampu Mata Kuliah\ndi lingkungan UIN Siber Syekh Nurjati Cirebon',
-      penandatangan: 'Kepala Unit Admisi dan Promosi\nUniversitas Islam Negeri Siber Syekh Nurjati Cirebon',
-      nama_pejabat: 'Basiran, S.Ag., MA.',
+      lampiran: '-',
+      perihal: 'Permohonan Peminjaman Mobil Dinas / Operasional',
+      tujuan: 'Kepala Bagian Umum dan Layanan Akademik\nUIN Siber Syekh Nurjati Cirebon',
+      penandatangan: 'Kepala Pusat Admisi dan Promosi\nUIN Siber Syekh Nurjati Cirebon',
+      nama_pejabat: 'Basiran, S.Ag., M.A.',
       nip: '',
       tembusan: '',
-      isi_surat: `Assalamu'alaikum warahmatullahi wabarakatuh,\n\nDalam rangka mendukung kelancaran Akreditasi Perguruan Tinggi (APT) yang akan dilaksanakan pada:\n\nHari/Tanggal : Senin, 5 Mei 2025\nWaktu        : Pukul 07.00 WIB s.d. selesai\nTempat       : Gedung Siber, UIN Siber Syekh Nurjati Cirebon\n\nDengan ini kami mengajukan dispensasi akademik bagi para Duta Kampus yang terlibat langsung dalam kegiatan tersebut sebagai bagian dari tim pendukung strategis. Para mahasiswa tersebut akan menjalankan tugas-tugas penting yang berkaitan dengan representasi institusi, kehumasan, serta pelayanan informasi kepada asesor akreditasi.\n\nKami memohon kepada Bapak/Ibu Dosen untuk memberikan kebijaksanaan berupa izin kepada yang bersangkutan untuk tidak mengikuti perkuliahan atau kegiatan akademik lainnya pada hari dan tanggal tersebut.\n\nDemikian surat ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.\n\nWassalamu'alaikum warahmatullahi wabarakatuh.`,
-      lampiran_judul: 'LAMPIRAN: DAFTAR NAMA DUTA KAMPUS PESERTA AKREDITASI PERGURUAN TINGGI',
-      lampiran_tabel: `NO | NAMA | NIM | JURUSAN | JABATAN\n1 | Hikmat Nasori | 2381050047 | Tadris Matematika | Duta Kampus Utama Putra\n2 | Maghfiroh | 2284110126 | Komunikasi dan Penyiaran Islam | Duta Kampus Utama Putri\n3 | Mochamad Ramadhan | 2284110141 | Komunikasi dan Penyiaran Islam | Duta Kampus Wakil 1\n4 | Lisma Amelia | 2285110174 | Sejarah dan Peradaban Islam | Duta Kampus Wakil 1\n5 | Intan Maulana | 2384110080 | Komunikasi dan Penyiaran Islam | Duta Kampus Wakil 2\n6 | Syifa Soraya | 2281060073 | Tadris Biologi | Duta Kampus Wakil 2\n7 | Muhamad Syihabudin Anam | 2382130031 | Akuntansi Syariah | Duta Fakultas Ekonomi dan Bisnis Islam\n8 | Sahla Aina Muflihah | 2381030135 | Tadris Bahasa Inggris | Duta Fakultas Ilmu Tarbiyah dan Keguruan`
+      isi_surat: `Assalamu'alaikum warahmatullahi wabarakatuh,\n\nSehubungan dengan akan dilaksanakannya kegiatan Sosialisasi / Roadshow Penerimaan Mahasiswa Baru (PMB) Pusat Admisi dan Promosi UIN Siber Syekh Nurjati Cirebon, bersama ini kami mengajukan permohonan peminjaman kendaraan dinas/operasional pada:\n\nHari/Tanggal : Rabu, 20 Januari 2027\nWaktu        : Pukul 07.30 WIB s.d. selesai\nTujuan       : SMAN / MAN Sasaran Wilayah Ciayumajakuning\nKeperluan    : Sosialisasi & Promosi PMB UINSSC\nPenanggung Jawab : Tim Admisi & Promosi\n\nDemikian surat permohonan peminjaman mobil dinas ini kami sampaikan. Atas perhatian dan bantuannya kami ucapkan terima kasih.\n\nWassalamu'alaikum warahmatullahi wabarakatuh.`,
+      lampiran_judul: '',
+      lampiran_tabel: ''
     }
   ],
 
   templateData: null,
 
-  initTemplateData(tplId = 'undangan_sosialisasi') {
+  initTemplateData(tplId = 'undangan_rapat') {
     const tpl = this.OFFICIAL_TEMPLATES.find((t) => t.id === tplId) || this.OFFICIAL_TEMPLATES[0];
     const tanggal = new Date().toISOString().slice(0, 10);
     this.templateData = {
@@ -185,7 +153,7 @@ window.AdmisiModules.persuratan = {
       { id: 'masuk', label: 'Surat Masuk & Disposisi', icon: 'fa-inbox' },
       { id: 'keluar', label: 'Surat Keluar & Penomoran', icon: 'fa-paper-plane' },
       { id: 'balasan', label: 'Surat Balasan Sekolah', icon: 'fa-reply' },
-      { id: 'template', label: 'Template Surat (5)', icon: 'fa-file-lines' },
+      { id: 'template', label: 'Template Surat', icon: 'fa-file-lines' },
       { id: 'arsip', label: 'Arsip & Nomor Terpakai', icon: 'fa-box-archive' },
       { id: 'laporan', label: 'Laporan Persuratan', icon: 'fa-chart-column' }
     ];
