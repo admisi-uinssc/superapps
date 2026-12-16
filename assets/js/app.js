@@ -347,7 +347,7 @@ window.AdmisiApp = (function () {
     // Close mobile sidebar if open
     toggleMobileSidebar(false);
 
-    // Render active module
+    // Render active module (with automatic on-demand script load fallback if HTML was cached)
     if (route === 'launcher') {
       renderLauncherScreen();
       return;
@@ -355,7 +355,26 @@ window.AdmisiApp = (function () {
     const mod = window.AdmisiModules[route];
     if (mod && typeof mod.render === 'function') {
       mod.render();
+      return;
     }
+    const main = document.getElementById('main-content');
+    if (main) {
+      main.innerHTML = '<div class="py-16 text-center text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Memuat modul...</div>';
+    }
+    const script = document.createElement('script');
+    script.src = `/assets/js/modules/${route}.js?v=${Date.now()}`;
+    script.onload = () => {
+      const loadedMod = window.AdmisiModules[route];
+      if (loadedMod && typeof loadedMod.render === 'function' && currentRoute === route) {
+        loadedMod.render();
+      }
+    };
+    script.onerror = () => {
+      if (main && currentRoute === route) {
+        main.innerHTML = '<div class="p-6 bg-white rounded-2xl border border-rose-200 text-rose-700 text-xs font-bold text-center">Gagal memuat modul. Silakan tekan Ctrl+Shift+R untuk menyegarkan aplikasi.</div>';
+      }
+    };
+    document.body.appendChild(script);
   }
 
   function isGuestbookMode() {
