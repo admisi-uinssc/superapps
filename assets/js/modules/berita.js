@@ -44,8 +44,8 @@ window.AdmisiModules.berita = {
   },
 
   getDefaultAuthor() {
-    const user = window.AdmisiStore.getCurrentUser();
-    return user?.name || 'Tim Humas & Admisi UINSSC';
+    const user = typeof window.AdmisiStore.getSession === 'function' ? window.AdmisiStore.getSession() : null;
+    return user?.name || user?.username || 'Tim Humas & Admisi UINSSC';
   },
 
   render() {
