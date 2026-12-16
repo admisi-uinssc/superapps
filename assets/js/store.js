@@ -216,7 +216,15 @@ window.AdmisiStore = (function () {
             const key = doc.id;
             const data = doc.data();
             if (COLLECTION_KEYS.includes(key) && data && data.payload !== undefined) {
-              db[key] = data.payload;
+              if (key === 'sekolah_mitra' && (!Array.isArray(data.payload) || data.payload.length <= 2)) {
+                db.sekolah_mitra = cloneInitial().sekolah_mitra || [];
+                col.doc('sekolah_mitra').set({
+                  payload: db.sekolah_mitra,
+                  updatedAt: new Date().toISOString()
+                }).catch(() => {});
+              } else {
+                db[key] = data.payload;
+              }
               changed = true;
             }
           });
