@@ -110,7 +110,18 @@ window.AdmisiModules.sekolah = {
 
     const bukuTamuCount = btMatches.length;
     const total = pmbTotal + bukuTamuCount;
-    return { total, pmbTotal, bukuTamuCount, span, um, mandiri };
+    const btStudents = btMatches.map((v) => ({
+      nama: v.nama_lengkap || 'Pengunjung',
+      tahun: String(v.tanggal || '').slice(0, 4) || '2026',
+      jalur: 'Buku Tamu',
+      prodi: v.keperluan || '-',
+      sumber: 'Buku Tamu'
+    }));
+    const savedStudents = Array.isArray(s.daftar_pendaftar)
+      ? s.daftar_pendaftar.filter((st) => (st.tahun || '2026') >= '2026' && (yr === 'Semua' || String(st.tahun || '2026') === yr))
+      : [];
+    const students = [...btStudents, ...savedStudents];
+    return { total, pmbTotal, bukuTamuCount, span, um, mandiri, students };
   },
 
   render() {
@@ -227,18 +238,21 @@ window.AdmisiModules.sekolah = {
                   <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
                     <th class="pb-2.5 pr-3">Sekolah &amp; Wilayah</th>
                     <th class="pb-2.5 pr-3">Status Pendaftar (${this.trackYear === 'Semua' ? '2026+' : this.trackYear})</th>
+                    <th class="pb-2.5 pr-3">Nama Siswa Pendaftar</th>
                     <th class="pb-2.5 pr-3">Rincian Jalur / Sumber</th>
                     <th class="pb-2.5 pr-3">Potensi XII &amp; Konversi</th>
                     <th class="pb-2.5 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  ${trackFiltered.length === 0 ? '<tr><td colspan="5" class="py-10 text-center text-slate-400">Tidak ada sekolah sesuai filter tracking.</td></tr>' : trackFiltered.map((s) => {
-                    const tr = trackMap.get(s.id) || { total: 0, pmbTotal: 0, bukuTamuCount: 0, span: 0, um: 0, mandiri: 0 };
+                  ${trackFiltered.length === 0 ? '<tr><td colspan="6" class="py-10 text-center text-slate-400">Tidak ada sekolah sesuai filter tracking.</td></tr>' : trackFiltered.map((s) => {
+                    const tr = trackMap.get(s.id) || { total: 0, pmbTotal: 0, bukuTamuCount: 0, span: 0, um: 0, mandiri: 0, students: [] };
                     const potensiNum = Number(s.estimasi_siswa) || 0;
                     const rate = potensiNum > 0 ? ((tr.total / potensiNum) * 100).toFixed(1) : '0.0';
                     const waRaw = this.getWaRaw(s);
                     const wa = this.waUrl(waRaw, s.nama_sekolah);
+                    const previewStudents = (tr.students || []).slice(0, 3);
+                    const extraCount = Math.max(0, (tr.students || []).length - 3);
                     return `
                       <tr class="hover:bg-slate-50/70">
                         <td class="py-3 pr-3">
@@ -250,6 +264,19 @@ window.AdmisiModules.sekolah = {
                             ? `<span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-extrabold"><i class="fa-solid fa-circle-check mr-1"></i>Sudah Mendaftar (${tr.total} siswa)</span>`
                             : `<span class="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-[11px] font-semibold">Belum Ada Pendaftar</span>`
                           }
+                        </td>
+                        <td class="py-3 pr-3 text-[11px] text-slate-700">
+                          ${previewStudents.length > 0 ? `
+                            <div class="space-y-0.5">
+                              ${previewStudents.map((st) => `
+                                <div class="truncate max-w-[210px]">
+                                  <span class="font-semibold text-slate-900">&bull; ${escapeHtml(st.nama)}</span>
+                                  <span class="text-[10px] text-slate-500">(${escapeHtml(st.jalur)} ${escapeHtml(st.tahun)})</span>
+                                </div>
+                              `).join('')}
+                              ${extraCount > 0 ? `<button type="button" onclick="AdmisiModules.sekolah.openTrackModal('${s.id}')" class="text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer">+${extraCount} siswa lainnya...</button>` : ''}
+                            </div>
+                          ` : '<span class="text-[11px] text-slate-400">Belum ada nama siswa</span>'}
                         </td>
                         <td class="py-3 pr-3 text-[11px] text-slate-700">
                           ${tr.total > 0 ? `
@@ -1178,17 +1205,18 @@ window.AdmisiModules.sekolah = {
   },
 
   downloadPmbTrackTemplate() {
-    const headers = ['Nama Sekolah', 'Tahun', 'SPAN', 'UM', 'Mandiri', 'Total'];
+    const headers = ['Nama Sekolah', 'Tahun', 'Nama Siswa', 'Jalur', 'Prodi'];
     const sample = [
-      ['SMAN 1 Cirebon', '2026', '12', '8', '15', '35'],
-      ['MAN 2 Kota Cirebon', '2026', '18', '10', '9', '37']
+      ['SMAN 1 Cirebon', '2026', 'Ahmad Fauzan', 'SPAN-PTKIN', 'Informatika'],
+      ['SMAN 1 Cirebon', '2026', 'Siti Rahmawati', 'Mandiri', 'Pendidikan Agama Islam'],
+      ['MAN 2 Kota Cirebon', '2026', 'Naila Putri', 'UM-PTKIN', 'Ekonomi Syariah']
     ];
     const csv = [headers, ...sample].map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
     a.download = 'Template_Tracking_Pendaftar_PMB_Sekolah.csv';
     a.click();
-    window.AdmisiApp.toast('Template Tracking Pendaftar PMB diunduh.', 'success');
+    window.AdmisiApp.toast('Template Tracking Pendaftar PMB (dengan Nama Siswa) diunduh.', 'success');
   },
 
   importPmbTrackingFile(e) {
@@ -1225,15 +1253,18 @@ window.AdmisiModules.sekolah = {
           if (!nama) return;
           const yr = pick(row, ['tahun', 'tahun pmb', 'angkatan']) || '2026';
           if (yr < '2026') return;
+          const namaSiswa = pick(row, ['nama siswa', 'nama_siswa', 'nama pendaftar', 'nama mahasiswa', 'nama lengkap', 'nama']);
+          const prodi = pick(row, ['prodi', 'program studi', 'jurusan', 'pilihan prodi']) || '-';
           const sp = Number(pick(row, ['span', 'span-ptkin', 'span_ptkin'])) || 0;
           const u = Number(pick(row, ['um', 'um-ptkin', 'um_ptkin'])) || 0;
           const m = Number(pick(row, ['mandiri', 'spmb mandiri', 'spmb_mandiri'])) || 0;
           const totRaw = Number(pick(row, ['total', 'jumlah', 'pendaftar', 'jumlah pendaftar'])) || 0;
-          const jalurText = pick(row, ['jalur', 'jalur masuk']).toLowerCase();
+          const jalurRaw = pick(row, ['jalur', 'jalur masuk']);
+          const jalurText = jalurRaw.toLowerCase();
 
           const norm = this.normalizeSchoolName(nama);
           const key = `${norm}__${yr}`;
-          const cur = agg.get(key) || { nama, yr, span: 0, um: 0, mandiri: 0, total: 0 };
+          const cur = agg.get(key) || { nama, yr, span: 0, um: 0, mandiri: 0, total: 0, students: [] };
 
           if (sp || u || m || totRaw) {
             cur.span += sp;
@@ -1246,6 +1277,15 @@ window.AdmisiModules.sekolah = {
             else if (jalurText.includes('um')) cur.um += 1;
             else if (jalurText.includes('mandiri')) cur.mandiri += 1;
             cur.total += 1;
+          }
+          if (namaSiswa) {
+            cur.students.push({
+              nama: namaSiswa,
+              tahun: yr,
+              jalur: jalurRaw || 'PMB',
+              prodi,
+              sumber: 'Portal PMB'
+            });
           }
           agg.set(key, cur);
         });
@@ -1269,6 +1309,17 @@ window.AdmisiModules.sekolah = {
               mandiri: rec.mandiri,
               total: rec.total
             };
+            if (rec.students.length > 0) {
+              if (!Array.isArray(target.daftar_pendaftar)) target.daftar_pendaftar = [];
+              const existingKey = new Set(target.daftar_pendaftar.map((st) => `${String(st.nama || '').toLowerCase()}__${st.tahun}`));
+              rec.students.forEach((st) => {
+                const k = `${st.nama.toLowerCase()}__${st.tahun}`;
+                if (!existingKey.has(k)) {
+                  target.daftar_pendaftar.push(st);
+                  existingKey.add(k);
+                }
+              });
+            }
             matchedCount += 1;
             lastTouched = target;
           }
@@ -1292,41 +1343,122 @@ window.AdmisiModules.sekolah = {
     const list = window.AdmisiStore.getDB().sekolah_mitra || [];
     const cur = list.find((s) => s.id === id);
     if (!cur) return;
+    const bukuTamuList = window.AdmisiStore.getDB().buku_tamu || [];
+    const tr = this.getSchoolTrackingStats(cur, bukuTamuList);
     const yr = this.trackYear === 'Semua' ? '2026' : this.trackYear;
     const rec = cur.pendaftar_pmb?.[yr] || { span: 0, um: 0, mandiri: 0, total: 0 };
+    const savedList = Array.isArray(cur.daftar_pendaftar) ? cur.daftar_pendaftar : [];
     const { escapeHtml } = window.AdmisiUtils;
     window.AdmisiApp.openModal(
-      `Update Pendaftar PMB — ${escapeHtml(cur.nama_sekolah)}`,
+      `Data Pendaftar PMB — ${escapeHtml(cur.nama_sekolah)}`,
       `
-      <form onsubmit="AdmisiModules.sekolah.submitTrackModal(event)" class="space-y-3 text-xs">
-        <input type="hidden" name="id" value="${escapeHtml(cur.id)}" />
+      <div class="space-y-4 text-xs">
+        <form onsubmit="AdmisiModules.sekolah.submitTrackModal(event)" class="space-y-3 pb-3 border-b border-slate-100">
+          <input type="hidden" name="id" value="${escapeHtml(cur.id)}" />
+          <div class="font-bold text-slate-900">Rekap Jumlah Pendaftar per Jalur</div>
+          <div class="grid grid-cols-4 gap-2">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Tahun</label>
+              <select name="tahun" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white font-bold">
+                ${['2026', '2027', '2028'].map((y) => `<option value="${y}" ${yr === y ? 'selected' : ''}>${y}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">SPAN</label>
+              <input name="span" type="number" min="0" value="${Number(rec.span) || 0}" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">UM</label>
+              <input name="um" type="number" min="0" value="${Number(rec.um) || 0}" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Mandiri</label>
+              <input name="mandiri" type="number" min="0" value="${Number(rec.mandiri) || 0}" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white font-bold cursor-pointer">Simpan Rekap Jalur</button>
+          </div>
+        </form>
+
+        <form onsubmit="AdmisiModules.sekolah.addTrackStudent(event)" class="space-y-2.5 pb-3 border-b border-slate-100">
+          <input type="hidden" name="id" value="${escapeHtml(cur.id)}" />
+          <div class="font-bold text-slate-900">+ Tambah Nama Siswa Pendaftar</div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <input name="nama_siswa" required placeholder="Nama Lengkap Siswa *" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200" />
+            <select name="jalur" class="px-2.5 py-2 rounded-xl border border-slate-200 bg-white">
+              <option value="SPAN-PTKIN">SPAN-PTKIN</option>
+              <option value="UM-PTKIN">UM-PTKIN</option>
+              <option value="Mandiri">Mandiri</option>
+            </select>
+            <select name="tahun" class="px-2.5 py-2 rounded-xl border border-slate-200 bg-white">
+              ${['2026', '2027', '2028'].map((y) => `<option value="${y}" ${yr === y ? 'selected' : ''}>${y}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex gap-2">
+            <input name="prodi" placeholder="Program Studi Pilihan (Opsional)" class="flex-1 px-3 py-2 rounded-xl border border-slate-200" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#00873E] text-white font-bold cursor-pointer shrink-0">+ Tambah Siswa</button>
+          </div>
+        </form>
+
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">Tahun PMB</label>
-          <select name="tahun" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold">
-            ${['2026', '2027', '2028'].map((y) => `<option value="${y}" ${yr === y ? 'selected' : ''}>PMB ${y}</option>`).join('')}
-          </select>
-        </div>
-        <div class="grid grid-cols-3 gap-2.5">
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">SPAN-PTKIN</label>
-            <input name="span" type="number" min="0" value="${Number(rec.span) || 0}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">UM-PTKIN</label>
-            <input name="um" type="number" min="0" value="${Number(rec.um) || 0}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Mandiri</label>
-            <input name="mandiri" type="number" min="0" value="${Number(rec.mandiri) || 0}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          <div class="font-bold text-slate-900 mb-2">Daftar Nama Siswa Pendaftar (${tr.students.length})</div>
+          <div class="max-h-52 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+            ${tr.students.length === 0 ? '<div class="py-6 text-center text-slate-400">Belum ada nama siswa tercatat.</div>' : tr.students.map((st) => {
+              const savedIdx = st.sumber !== 'Buku Tamu' ? savedList.findIndex((x) => x.nama === st.nama && x.tahun === st.tahun) : -1;
+              return `
+                <div class="px-3 py-2 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-bold text-slate-900 truncate">${escapeHtml(st.nama)}</div>
+                    <div class="text-[10px] text-slate-500">${escapeHtml(st.jalur)} &bull; ${escapeHtml(st.tahun)} &bull; ${escapeHtml(st.prodi || '-')}</div>
+                  </div>
+                  ${savedIdx >= 0 ? `<button type="button" onclick="AdmisiModules.sekolah.removeTrackStudent('${cur.id}', ${savedIdx})" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer shrink-0"><i class="fa-solid fa-trash-can"></i></button>` : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">Buku Tamu</span>'}
+                </div>
+              `;
+            }).join('')}
           </div>
         </div>
-        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Batal</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold cursor-pointer">Simpan Tracking</button>
-        </div>
-      </form>
+      </div>
       `
     );
+  },
+
+  addTrackStudent(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const id = String(fd.get('id') || '');
+    const nama = String(fd.get('nama_siswa') || '').trim();
+    const jalur = String(fd.get('jalur') || 'SPAN-PTKIN');
+    const tahun = String(fd.get('tahun') || '2026');
+    const prodi = String(fd.get('prodi') || '-').trim() || '-';
+    if (!nama) return;
+    const list = window.AdmisiStore.getDB().sekolah_mitra || [];
+    const cur = list.find((s) => s.id === id);
+    if (!cur) return;
+    if (!Array.isArray(cur.daftar_pendaftar)) cur.daftar_pendaftar = [];
+    cur.daftar_pendaftar.unshift({ nama, tahun, jalur, prodi, sumber: 'Manual / PMB' });
+    if (!cur.pendaftar_pmb || typeof cur.pendaftar_pmb !== 'object') cur.pendaftar_pmb = {};
+    const rec = cur.pendaftar_pmb[tahun] || { span: 0, um: 0, mandiri: 0, total: 0 };
+    if (jalur.toLowerCase().includes('span')) rec.span = (Number(rec.span) || 0) + 1;
+    else if (jalur.toLowerCase().includes('um')) rec.um = (Number(rec.um) || 0) + 1;
+    else rec.mandiri = (Number(rec.mandiri) || 0) + 1;
+    rec.total = (Number(rec.span) || 0) + (Number(rec.um) || 0) + (Number(rec.mandiri) || 0);
+    cur.pendaftar_pmb[tahun] = rec;
+    window.AdmisiStore.upsertCollectionItem('sekolah_mitra', 'sek', cur, 'sekolah');
+    window.AdmisiApp.toast(`Siswa ${nama} ditambahkan ke ${cur.nama_sekolah}!`, 'success');
+    this.openTrackModal(id);
+    this.render();
+  },
+
+  removeTrackStudent(id, idx) {
+    const list = window.AdmisiStore.getDB().sekolah_mitra || [];
+    const cur = list.find((s) => s.id === id);
+    if (!cur || !Array.isArray(cur.daftar_pendaftar)) return;
+    cur.daftar_pendaftar.splice(idx, 1);
+    window.AdmisiStore.upsertCollectionItem('sekolah_mitra', 'sek', cur, 'sekolah');
+    window.AdmisiApp.toast('Nama siswa dihapus.', 'info');
+    this.openTrackModal(id);
+    this.render();
   },
 
   submitTrackModal(e) {
@@ -1352,12 +1484,13 @@ window.AdmisiModules.sekolah = {
     const list = (window.AdmisiStore.getDB().sekolah_mitra || []).filter((s) => this.filterKota === 'Semua' || s.kota === this.filterKota);
     const bukuTamuList = window.AdmisiStore.getDB().buku_tamu || [];
     const yrLabel = this.trackYear === 'Semua' ? '2026+' : this.trackYear;
-    const headers = ['Nama Sekolah', 'Jenjang', 'Wilayah', 'Tahun', 'Status Pendaftar', 'Total Pendaftar', 'SPAN', 'UM', 'Mandiri', 'Buku Tamu', 'Potensi XII', 'Konversi (%)'];
+    const headers = ['Nama Sekolah', 'Jenjang', 'Wilayah', 'Tahun', 'Status Pendaftar', 'Total Pendaftar', 'Nama Siswa Pendaftar', 'SPAN', 'UM', 'Mandiri', 'Buku Tamu', 'Potensi XII', 'Konversi (%)'];
     const rows = list.map((s) => {
       const tr = this.getSchoolTrackingStats(s, bukuTamuList);
       const pot = Number(s.estimasi_siswa) || 0;
       const rate = pot > 0 ? ((tr.total / pot) * 100).toFixed(1) : '0.0';
-      return [s.nama_sekolah, s.jenjang, s.kota, yrLabel, tr.total > 0 ? 'Sudah Mendaftar' : 'Belum Ada Pendaftar', tr.total, tr.span, tr.um, tr.mandiri, tr.bukuTamuCount, pot, rate];
+      const studentNames = (tr.students || []).map((st) => `${st.nama} (${st.jalur} ${st.tahun})`).join('; ');
+      return [s.nama_sekolah, s.jenjang, s.kota, yrLabel, tr.total > 0 ? 'Sudah Mendaftar' : 'Belum Ada Pendaftar', tr.total, studentNames, tr.span, tr.um, tr.mandiri, tr.bukuTamuCount, pot, rate];
     });
     const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
