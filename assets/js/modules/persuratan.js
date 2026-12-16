@@ -19,7 +19,9 @@ window.AdmisiModules.persuratan = {
     tempat: 'Auditorium Gedung Siber UIN Siber Syekh Nurjati Cirebon',
     isi_surat: '',
     penandatangan: 'Kepala Pusat Admisi dan Promosi',
-    nip: ''
+    nip: '',
+    berkas_nama: '',
+    berkas_data: ''
   },
 
   setTab(tab) {
@@ -410,6 +412,17 @@ window.AdmisiModules.persuratan = {
             </div>
           </div>
 
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Upload Berkas Surat Balasan (PDF/Gambar/Word, maks 400 KB)</label>
+            <input id="balasan-berkas-input" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onchange="AdmisiModules.persuratan.handleBalasanFile(event)" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer" />
+            ${b.berkas_nama ? `
+              <div class="mt-1.5 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800">
+                <span class="truncate font-semibold"><i class="fa-solid fa-paperclip mr-1"></i>${escapeHtml(b.berkas_nama)}</span>
+                <button type="button" onclick="AdmisiModules.persuratan.clearBalasanFile()" class="text-rose-600 font-bold ml-2 cursor-pointer" title="Hapus file">Hapus</button>
+              </div>
+            ` : ''}
+          </div>
+
           <button type="button" onclick="AdmisiModules.persuratan.render()" class="w-full py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">
             <i class="fa-solid fa-eye mr-1"></i>Perbarui Pratinjau Surat
           </button>
@@ -471,6 +484,27 @@ window.AdmisiModules.persuratan = {
     `;
   },
 
+  async handleBalasanFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const attach = await window.AdmisiStore.uploadAttachment(file, 'persuratan');
+    if (!attach.ok) {
+      window.AdmisiApp.toast(attach.message, 'error');
+      e.target.value = '';
+      return;
+    }
+    this.balasanData.berkas_nama = attach.nama;
+    this.balasanData.berkas_data = attach.data;
+    window.AdmisiApp.toast(`Berkas "${attach.nama}" siap dilampirkan.`, 'success');
+    this.render();
+  },
+
+  clearBalasanFile() {
+    this.balasanData.berkas_nama = '';
+    this.balasanData.berkas_data = '';
+    this.render();
+  },
+
   saveBalasanToKeluar() {
     const b = this.balasanData;
     if (!b.tujuan.trim() || !b.perihal.trim()) {
@@ -483,10 +517,14 @@ window.AdmisiModules.persuratan = {
       tujuan: b.tujuan.trim(),
       perihal: b.perihal.trim(),
       penandatangan: b.penandatangan.trim() || 'Kepala Pusat Admisi dan Promosi',
-      status_kirim: 'Terkirim'
+      status_kirim: 'Terkirim',
+      berkas_nama: b.berkas_nama || '',
+      berkas_data: b.berkas_data || ''
     });
-    window.AdmisiApp.toast('Surat balasan berhasil disimpan ke Daftar Surat Keluar!', 'success');
+    window.AdmisiApp.toast('Surat balasan & berkas berhasil disimpan ke Daftar Surat Keluar!', 'success');
     this.balasanData.nomor_surat = window.AdmisiStore.getNextSuratKeluarNumber(b.tanggal_surat);
+    this.balasanData.berkas_nama = '';
+    this.balasanData.berkas_data = '';
     this.render();
   },
 
