@@ -1356,7 +1356,8 @@ window.AdmisiModules.pmb = {
   printPmbReport(year) {
     const rows = this.getYearRows(year);
     const groups = this.getFakultasBreakdown(rows);
-    const { formatNumber, escapeHtml, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const { formatNumber, escapeHtml } = window.AdmisiUtils;
+    const sigHtml = window.AdmisiUtils.buildPrintSignatureHtml();
     const totK = rows.reduce((s, r) => s + (Number(r.kuota_pmb) || 0), 0);
     const totD = rows.reduce((s, r) => s + this.getTotalDaftar(r), 0);
     const totL = rows.reduce((s, r) => s + this.getTotalLulus(r), 0);
@@ -1418,7 +1419,7 @@ window.AdmisiModules.pmb = {
           }).join('')}
         </tbody>
       </table>
-      ${buildPrintSignatureHtml ? buildPrintSignatureHtml() : ''}
+      ${sigHtml}
       <script>window.onload = () => { window.print(); };</script>
       </body></html>`);
     w.document.close();

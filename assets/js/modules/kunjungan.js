@@ -315,7 +315,8 @@ window.AdmisiModules.kunjungan = {
   printRundown(id) {
     const k = (window.AdmisiStore.getDB().kunjungan_sekolah || []).find((x) => x.id === id);
     if (!k) return;
-    const { escapeHtml, formatDateID, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const { escapeHtml, formatDateID } = window.AdmisiUtils;
+    const sigHtml = window.AdmisiUtils.buildPrintSignatureHtml();
     const jamMulai = k.jam || '09:00';
     const w = window.open('', '_blank', 'width=880,height=720');
     if (!w) return;
@@ -346,7 +347,7 @@ window.AdmisiModules.kunjungan = {
           <tr><td style="text-align:center;">+80 - +105 mnt</td><td>Campus Tour Gedung Siber, Foto Bersama &amp; Pengisian Survey Kepuasan</td><td>Duta Pendamping</td></tr>
         </tbody>
       </table>
-      ${buildPrintSignatureHtml ? buildPrintSignatureHtml() : ''}
+      ${sigHtml}
       <script>window.onload=()=>window.print();</script>
       </body></html>`);
     w.document.close();

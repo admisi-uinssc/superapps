@@ -2205,7 +2205,8 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
     const db = window.AdmisiStore.getDB();
     const d = (db.duta_kampus || []).find((x) => x.id === dutaId);
     if (!d) return;
-    const { escapeHtml, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const { escapeHtml } = window.AdmisiUtils;
+    const sigHtml = window.AdmisiUtils.buildPrintSignatureHtml();
     const tugas = prompt('Masukkan keterangan tugas / lokasi piket atau roadshow:', 'Piket Layanan Informasi PMB & Pendampingan Kunjungan Sekolah di Pusat Admisi dan Promosi');
     if (tugas === null) return;
     const html = `
@@ -2230,7 +2231,8 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
     const db = window.AdmisiStore.getDB();
     const d = (db.duta_kampus || []).find((x) => x.id === dutaId);
     if (!d) return;
-    const { escapeHtml, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const { escapeHtml } = window.AdmisiUtils;
+    const sigHtml = window.AdmisiUtils.buildPrintSignatureHtml();
     const hadirCount = (db.duta_absensi || []).filter((a) => a.duta_id === d.id && a.status === 'Hadir').length;
     const lapCount = (db.duta_laporan || []).filter((l) => l.duta_id === d.id).length;
     const w = window.open('', '_blank', 'width=1050,height=740');
@@ -2249,7 +2251,7 @@ Jangan lupa melakukan Absen Masuk/Pulang (GPS + Rekam Wajah) serta mengisi Lapor
         <div style="font-size:26px;font-weight:bold;color:#065232;margin:6px 0;">${escapeHtml(d.nama_lengkap)}</div>
         <div style="font-size:13px;color:#475569;margin-bottom:14px;">NIM: ${escapeHtml(d.nim || '-')} &bull; ${escapeHtml(d.prodi || '-')} &bull; <b>${escapeHtml(d.gelar || 'Duta Kampus')}</b></div>
         <p style="font-size:13px;max-width:680px;margin:0 auto 18px;line-height:1.6;">Atas dedikasi, keaktifan, dan kontribusi aktif dalam melaksanakan tugas promosi Penerimaan Mahasiswa Baru (PMB), layanan informasi pengunjung, serta pendampingan kegiatan Pusat Admisi dan Promosi (${hadirCount} Presensi Hadir &amp; ${lapCount} Laporan Aktivitas).</p>
-        ${buildPrintSignatureHtml ? buildPrintSignatureHtml() : ''}
+        ${sigHtml}
       </div>
       <script>window.onload=()=>window.print();</script>
       </body></html>`);

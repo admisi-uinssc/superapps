@@ -1678,7 +1678,8 @@ window.AdmisiModules.keuangan = {
     const db = window.AdmisiStore.getDB();
     const k = (db.kegiatan_rab || []).find((x) => x.id === id);
     if (!k) return;
-    const { escapeHtml, formatRupiah, formatDateID, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const { escapeHtml, formatRupiah, formatDateID } = window.AdmisiUtils;
+    const sigHtml = window.AdmisiUtils.buildPrintSignatureHtml();
     const rkkl = (db.master_rkkl || []).find((r) => r.id === k.rkkl_id);
     const rab = Number(k.nominal_rab) || 0;
     const real = Number(k.nominal_realisasi) || 0;
@@ -1739,7 +1740,7 @@ window.AdmisiModules.keuangan = {
           </tr>
         </tfoot>
       </table>
-      ${buildPrintSignatureHtml ? buildPrintSignatureHtml() : ''}
+      ${sigHtml}
       <div class="no-print" style="margin-top:20px;text-align:center;">
         <button onclick="window.print()" style="padding:8px 18px;background:#059669;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">Cetak Dokumen LPJ</button>
       </div>
