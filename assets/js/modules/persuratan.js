@@ -1144,6 +1144,7 @@ window.AdmisiModules.persuratan = {
 
   renderArsipTab() {
     const db = window.AdmisiStore.getDB();
+    const roleCfg = window.AdmisiStore.getRoleConfig();
     const masukList = db.surat_masuk || [];
     const keluarList = db.surat_keluar || [];
     const nextNo = window.AdmisiStore.getNextSuratKeluarNumber(new Date().toISOString().slice(0, 10));
@@ -1230,10 +1231,11 @@ window.AdmisiModules.persuratan = {
                     <th class="pb-2.5 pr-3">Tanggal</th>
                     <th class="pb-2.5 pr-3">Tujuan &amp; Perihal</th>
                     <th class="pb-2.5 pr-3">Status Nomor</th>
+                    <th class="pb-2.5 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  ${filteredKeluar.length === 0 ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada nomor surat yang sesuai filter.</td></tr>' : filteredKeluar.map((s, idx) => `
+                  ${filteredKeluar.length === 0 ? '<tr><td colspan="6" class="py-8 text-center text-slate-400">Belum ada nomor surat yang sesuai filter.</td></tr>' : filteredKeluar.map((s, idx) => `
                     <tr class="hover:bg-slate-50/70">
                       <td class="py-2.5 pr-3 text-slate-500">${idx + 1}</td>
                       <td class="py-2.5 pr-3 font-extrabold text-indigo-700 whitespace-nowrap">${escapeHtml(s.nomor_surat)}</td>
@@ -1244,6 +1246,11 @@ window.AdmisiModules.persuratan = {
                       </td>
                       <td class="py-2.5 pr-3 whitespace-nowrap">
                         <span class="px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold"><i class="fa-solid fa-lock mr-1"></i>Terpakai (${escapeHtml(s.status_kirim || 'Terkirim')})</span>
+                      </td>
+                      <td class="py-2.5 text-right whitespace-nowrap">
+                        ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.persuratan.openEditKeluarModal('${s.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                        ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.persuratan.deleteKeluar('${s.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                        ${!roleCfg.canEdit && !roleCfg.canDelete ? '<span class="text-slate-300">-</span>' : ''}
                       </td>
                     </tr>
                   `).join('')}
@@ -1259,11 +1266,12 @@ window.AdmisiModules.persuratan = {
                     <th class="pb-2.5 pr-3">Tanggal</th>
                     <th class="pb-2.5 pr-3">Pengirim &amp; Perihal</th>
                     <th class="pb-2.5 pr-3">Disposisi</th>
-                    <th class="pb-2.5 text-right">Berkas Arsip</th>
+                    <th class="pb-2.5 pr-3">Berkas Arsip</th>
+                    <th class="pb-2.5 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  ${filteredMasuk.length === 0 ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Tidak ada arsip surat masuk.</td></tr>' : filteredMasuk.map((s) => `
+                  ${filteredMasuk.length === 0 ? '<tr><td colspan="6" class="py-8 text-center text-slate-400">Tidak ada arsip surat masuk.</td></tr>' : filteredMasuk.map((s) => `
                     <tr class="hover:bg-slate-50/70">
                       <td class="py-2.5 pr-3 whitespace-nowrap">
                         <div class="font-bold text-indigo-700">${escapeHtml(s.no_agenda)}</div>
@@ -1278,8 +1286,12 @@ window.AdmisiModules.persuratan = {
                         <div class="font-semibold text-slate-800">${escapeHtml(s.asal_disposisi || 'Langsung ke Pusat Admisi')}</div>
                         <div class="text-slate-500">${escapeHtml(s.disposisi_status)} (${escapeHtml(s.disposisi_pic)})</div>
                       </td>
-                      <td class="py-2.5 text-right whitespace-nowrap">
+                      <td class="py-2.5 pr-3 whitespace-nowrap">
                         ${s.berkas_nama ? `<button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('masuk', '${s.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer"><i class="fa-solid fa-paperclip mr-1"></i>Lihat Berkas</button>` : '<span class="text-slate-400">Tanpa file</span>'}
+                      </td>
+                      <td class="py-2.5 text-right whitespace-nowrap">
+                        ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.persuratan.openEditMasukModal('${s.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                        ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.persuratan.deleteMasuk('${s.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                       </td>
                     </tr>
                   `).join('')}
@@ -1295,11 +1307,12 @@ window.AdmisiModules.persuratan = {
                     <th class="pb-2.5 pr-3">Tanggal</th>
                     <th class="pb-2.5 pr-3">Tujuan &amp; Perihal</th>
                     <th class="pb-2.5 pr-3">Penandatangan</th>
-                    <th class="pb-2.5 text-right">Berkas Arsip</th>
+                    <th class="pb-2.5 pr-3">Berkas Arsip</th>
+                    <th class="pb-2.5 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  ${filteredKeluar.length === 0 ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Tidak ada arsip surat keluar.</td></tr>' : filteredKeluar.map((s) => `
+                  ${filteredKeluar.length === 0 ? '<tr><td colspan="6" class="py-8 text-center text-slate-400">Tidak ada arsip surat keluar.</td></tr>' : filteredKeluar.map((s) => `
                     <tr class="hover:bg-slate-50/70">
                       <td class="py-2.5 pr-3 font-bold text-indigo-700 whitespace-nowrap">${escapeHtml(s.nomor_surat)}</td>
                       <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(s.tanggal_surat)}</td>
@@ -1308,8 +1321,12 @@ window.AdmisiModules.persuratan = {
                         <div class="text-[11px] text-slate-500">${escapeHtml(s.perihal)}</div>
                       </td>
                       <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(s.penandatangan)}</td>
-                      <td class="py-2.5 text-right whitespace-nowrap">
+                      <td class="py-2.5 pr-3 whitespace-nowrap">
                         ${s.berkas_nama ? `<button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('keluar', '${s.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer"><i class="fa-solid fa-paperclip mr-1"></i>Lihat Berkas</button>` : '<span class="text-slate-400">Tanpa file</span>'}
+                      </td>
+                      <td class="py-2.5 text-right whitespace-nowrap">
+                        ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.persuratan.openEditKeluarModal('${s.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                        ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.persuratan.deleteKeluar('${s.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                       </td>
                     </tr>
                   `).join('')}
