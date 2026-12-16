@@ -814,16 +814,30 @@ window.AdmisiModules.persuratan = {
             </div>
 
             <div class="border border-slate-300 rounded-xl p-6 sm:p-8 bg-white text-slate-900 text-xs leading-relaxed font-serif space-y-4">
-              <div class="flex items-center gap-4 border-b-[3px] border-slate-900 pb-3">
-                <img src="/assets/img/logo-uinssc-kop.png" alt="Logo UINSSC" class="w-16 sm:w-20 h-auto object-contain shrink-0" />
-                <div class="flex-1 text-center leading-tight">
-                  <div class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-900">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
-                  <div class="text-xs sm:text-sm font-semibold uppercase text-slate-900 mt-0.5">UNIVERSITAS ISLAM NEGERI (UIN) SIBER</div>
-                  <div class="text-xs sm:text-sm font-semibold uppercase text-slate-900">SYEKH NURJATI CIREBON</div>
-                  <div class="text-[10px] text-slate-700 mt-1">Alamat : Jl. Perjuangan By Pass Sunyaragi Telp. (0231) 481264 Faks. (0231) 489926</div>
-                  <div class="text-[10px] text-slate-700">Cirebon 45132 Website: uinssc.ac.id</div>
+              ${t.tplId === 'surat_dispensasi' ? `
+                <div class="flex items-center gap-4 border-b-[3px] border-slate-900 pb-3">
+                  <img src="/assets/img/logo-admisi-kop.png" alt="Logo Admisi UINSSC" class="w-16 sm:w-20 h-auto object-contain shrink-0" />
+                  <div class="flex-1 text-center leading-tight">
+                    <div class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-900">UNIVERSITAS ISLAM NEGERI SIBER</div>
+                    <div class="text-xs sm:text-sm font-extrabold uppercase text-slate-900">SYEKH NURJATI CIREBON</div>
+                    <div class="text-xs sm:text-sm font-extrabold uppercase text-slate-900">PUSAT ADMISI DAN PROMOSI</div>
+                    <div class="text-[10px] text-slate-700 mt-1">Alamat: Jl. Perjuangan By Pass Sunyaragi, Kota Cirebon 45132</div>
+                    <div class="text-[10px] text-slate-700">Telepon: (0231) 481264 | Faks: (0231) 489926</div>
+                    <div class="text-[10px] text-slate-700">Website: uinssc.ac.id Email: info@syekhnurjati.ac.id</div>
+                  </div>
                 </div>
-              </div>
+              ` : `
+                <div class="flex items-center gap-4 border-b-[3px] border-slate-900 pb-3">
+                  <img src="/assets/img/logo-uinssc-kop.png" alt="Logo UINSSC" class="w-16 sm:w-20 h-auto object-contain shrink-0" />
+                  <div class="flex-1 text-center leading-tight">
+                    <div class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-900">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+                    <div class="text-xs sm:text-sm font-semibold uppercase text-slate-900 mt-0.5">UNIVERSITAS ISLAM NEGERI (UIN) SIBER</div>
+                    <div class="text-xs sm:text-sm font-semibold uppercase text-slate-900">SYEKH NURJATI CIREBON</div>
+                    <div class="text-[10px] text-slate-700 mt-1">Alamat : Jl. Perjuangan By Pass Sunyaragi Telp. (0231) 481264 Faks. (0231) 489926</div>
+                    <div class="text-[10px] text-slate-700">Cirebon 45132 Website: uinssc.ac.id</div>
+                  </div>
+                </div>
+              `}
 
               <div class="flex justify-between items-start gap-4">
                 <table>
@@ -900,7 +914,31 @@ window.AdmisiModules.persuratan = {
     const db = window.AdmisiStore.getDB();
     const unit = db.unit_settings || {};
     const { escapeHtml } = window.AdmisiUtils;
-    const logoUrl = `${window.location.origin}/assets/img/logo-uinssc-kop.png`;
+    const isDispensasi = letter.tplId === 'surat_dispensasi';
+    const logoUrl = `${window.location.origin}/assets/img/${isDispensasi ? 'logo-admisi-kop.png' : 'logo-uinssc-kop.png'}`;
+    const kopHtml = isDispensasi
+      ? `
+        <div class="kop">
+          <img src="${logoUrl}" alt="Logo Admisi UINSSC" />
+          <div class="kop-text">
+            <div class="k1">UNIVERSITAS ISLAM NEGERI SIBER</div>
+            <div class="k1">SYEKH NURJATI CIREBON</div>
+            <div class="k1">PUSAT ADMISI DAN PROMOSI</div>
+            <div class="k3">Alamat: Jl. Perjuangan By Pass Sunyaragi, Kota Cirebon 45132<br/>Telepon: (0231) 481264 | Faks: (0231) 489926<br/>Website: uinssc.ac.id Email: info@syekhnurjati.ac.id</div>
+          </div>
+        </div>
+      `
+      : `
+        <div class="kop">
+          <img src="${logoUrl}" alt="Logo UINSSC" />
+          <div class="kop-text">
+            <div class="k1">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+            <div class="k2">UNIVERSITAS ISLAM NEGERI (UIN) SIBER</div>
+            <div class="k2">SYEKH NURJATI CIREBON</div>
+            <div class="k3">Alamat : Jl. Perjuangan By Pass Sunyaragi Telp. (0231) 481264 Faks. (0231) 489926<br/>Cirebon 45132 Website: uinssc.ac.id</div>
+          </div>
+        </div>
+      `;
     const bodyText = (letter.isi_surat || '').trim() ||
       `Assalamu'alaikum Wr. Wb.\n\nDengan hormat, bersama surat ini kami sampaikan perihal ${letter.perihal || '-'} kepada ${letter.tujuan || 'Bapak/Ibu'}.\n\nDemikian surat ini kami sampaikan. Atas perhatian dan kerja sama yang baik, kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`;
 
@@ -931,15 +969,7 @@ window.AdmisiModules.persuratan = {
         </style>
       </head>
       <body>
-        <div class="kop">
-          <img src="${logoUrl}" alt="Logo UINSSC" />
-          <div class="kop-text">
-            <div class="k1">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
-            <div class="k2">UNIVERSITAS ISLAM NEGERI (UIN) SIBER</div>
-            <div class="k2">SYEKH NURJATI CIREBON</div>
-            <div class="k3">Alamat : Jl. Perjuangan By Pass Sunyaragi Telp. (0231) 481264 Faks. (0231) 489926<br/>Cirebon 45132 Website: uinssc.ac.id</div>
-          </div>
-        </div>
+        ${kopHtml}
         <div class="meta">
           <table>
             <tr><td>Nomor</td><td>: ${escapeHtml(letter.nomor_surat)}</td></tr>
@@ -971,15 +1001,7 @@ window.AdmisiModules.persuratan = {
         ` : ''}
         ${letter.lampiran_tabel ? `
           <div style="page-break-before:always;padding-top:8px;">
-            <div class="kop">
-              <img src="${logoUrl}" alt="Logo UINSSC" />
-              <div class="kop-text">
-                <div class="k1">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
-                <div class="k2">UNIVERSITAS ISLAM NEGERI (UIN) SIBER</div>
-                <div class="k2">SYEKH NURJATI CIREBON</div>
-                <div class="k3">Alamat : Jl. Perjuangan By Pass Sunyaragi Telp. (0231) 481264 Faks. (0231) 489926<br/>Cirebon 45132 Website: uinssc.ac.id</div>
-              </div>
-            </div>
+            ${kopHtml}
             ${this.buildLampiranTableHtml(letter.lampiran_judul, letter.lampiran_tabel, false)}
           </div>
         ` : ''}
@@ -995,7 +1017,21 @@ window.AdmisiModules.persuratan = {
     const db = window.AdmisiStore.getDB();
     const unit = db.unit_settings || {};
     const { escapeHtml } = window.AdmisiUtils;
-    const logoUrl = `${window.location.origin}/assets/img/logo-uinssc-kop.png`;
+    const isDispensasi = letter.tplId === 'surat_dispensasi';
+    const logoUrl = `${window.location.origin}/assets/img/${isDispensasi ? 'logo-admisi-kop.png' : 'logo-uinssc-kop.png'}`;
+    const wordKopText = isDispensasi
+      ? `
+              <div style="font-size:12pt;font-weight:bold;font-family:Arial,sans-serif;">UNIVERSITAS ISLAM NEGERI SIBER</div>
+              <div style="font-size:12pt;font-weight:bold;font-family:Arial,sans-serif;">SYEKH NURJATI CIREBON</div>
+              <div style="font-size:12pt;font-weight:bold;font-family:Arial,sans-serif;">PUSAT ADMISI DAN PROMOSI</div>
+              <div style="font-size:9pt;font-family:Arial,sans-serif;">Alamat: Jl. Perjuangan By Pass Sunyaragi, Kota Cirebon 45132<br/>Telepon: (0231) 481264 | Faks: (0231) 489926<br/>Website: uinssc.ac.id Email: info@syekhnurjati.ac.id</div>
+      `
+      : `
+              <div style="font-size:12pt;font-weight:bold;font-family:Arial,sans-serif;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+              <div style="font-size:12pt;font-family:Arial,sans-serif;">UNIVERSITAS ISLAM NEGERI (UIN) SIBER</div>
+              <div style="font-size:12pt;font-family:Arial,sans-serif;">SYEKH NURJATI CIREBON</div>
+              <div style="font-size:9pt;font-family:Arial,sans-serif;">Alamat : Jl. Perjuangan By Pass Sunyaragi Telp. (0231) 481264 Faks. (0231) 489926<br/>Cirebon 45132 Website: uinssc.ac.id</div>
+      `;
     const bodyText = (letter.isi_surat || '').trim() ||
       `Assalamu'alaikum Wr. Wb.\n\nDengan hormat, bersama surat ini kami sampaikan perihal ${letter.perihal || '-'} kepada ${letter.tujuan || 'Bapak/Ibu'}.\n\nDemikian surat ini kami sampaikan. Atas perhatian dan kerja sama yang baik, kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`;
 
@@ -1007,10 +1043,7 @@ window.AdmisiModules.persuratan = {
           <tr>
             <td style="width:85px;vertical-align:middle;"><img src="${logoUrl}" width="76" /></td>
             <td style="text-align:center;vertical-align:middle;">
-              <div style="font-size:12pt;font-weight:bold;font-family:Arial,sans-serif;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
-              <div style="font-size:12pt;font-family:Arial,sans-serif;">UNIVERSITAS ISLAM NEGERI (UIN) SIBER</div>
-              <div style="font-size:12pt;font-family:Arial,sans-serif;">SYEKH NURJATI CIREBON</div>
-              <div style="font-size:9pt;font-family:Arial,sans-serif;">Alamat : Jl. Perjuangan By Pass Sunyaragi Telp. (0231) 481264 Faks. (0231) 489926<br/>Cirebon 45132 Website: uinssc.ac.id</div>
+              ${wordKopText}
             </td>
           </tr>
         </table>
