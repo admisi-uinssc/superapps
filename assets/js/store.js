@@ -1076,7 +1076,7 @@ window.AdmisiStore = (function () {
     return `AGD-2026-${String(count).padStart(3, '0')}`;
   }
 
-  function getNextSuratKeluarNumber(tanggalSurat) {
+  function getNextSuratKeluarNumber(tanggalSurat, kodeKlasifikasi = 'PP.006') {
     let maxSeq = 115;
     db.surat_keluar.forEach((s) => {
       const m = String(s.nomor_surat || '').match(/^B-(\d+)/i);
@@ -1089,7 +1089,8 @@ window.AdmisiStore = (function () {
     const dStr = tanggalSurat || '2026-12-14';
     const year = dStr.slice(0, 4) || '2026';
     const month = dStr.slice(5, 7) || '12';
-    return `B-${nextSeq}/Un.30/L.II.6/PP.006/${month}/${year}`;
+    const kode = String(kodeKlasifikasi || 'PP.006').trim() || 'PP.006';
+    return `B-${nextSeq}/Un.30/L.II.6/${kode}/${month}/${year}`;
   }
 
   function addSuratMasuk(payload) {
