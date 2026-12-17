@@ -1646,6 +1646,7 @@ window.AdmisiModules.persuratan = {
                       <option value="Kab. Kuningan"></option>
                       <option value="Kab. Majalengka"></option>
                       <option value="Kab. Indramayu"></option>
+                      <option value="Kab. Ciamis"></option>
                     </datalist>
                     <div id="prop-new-school-hint" class="hidden text-[10px] text-violet-700 font-semibold mt-1"><i class="fa-solid fa-circle-plus mr-1"></i>Sekolah baru akan otomatis masuk ke Database Sekolah.</div>
                   </div>
@@ -2450,11 +2451,11 @@ window.AdmisiModules.persuratan = {
             kota: sekKota,
             alamat: '-',
             telepon: '-',
-            guru_bk: '-',
+            nama_guru_bk: '',
             no_wa_bk: '',
             instagram: '',
-            jumlah_siswa_xii: 0,
-            status_kerjasama: 'Belum Dikunjungi',
+            estimasi_siswa: 0,
+            status_kunjungan: 'Belum Dikunjungi',
             catatan: 'Ditambahkan otomatis dari Arsip Proposal'
           }, 'sekolah');
           addedSchool = !!(sekRes && sekRes.ok);

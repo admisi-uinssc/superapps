@@ -145,6 +145,15 @@ window.AdmisiModules.sekolah = {
       { id: 'Kab. Majalengka', label: 'Kabupaten Majalengka' },
       { id: 'Kab. Indramayu', label: 'Kabupaten Indramayu' }
     ];
+    const knownRegionIds = new Set(regions.map((r) => r.id));
+    list.forEach((s) => {
+      const k = String(s.kota || '').trim();
+      if (k && !knownRegionIds.has(k)) {
+        knownRegionIds.add(k);
+        const label = k.replace(/^Kab\.\s*/i, 'Kabupaten ');
+        regions.push({ id: k, label });
+      }
+    });
 
     const q = (this.searchQuery || '').toLowerCase();
     const filtered = list.filter((s) => {

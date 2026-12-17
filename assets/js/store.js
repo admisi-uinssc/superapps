@@ -281,15 +281,15 @@ window.AdmisiStore = (function () {
                     needsSync = true;
                   }
                 });
-                if (base.length < 100) {
-                  const existingIds = new Set(base.map((s) => s.id));
-                  seed.forEach((s) => {
-                    if (!existingIds.has(s.id)) {
-                      base.push(s);
-                      needsSync = true;
-                    }
-                  });
-                }
+                const existingIds = new Set(base.map((s) => s.id));
+                const existingNames = new Set(base.map((s) => String(s.nama_sekolah || '').trim().toLowerCase()));
+                seed.forEach((s) => {
+                  const nm = String(s.nama_sekolah || '').trim().toLowerCase();
+                  if (!existingIds.has(s.id) && !existingNames.has(nm)) {
+                    base.push(s);
+                    needsSync = true;
+                  }
+                });
                 db.sekolah_mitra = base;
                 if (needsSync) {
                   col.doc('sekolah_mitra').set({
