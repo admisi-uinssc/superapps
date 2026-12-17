@@ -2327,7 +2327,7 @@ window.AdmisiModules.persuratan = {
     window.AdmisiApp.refreshAll();
   },
 
-  openAttachmentModal(type, id) {
+  async openAttachmentModal(type, id) {
     const db = window.AdmisiStore.getDB();
     const list = type === 'masuk'
       ? (db.surat_masuk || [])
@@ -2337,21 +2337,37 @@ window.AdmisiModules.persuratan = {
           ? (db.arsip_proposal || [])
           : (db.surat_keluar || []);
     const item = list.find((x) => x.id === id);
-    if (!item || !item.berkas_data) return;
+    if (!item) return;
     const { escapeHtml } = window.AdmisiUtils;
-    const isImg = item.berkas_data.startsWith('data:image/') || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(item.berkas_nama || item.berkas_data);
-    const isPdf = item.berkas_data.startsWith('data:application/pdf') || /\.pdf(\?|$)/i.test(item.berkas_nama || item.berkas_data);
+    let resolvedUrl = item.berkas_data || '';
+    if (resolvedUrl.startsWith('admisi-file://') && typeof window.AdmisiStore.resolveFileUrl === 'function') {
+      window.AdmisiApp.toast('Memuat berkas...', 'info');
+      resolvedUrl = await window.AdmisiStore.resolveFileUrl(resolvedUrl);
+    }
+    if (!resolvedUrl) {
+      window.AdmisiApp.openModal(
+        'Lampiran Berkas Surat',
+        `<div class="p-5 text-center text-xs text-slate-600 space-y-2">
+          <i class="fa-solid fa-triangle-exclamation text-2xl text-amber-500"></i>
+          <div class="font-bold text-slate-800">${escapeHtml(item.berkas_nama || 'Berkas')}</div>
+          <p>Data berkas sebelumnya terpotong oleh batas cache lama (400 KB). Silakan klik tombol <strong>Edit</strong> lalu upload ulang berkas ini (sekarang mendukung hingga 10 MB &amp; tersimpan permanen).</p>
+        </div>`
+      );
+      return;
+    }
+    const isImg = resolvedUrl.startsWith('data:image/') || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(item.berkas_nama || resolvedUrl);
+    const isPdf = resolvedUrl.startsWith('data:application/pdf') || /\.pdf(\?|$)/i.test(item.berkas_nama || resolvedUrl);
 
     const body = `
       <div class="space-y-3 text-xs">
         <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
           <div class="font-bold text-slate-800 truncate">${escapeHtml(item.berkas_nama)}</div>
-          <a href="${item.berkas_data}" download="${escapeHtml(item.berkas_nama)}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0">
+          <a href="${resolvedUrl}" download="${escapeHtml(item.berkas_nama)}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0">
             <i class="fa-solid fa-download mr-1"></i>Unduh
           </a>
         </div>
-        ${isImg ? `<img src="${item.berkas_data}" alt="Lampiran Surat" class="max-h-[60vh] mx-auto rounded-xl border border-slate-200" />` : ''}
-        ${isPdf ? `<iframe src="${item.berkas_data}" class="w-full h-[60vh] rounded-xl border border-slate-200"></iframe>` : ''}
+        ${isImg ? `<img src="${resolvedUrl}" alt="Lampiran Surat" class="max-h-[60vh] mx-auto rounded-xl border border-slate-200" />` : ''}
+        ${isPdf ? `<iframe src="${resolvedUrl}" class="w-full h-[60vh] rounded-xl border border-slate-200"></iframe>` : ''}
         ${!isImg && !isPdf ? `<div class="p-6 text-center text-slate-500 border border-dashed border-slate-200 rounded-xl">Pratinjau langsung tidak tersedia untuk format ini. Silakan klik tombol <strong>Unduh</strong> di atas.</div>` : ''}
       </div>
     `;
@@ -2578,7 +2594,11 @@ window.AdmisiModules.persuratan = {
     let updated = 0;
     window.AdmisiApp.toast(`Mendeteksi nomor surat dari ${targets.length} dokumen...`, 'info');
     for (const s of targets) {
-      const detected = await this.detectNomorSuratFromSource(s.berkas_data, s.berkas_nama || s.tentang || '');
+      let src = s.berkas_data;
+      if (src && src.startsWith('admisi-file://') && typeof window.AdmisiStore.resolveFileUrl === 'function') {
+        src = await window.AdmisiStore.resolveFileUrl(src);
+      }
+      const detected = await this.detectNomorSuratFromSource(src, s.berkas_nama || s.tentang || '');
       if (detected && detected !== '-') {
         s.nomor_dokumen = detected;
         updated += 1;

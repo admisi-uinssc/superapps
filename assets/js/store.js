@@ -307,7 +307,9 @@ window.AdmisiStore = (function () {
           cloudStatus = 'connected';
           migratePlainPasswords();
           if (changed) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+            } catch (_) {}
             if (typeof onRemoteUpdate === 'function') onRemoteUpdate();
           }
         }, (err) => {
@@ -757,6 +759,101 @@ window.AdmisiStore = (function () {
     }
   }
 
+  function openFileIdb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') {
+        reject(new Error('IndexedDB tidak tersedia'));
+        return;
+      }
+      const req = indexedDB.open('admisi_files_db', 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('files')) {
+          req.result.createObjectStore('files');
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function putFileIdb(key, dataUrl) {
+    try {
+      const idb = await openFileIdb();
+      await new Promise((resolve, reject) => {
+        const tx = idb.transaction('files', 'readwrite');
+        tx.objectStore('files').put(dataUrl, key);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (e) {
+      console.warn('IDB put warning:', e);
+    }
+  }
+
+  async function getFileIdb(key) {
+    try {
+      const idb = await openFileIdb();
+      return await new Promise((resolve) => {
+        const tx = idb.transaction('files', 'readonly');
+        const req = tx.objectStore('files').get(key);
+        req.onsuccess = () => resolve(req.result || '');
+        req.onerror = () => resolve('');
+      });
+    } catch (_) {
+      return '';
+    }
+  }
+
+  async function saveLargeFile(dataUrl) {
+    const fileKey = `f_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    await putFileIdb(fileKey, dataUrl);
+    if (firestoreDb) {
+      const CHUNK_SIZE = 600000;
+      const totalChunks = Math.ceil(dataUrl.length / CHUNK_SIZE);
+      const filesCol = firestoreDb.collection('admisi_files');
+      try {
+        await filesCol.doc(fileKey).set({ totalChunks, updatedAt: new Date().toISOString() });
+        for (let i = 0; i < totalChunks; i += 1) {
+          await filesCol.doc(`${fileKey}_c${i}`).set({
+            chunk: dataUrl.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE)
+          });
+        }
+      } catch (err) {
+        console.warn('Firestore chunk upload warning:', err);
+      }
+    }
+    return `admisi-file://${fileKey}`;
+  }
+
+  async function resolveFileUrl(raw) {
+    const val = String(raw || '');
+    if (!val || !val.startsWith('admisi-file://')) return val;
+    const fileKey = val.replace('admisi-file://', '');
+    const local = await getFileIdb(fileKey);
+    if (local) return local;
+    if (firestoreDb) {
+      try {
+        const filesCol = firestoreDb.collection('admisi_files');
+        const metaSnap = await filesCol.doc(fileKey).get();
+        if (metaSnap.exists) {
+          const totalChunks = Number(metaSnap.data()?.totalChunks || 0);
+          let combined = '';
+          for (let i = 0; i < totalChunks; i += 1) {
+            const cSnap = await filesCol.doc(`${fileKey}_c${i}`).get();
+            if (cSnap.exists) combined += (cSnap.data()?.chunk || '');
+          }
+          if (combined) {
+            await putFileIdb(fileKey, combined);
+            return combined;
+          }
+        }
+      } catch (err) {
+        console.warn('Firestore chunk read warning:', err);
+      }
+    }
+    return '';
+  }
+
   async function uploadAttachment(file, folder = 'umum') {
     if (!file) return { ok: true, nama: '', data: '' };
     if (file.size > 10 * 1024 * 1024) {
@@ -773,12 +870,15 @@ window.AdmisiStore = (function () {
         syncFileToGoogleDrive(file, folder);
         return { ok: true, nama: file.name, data: url };
       } catch (err) {
-        console.warn('Firebase Storage fallback ke DataURL:', err);
+        console.warn('Firebase Storage fallback ke IndexedDB+Firestore:', err);
       }
     }
     const res = await window.AdmisiUtils.readFileForAttachment(file, 10240);
     if (res && res.ok) {
       syncFileToGoogleDrive(file, folder);
+      if (res.data && res.data.length > 200000) {
+        res.data = await saveLargeFile(res.data);
+      }
     }
     return res;
   }
@@ -1967,6 +2067,7 @@ window.AdmisiStore = (function () {
     initCloudSync,
     getCloudStatus,
     uploadAttachment,
+    resolveFileUrl,
     logActivity,
     getSession,
     login,
