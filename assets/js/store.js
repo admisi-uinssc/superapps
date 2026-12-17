@@ -35,6 +35,7 @@ window.AdmisiStore = (function () {
     'inventaris_promosi',
     'kalender_konten',
     'kunjungan_sekolah',
+    'arsip_sk_st',
     'berita_draft',
     'notifications'
   ];
@@ -737,7 +738,7 @@ window.AdmisiStore = (function () {
         console.warn('Firebase Storage fallback ke DataURL:', err);
       }
     }
-    return window.AdmisiUtils.readFileForAttachment(file, 400);
+    return window.AdmisiUtils.readFileForAttachment(file, 10240);
   }
 
   function pushNotification(title, desc, target) {

@@ -1541,7 +1541,7 @@ window.AdmisiModules.persuratan = {
               <div class="bg-amber-50/70 rounded-2xl border-2 border-dashed border-amber-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h4 class="text-xs font-extrabold text-slate-900">Upload Cepat Arsip Surat Tugas &amp; SK</h4>
-                  <p class="text-[11px] text-slate-600 mt-0.5">Langsung pilih file PDF atau Gambar (bisa lebih dari 1 file, maks 400KB/file) tanpa perlu mengisi form.</p>
+                  <p class="text-[11px] text-slate-600 mt-0.5">Langsung pilih file PDF atau Gambar (bisa lebih dari 1 file, maks 10MB/file) tanpa perlu mengisi form.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                   <select id="skst-quick-jenis" class="px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs font-bold text-slate-700">
@@ -2379,7 +2379,7 @@ window.AdmisiModules.persuratan = {
           </div>
         </div>
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">Ganti Berkas (Opsional, maks 400KB)</label>
+          <label class="block font-semibold text-slate-700 mb-1">Ganti Berkas (Opsional, maks 10MB)</label>
           <input name="berkas_file" type="file" accept=".pdf,image/*" class="w-full text-[11px]" />
         </div>
         <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">

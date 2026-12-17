@@ -860,16 +860,17 @@ window.AdmisiUtils = {
     return `https://wa.me/${cleaned}?text=${encodeURIComponent(msg)}`;
   },
 
-  readFileForAttachment(file, maxKb = 400) {
+  readFileForAttachment(file, maxKb = 10240) {
     return new Promise((resolve) => {
       if (!file) {
         resolve({ ok: true, nama: '', data: '' });
         return;
       }
       if (file.size > maxKb * 1024) {
+        const limitLabel = maxKb >= 1024 ? `${(maxKb / 1024).toFixed(0)} MB` : `${maxKb} KB`;
         resolve({
           ok: false,
-          message: `Ukuran berkas "${file.name}" (${Math.round(file.size / 1024)} KB) melebihi batas ${maxKb} KB untuk penyimpanan cloud.`
+          message: `Ukuran berkas "${file.name}" (${(file.size / (1024 * 1024)).toFixed(2)} MB) melebihi batas maksimal ${limitLabel}.`
         });
         return;
       }
