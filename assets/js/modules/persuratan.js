@@ -1563,6 +1563,9 @@ window.AdmisiModules.persuratan = {
                     <button type="button" onclick="AdmisiModules.persuratan.arsipSkFilter='${f}'; AdmisiModules.persuratan.render();" class="px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${this.arsipSkFilter === f ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${f === 'Semua' ? 'Semua Jenis' : f}</button>
                   `).join('')}
                 </div>
+                <button type="button" onclick="AdmisiModules.persuratan.scanAllSkStNumbers()" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold cursor-pointer">
+                  <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Deteksi Nomor Ulang
+                </button>
               </div>
 
               <div class="overflow-x-auto">
@@ -2275,6 +2278,98 @@ window.AdmisiModules.persuratan = {
     window.AdmisiApp.refreshAll();
   },
 
+  async ensurePdfJs() {
+    if (window.pdfjsLib) return window.pdfjsLib;
+    await new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+    if (window.pdfjsLib?.GlobalWorkerOptions) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+    return window.pdfjsLib;
+  },
+
+  extractNomorFromText(text, fileName = '') {
+    const src = String(text || '').replace(/\s+/g, ' ');
+    const patterns = [
+      /(?:Nomor|No\.?)\s*[:\-]?\s*([A-Za-z0-9.\-_]+\/[A-Za-z0-9./\-_]+)/i,
+      /\b([BP]-\d{1,6}\/[A-Za-z0-9./\-_]+)/i,
+      /\b(\d{1,6}\/[A-Za-z]{2,}\.[0-9.]+\/[A-Za-z0-9./\-_]+)/i,
+      /(?:Nomor|No\.?)\s*[:\-]\s*([A-Za-z0-9./\-_]{3,40})/i
+    ];
+    for (const re of patterns) {
+      const m = src.match(re);
+      if (m && m[1] && !/^(lampiran|hal|perihal|sifat)$/i.test(m[1])) {
+        return m[1].replace(/[.,;]+$/, '');
+      }
+    }
+    const base = String(fileName || '').replace(/\.[^/.]+$/, '');
+    const fnMatch = base.match(/^(?:[BP]-)?(\d{3,6})(?:[\s_\-]|$)/i) || base.match(/\b([BP]-?\d{3,6})\b/i);
+    return fnMatch ? fnMatch[1] : '-';
+  },
+
+  async detectNomorSuratFromSource(fileOrDataUrl, fileName = '') {
+    const isPdf = /\.pdf(\?|$)/i.test(fileName) || (typeof fileOrDataUrl === 'string' && fileOrDataUrl.startsWith('data:application/pdf')) || (fileOrDataUrl?.type === 'application/pdf');
+    if (isPdf) {
+      try {
+        const pdfjs = await this.ensurePdfJs();
+        let dataParam;
+        if (typeof fileOrDataUrl === 'string') {
+          if (fileOrDataUrl.startsWith('data:')) {
+            const b64 = fileOrDataUrl.split(',')[1] || '';
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+            dataParam = { data: bytes };
+          } else {
+            dataParam = { url: fileOrDataUrl };
+          }
+        } else {
+          dataParam = { data: new Uint8Array(await fileOrDataUrl.arrayBuffer()) };
+        }
+        const pdf = await pdfjs.getDocument(dataParam).promise;
+        const page = await pdf.getPage(1);
+        const content = await page.getTextContent();
+        const text = content.items.map((it) => it.str).join(' ');
+        const found = this.extractNomorFromText(text, fileName);
+        if (found && found !== '-') return found;
+      } catch (err) {
+        console.warn('Deteksi nomor PDF fallback ke nama file:', err);
+      }
+    }
+    return this.extractNomorFromText('', fileName);
+  },
+
+  async scanAllSkStNumbers() {
+    const db = window.AdmisiStore.getDB();
+    const list = db.arsip_sk_st || [];
+    const targets = list.filter((s) => !s.nomor_dokumen || s.nomor_dokumen === '-');
+    if (!targets.length) {
+      window.AdmisiApp.toast('Semua dokumen sudah memiliki nomor surat.', 'info');
+      return;
+    }
+    let updated = 0;
+    window.AdmisiApp.toast(`Mendeteksi nomor surat dari ${targets.length} dokumen...`, 'info');
+    for (const s of targets) {
+      const detected = await this.detectNomorSuratFromSource(s.berkas_data, s.berkas_nama || s.tentang || '');
+      if (detected && detected !== '-') {
+        s.nomor_dokumen = detected;
+        updated += 1;
+      }
+    }
+    if (updated > 0) {
+      window.AdmisiStore.upsertCollectionItem('arsip_sk_st', 'skst', targets.find((x) => x.nomor_dokumen !== '-') || targets[0], 'persuratan');
+      window.AdmisiApp.toast(`Berhasil mendeteksi ${updated} nomor surat otomatis!`, 'success');
+      this.render();
+    } else {
+      window.AdmisiApp.toast('Nomor surat tidak terbaca otomatis (PDF hasil scan gambar). Silakan isi manual lewat tombol Edit.', 'warning');
+    }
+  },
+
   async quickUploadSkSt(e) {
     const files = Array.from(e.target?.files || []);
     if (!files.length) return;
@@ -2285,7 +2380,10 @@ window.AdmisiModules.persuratan = {
     let okCount = 0;
 
     for (const file of files) {
-      const up = await window.AdmisiStore.uploadAttachment(file, 'arsip_sk_st');
+      const [up, detectedNomor] = await Promise.all([
+        window.AdmisiStore.uploadAttachment(file, 'arsip_sk_st'),
+        this.detectNomorSuratFromSource(file, file.name)
+      ]);
       if (!up.ok) {
         window.AdmisiApp.toast(`${file.name}: ${up.message}`, 'error');
         continue;
@@ -2294,7 +2392,7 @@ window.AdmisiModules.persuratan = {
       const autoJenis = /(^|\b)(sk|keputusan)(\b|$)/i.test(cleanTitle) ? 'SK (Surat Keputusan)' : 'Surat Tugas';
       const res = window.AdmisiStore.upsertCollectionItem('arsip_sk_st', 'skst', {
         jenis: selectedJenis === 'Auto' ? autoJenis : selectedJenis,
-        nomor_dokumen: '-',
+        nomor_dokumen: detectedNomor || '-',
         tanggal_dokumen: today,
         tentang: cleanTitle || file.name,
         penandatangan: '',
