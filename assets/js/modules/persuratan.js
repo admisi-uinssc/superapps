@@ -3,9 +3,10 @@ window.AdmisiModules = window.AdmisiModules || {};
 window.AdmisiModules.persuratan = {
   activeTab: 'masuk',
   laporanMode: 'masuk', // 'masuk' | 'keluar' | 'semua'
-  arsipView: 'nomor', // 'nomor' | 'masuk' | 'keluar'
+  arsipView: 'nomor', // 'nomor' | 'masuk' | 'keluar' | 'sk_st'
   arsipSearch: '',
   arsipMonth: '',
+  arsipSkFilter: 'Semua',
   masukSearch: '',
   masukFilterStatus: 'Semua',
   keluarSearch: '',
@@ -1326,10 +1327,24 @@ window.AdmisiModules.persuratan = {
     const roleCfg = window.AdmisiStore.getRoleConfig();
     const masukList = db.surat_masuk || [];
     const keluarList = db.surat_keluar || [];
+    const skStList = db.arsip_sk_st || [];
     const nextNo = window.AdmisiStore.getNextSuratKeluarNumber(new Date().toISOString().slice(0, 10));
     const { escapeHtml } = window.AdmisiUtils;
     const q = (this.arsipSearch || '').toLowerCase();
     const m = this.arsipMonth || '';
+
+    const filteredSkSt = skStList.filter((s) => {
+      const mJenis = this.arsipSkFilter === 'Semua'
+        || (this.arsipSkFilter === 'Surat Tugas' && (s.jenis || '').includes('Surat Tugas'))
+        || (this.arsipSkFilter === 'SK' && (s.jenis || '').includes('SK'));
+      const mQ = !q ||
+        (s.nomor_dokumen || '').toLowerCase().includes(q) ||
+        (s.tentang || '').toLowerCase().includes(q) ||
+        (s.personel || '').toLowerCase().includes(q) ||
+        (s.penandatangan || '').toLowerCase().includes(q);
+      const mD = !m || String(s.tanggal_dokumen || '').startsWith(m);
+      return mJenis && mQ && mD;
+    });
 
     const filteredMasuk = masukList.filter((s) => {
       const mQ = !q ||
@@ -1353,7 +1368,7 @@ window.AdmisiModules.persuratan = {
 
     return `
       <div class="space-y-6">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div class="text-[11px] font-bold uppercase text-slate-400">Arsip Surat Masuk</div>
             <div class="text-2xl font-extrabold text-indigo-700 mt-1">${masukList.length}</div>
@@ -1363,10 +1378,14 @@ window.AdmisiModules.persuratan = {
             <div class="text-2xl font-extrabold text-emerald-700 mt-1">${keluarList.length}</div>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Arsip Surat Tugas &amp; SK</div>
+            <div class="text-2xl font-extrabold text-amber-600 mt-1">${skStList.length}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div class="text-[11px] font-bold uppercase text-slate-400">Nomor Surat Terpakai</div>
             <div class="text-2xl font-extrabold text-rose-600 mt-1">${keluarList.length}</div>
           </div>
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs col-span-2 lg:col-span-1">
             <div class="text-[11px] font-bold uppercase text-slate-400">Nomor Berikutnya Tersedia</div>
             <div class="text-xs font-extrabold text-teal-700 mt-2 truncate" title="${escapeHtml(nextNo)}">${escapeHtml(nextNo)}</div>
           </div>
@@ -1389,6 +1408,11 @@ window.AdmisiModules.persuratan = {
                 this.arsipView === 'keluar' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }">
                 <i class="fa-solid fa-paper-plane mr-1"></i>Arsip Surat Keluar (${keluarList.length})
+              </button>
+              <button type="button" onclick="AdmisiModules.persuratan.arsipView='sk_st'; AdmisiModules.persuratan.render();" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                this.arsipView === 'sk_st' ? 'bg-amber-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }">
+                <i class="fa-solid fa-award mr-1"></i>Arsip Surat Tugas &amp; SK (${skStList.length})
               </button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -1511,6 +1535,99 @@ window.AdmisiModules.persuratan = {
                   `).join('')}
                 </tbody>
               </table>
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 pt-1">
+              <div class="xl:col-span-4 bg-slate-50/80 rounded-2xl border border-slate-200 p-4 h-fit">
+                <h4 class="text-xs font-extrabold text-slate-900 mb-1">Upload Arsip Surat Tugas / SK</h4>
+                <p class="text-[11px] text-slate-500 mb-3">Simpan salinan Surat Tugas atau Surat Keputusan (SK) dalam format PDF/Gambar.</p>
+                <form onsubmit="AdmisiModules.persuratan.submitSkSt(event)" class="space-y-2.5 text-xs">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Jenis Dokumen *</label>
+                    <select name="jenis" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                      <option value="Surat Tugas">Surat Tugas</option>
+                      <option value="SK (Surat Keputusan)">SK (Surat Keputusan)</option>
+                      <option value="SK Rektor / Dekan">SK Rektor / Dekan</option>
+                      <option value="Surat Tugas Duta / Tim">Surat Tugas Duta / Tim</option>
+                    </select>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block font-semibold text-slate-700 mb-1">Nomor Dokumen *</label>
+                      <input name="nomor_dokumen" required placeholder="B-0123/Un.30/..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold text-slate-700 mb-1">Tanggal *</label>
+                      <input name="tanggal_dokumen" type="date" required value="${new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Tentang / Perihal *</label>
+                    <textarea name="tentang" required rows="2" placeholder="Contoh: SK Tim Sosialisasi PMB 2027 / Surat Tugas Kunjungan..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"></textarea>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Pejabat Penandatangan</label>
+                    <input name="penandatangan" placeholder="Rektor / Kepala Pusat Admisi" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Personel / Penerima Tugas (Opsional)</label>
+                    <input name="personel" placeholder="Nama staf / tim / duta" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Upload File SK / Surat Tugas (PDF/Gambar, maks 400KB) *</label>
+                    <input name="berkas_file" type="file" required accept=".pdf,image/*" class="w-full text-[11px]" />
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer">
+                    <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Simpan ke Arsip SK &amp; ST
+                  </button>
+                </form>
+              </div>
+              <div class="xl:col-span-8 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap gap-1.5">
+                    ${['Semua', 'Surat Tugas', 'SK'].map((f) => `
+                      <button type="button" onclick="AdmisiModules.persuratan.arsipSkFilter='${f}'; AdmisiModules.persuratan.render();" class="px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${this.arsipSkFilter === f ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${f === 'Semua' ? 'Semua Jenis' : f}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                        <th class="pb-2.5 pr-3">Nomor &amp; Jenis</th>
+                        <th class="pb-2.5 pr-3">Tanggal</th>
+                        <th class="pb-2.5 pr-3">Tentang / Perihal</th>
+                        <th class="pb-2.5 pr-3">Penandatangan</th>
+                        <th class="pb-2.5 pr-3">Berkas</th>
+                        <th class="pb-2.5 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${filteredSkSt.length === 0 ? '<tr><td colspan="6" class="py-8 text-center text-slate-400">Belum ada arsip Surat Tugas atau SK yang diunggah.</td></tr>' : filteredSkSt.map((s) => `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="py-2.5 pr-3 whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${(s.jenis || '').includes('SK') ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-800'}">${escapeHtml(s.jenis)}</span>
+                            <div class="font-bold text-slate-900 mt-1">${escapeHtml(s.nomor_dokumen)}</div>
+                          </td>
+                          <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(s.tanggal_dokumen)}</td>
+                          <td class="py-2.5 pr-3">
+                            <div class="font-bold text-slate-900">${escapeHtml(s.tentang)}</div>
+                            ${s.personel ? `<div class="text-[11px] text-slate-500">Personel: ${escapeHtml(s.personel)}</div>` : ''}
+                          </td>
+                          <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(s.penandatangan || '-')}</td>
+                          <td class="py-2.5 pr-3 whitespace-nowrap">
+                            ${s.berkas_nama ? `<button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('sk_st', '${s.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer"><i class="fa-solid fa-paperclip mr-1"></i>Lihat Berkas</button>` : '<span class="text-slate-400">Tanpa file</span>'}
+                          </td>
+                          <td class="py-2.5 text-right whitespace-nowrap">
+                            ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.persuratan.openEditSkStModal('${s.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                            ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.persuratan.deleteSkSt('${s.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                          </td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           `}
         </div>
@@ -2154,7 +2271,11 @@ window.AdmisiModules.persuratan = {
 
   openAttachmentModal(type, id) {
     const db = window.AdmisiStore.getDB();
-    const list = type === 'masuk' ? db.surat_masuk : db.surat_keluar;
+    const list = type === 'masuk'
+      ? (db.surat_masuk || [])
+      : type === 'sk_st'
+        ? (db.arsip_sk_st || [])
+        : (db.surat_keluar || []);
     const item = list.find((x) => x.id === id);
     if (!item || !item.berkas_data) return;
     const { escapeHtml } = window.AdmisiUtils;
@@ -2180,6 +2301,96 @@ window.AdmisiModules.persuratan = {
   toggleKirim(id) {
     window.AdmisiStore.toggleStatusSuratKeluar(id);
     window.AdmisiApp.refreshAll();
+  },
+
+  async submitSkSt(e) {
+    e.preventDefault();
+    const form = e.target;
+    const data = Object.fromEntries(new FormData(form).entries());
+    delete data.berkas_file;
+    const file = form.querySelector('input[name="berkas_file"]')?.files?.[0];
+    if (file) {
+      const up = await window.AdmisiStore.uploadAttachment(file, 'arsip_sk_st');
+      if (!up.ok) {
+        window.AdmisiApp.toast(up.message, 'error');
+        return;
+      }
+      data.berkas_nama = up.nama;
+      data.berkas_data = up.data;
+    }
+    const db = window.AdmisiStore.getDB();
+    if (!Array.isArray(db.arsip_sk_st)) db.arsip_sk_st = [];
+    const res = window.AdmisiStore.upsertCollectionItem('arsip_sk_st', 'skst', data, 'persuratan');
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Arsip Surat Tugas / SK berhasil disimpan!', 'success');
+    this.render();
+  },
+
+  openEditSkStModal(id) {
+    const cur = (window.AdmisiStore.getDB().arsip_sk_st || []).find((x) => x.id === id);
+    if (!cur) return;
+    const { escapeHtml } = window.AdmisiUtils;
+    window.AdmisiApp.openModal(
+      'Edit Arsip Surat Tugas / SK',
+      `
+      <form onsubmit="AdmisiModules.persuratan.submitSkSt(event)" class="space-y-3 text-xs">
+        <input type="hidden" name="id" value="${escapeHtml(cur.id)}" />
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Jenis Dokumen *</label>
+          <select name="jenis" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+            ${['Surat Tugas', 'SK (Surat Keputusan)', 'SK Rektor / Dekan', 'Surat Tugas Duta / Tim'].map((j) => `<option value="${j}" ${cur.jenis === j ? 'selected' : ''}>${j}</option>`).join('')}
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nomor Dokumen *</label>
+            <input name="nomor_dokumen" required value="${escapeHtml(cur.nomor_dokumen || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tanggal *</label>
+            <input name="tanggal_dokumen" type="date" required value="${escapeHtml(cur.tanggal_dokumen || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Tentang / Perihal *</label>
+          <textarea name="tentang" required rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200">${escapeHtml(cur.tentang || '')}</textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Pejabat Penandatangan</label>
+            <input name="penandatangan" value="${escapeHtml(cur.penandatangan || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Personel / Penerima</label>
+            <input name="personel" value="${escapeHtml(cur.personel || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Ganti Berkas (Opsional, maks 400KB)</label>
+          <input name="berkas_file" type="file" accept=".pdf,image/*" class="w-full text-[11px]" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-amber-600 text-white font-bold cursor-pointer">Simpan Perubahan</button>
+        </div>
+      </form>
+      `
+    );
+  },
+
+  deleteSkSt(id) {
+    if (!confirm('Hapus arsip Surat Tugas / SK ini?')) return;
+    const res = window.AdmisiStore.deleteCollectionItem('arsip_sk_st', id, 'persuratan');
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Arsip Surat Tugas / SK dihapus.', 'success');
+    this.render();
   },
 
   printOfficialReport(mode) {
