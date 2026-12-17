@@ -156,16 +156,28 @@ window.AdmisiStore = (function () {
 
   function saveAllToFirestore() {
     if (!firestoreDb) return;
-    const batch = firestoreDb.batch();
     const col = firestoreDb.collection('admisi_db');
+    const now = new Date().toISOString();
     COLLECTION_KEYS.forEach((key) => {
-      batch.set(col.doc(key), {
-        payload: db[key],
-        updatedAt: new Date().toISOString()
+      let payload = db[key];
+      try {
+        if (Array.isArray(payload) && JSON.stringify(payload).length > 900000) {
+          payload = payload.map((item) => {
+            if (!item || typeof item !== 'object') return item;
+            const copy = { ...item };
+            if (typeof copy.berkas_data === 'string' && copy.berkas_data.startsWith('data:') && copy.berkas_data.length > 300000) {
+              copy.berkas_data = '';
+            }
+            if (typeof copy.berkas_lpj_data === 'string' && copy.berkas_lpj_data.startsWith('data:') && copy.berkas_lpj_data.length > 300000) {
+              copy.berkas_lpj_data = '';
+            }
+            return copy;
+          });
+        }
+      } catch (_) {}
+      col.doc(key).set({ payload, updatedAt: now }).catch((err) => {
+        console.warn(`Firestore sync write warning (${key}):`, err);
       });
-    });
-    batch.commit().catch((err) => {
-      console.warn('Firestore sync write warning:', err);
     });
   }
 
@@ -724,21 +736,28 @@ window.AdmisiStore = (function () {
 
   async function uploadAttachment(file, folder = 'umum') {
     if (!file) return { ok: true, nama: '', data: '' };
-    syncFileToGoogleDrive(file, folder);
+    if (file.size > 10 * 1024 * 1024) {
+      return {
+        ok: false,
+        message: `Ukuran berkas "${file.name}" (${(file.size / (1024 * 1024)).toFixed(2)} MB) melebihi batas maksimal 10 MB.`
+      };
+    }
     if (isFirebaseConfigured() && typeof firebase.storage === 'function') {
-      if (file.size > 10 * 1024 * 1024) {
-        return { ok: false, message: 'Ukuran berkas maksimal 10 MB untuk Firebase Storage.' };
-      }
       try {
         const ref = firebase.storage().ref(`admisi_uploads/${folder}/${Date.now()}_${file.name}`);
         await ref.put(file);
         const url = await ref.getDownloadURL();
+        syncFileToGoogleDrive(file, folder);
         return { ok: true, nama: file.name, data: url };
       } catch (err) {
         console.warn('Firebase Storage fallback ke DataURL:', err);
       }
     }
-    return window.AdmisiUtils.readFileForAttachment(file, 10240);
+    const res = await window.AdmisiUtils.readFileForAttachment(file, 10240);
+    if (res && res.ok) {
+      syncFileToGoogleDrive(file, folder);
+    }
+    return res;
   }
 
   function pushNotification(title, desc, target) {

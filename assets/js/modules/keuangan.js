@@ -833,7 +833,7 @@ window.AdmisiModules.keuangan = {
           </div>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Pengajuan / TOR / RAB (PDF/Gambar, maks 400 KB)</label>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Pengajuan / TOR / RAB (PDF/Gambar, maks 10 MB)</label>
           <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -1032,7 +1032,7 @@ window.AdmisiModules.keuangan = {
                 <input name="nomor_kuitansi_lpj" required placeholder="LPJ/ADM/2027/004" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Kuitansi / LPJ (PDF/Gambar, maks 400 KB)</label>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Kuitansi / LPJ (PDF/Gambar, maks 10 MB)</label>
                 <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer" />
               </div>
               <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
@@ -1212,7 +1212,7 @@ window.AdmisiModules.keuangan = {
           </div>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Ganti / Upload Berkas Pengajuan (Opsional, maks 400 KB)</label>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Ganti / Upload Berkas Pengajuan (Opsional, maks 10 MB)</label>
           <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700" />
           ${k.berkas_pengajuan_nama ? `<div class="text-[11px] text-emerald-600 mt-1">Berkas saat ini: ${escapeHtml(k.berkas_pengajuan_nama)}</div>` : ''}
         </div>

@@ -374,7 +374,7 @@ window.AdmisiModules.pengaturan = {
   async handleTtdUpload(e) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
-    const res = await window.AdmisiUtils.readFileForAttachment(file, 300);
+    const res = await window.AdmisiUtils.readFileForAttachment(file, 10240);
     if (!res.ok) {
       window.AdmisiApp.toast(res.message, 'error');
       return;

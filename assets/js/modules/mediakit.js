@@ -41,7 +41,7 @@ window.AdmisiModules.mediakit = {
                 <textarea name="teks_caption" rows="3" placeholder="Teks siap salin untuk WA atau medsos..." class="w-full px-3 py-2 rounded-xl border border-slate-200"></textarea>
               </div>
               <div>
-                <label class="block font-semibold text-slate-700 mb-1">Lampiran File (Opsional, maks 400KB)</label>
+                <label class="block font-semibold text-slate-700 mb-1">Lampiran File (Opsional, maks 10 MB)</label>
                 <input name="berkas_file" type="file" accept="image/*,.pdf" class="w-full text-[11px]" />
               </div>
               <button type="submit" class="w-full py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">
@@ -169,7 +169,7 @@ window.AdmisiModules.mediakit = {
           <textarea name="teks_caption" rows="4" class="w-full px-3 py-2 rounded-xl border border-slate-200">${escapeHtml(cur.teks_caption || '')}</textarea>
         </div>
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">Lampiran File (Opsional, maks 400KB)</label>
+          <label class="block font-semibold text-slate-700 mb-1">Lampiran File (Opsional, maks 10 MB)</label>
           <input name="berkas_file" type="file" accept="image/*,.pdf" class="w-full text-[11px]" />
         </div>
         <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">

@@ -258,7 +258,7 @@ window.AdmisiModules.persuratan = {
               <textarea name="perihal" rows="2" required placeholder="Ringkasan isi surat..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Surat (PDF/Gambar, maks 400 KB)</label>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Surat (PDF/Gambar, maks 10 MB)</label>
               <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
             </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
@@ -573,7 +573,7 @@ window.AdmisiModules.persuratan = {
           </div>
 
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Upload Berkas Surat Balasan (PDF/Gambar/Word, maks 400 KB)</label>
+            <label class="block font-semibold text-slate-700 mb-1">Upload Berkas Surat Balasan (PDF/Gambar/Word, maks 10 MB)</label>
             <input id="balasan-berkas-input" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onchange="AdmisiModules.persuratan.handleBalasanFile(event)" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer" />
             ${b.berkas_nama ? `
               <div class="mt-1.5 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800">
@@ -1676,7 +1676,7 @@ window.AdmisiModules.persuratan = {
               </div>
             ` : ''}
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Surat (PDF/Gambar, maks 400 KB)</label>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Surat (PDF/Gambar, maks 10 MB)</label>
               <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
             </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
@@ -2167,7 +2167,7 @@ window.AdmisiModules.persuratan = {
           </select>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Ganti / Upload Berkas Surat (Opsional, maks 400 KB)</label>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Ganti / Upload Berkas Surat (Opsional, maks 10 MB)</label>
           <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700" />
           ${sk.berkas_nama ? `<div class="text-[11px] text-emerald-600 mt-1">Berkas saat ini: ${escapeHtml(sk.berkas_nama)}</div>` : ''}
         </div>
