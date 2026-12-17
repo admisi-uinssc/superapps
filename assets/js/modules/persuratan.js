@@ -1328,10 +1328,17 @@ window.AdmisiModules.persuratan = {
     const masukList = db.surat_masuk || [];
     const keluarList = db.surat_keluar || [];
     const skStList = db.arsip_sk_st || [];
+    const proposalList = db.arsip_proposal || [];
     const nextNo = window.AdmisiStore.getNextSuratKeluarNumber(new Date().toISOString().slice(0, 10));
     const { escapeHtml } = window.AdmisiUtils;
     const q = (this.arsipSearch || '').toLowerCase();
     const m = this.arsipMonth || '';
+
+    const filteredProposal = proposalList.filter((p) => {
+      const mQ = !q || (p.judul || '').toLowerCase().includes(q) || (p.berkas_nama || '').toLowerCase().includes(q);
+      const mD = !m || String(p.tanggal || '').startsWith(m);
+      return mQ && mD;
+    });
 
     const filteredSkSt = skStList.filter((s) => {
       const mJenis = this.arsipSkFilter === 'Semua'
@@ -1413,6 +1420,11 @@ window.AdmisiModules.persuratan = {
                 this.arsipView === 'sk_st' ? 'bg-amber-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }">
                 <i class="fa-solid fa-award mr-1"></i>Arsip Surat Tugas &amp; SK (${skStList.length})
+              </button>
+              <button type="button" onclick="AdmisiModules.persuratan.arsipView='proposal'; AdmisiModules.persuratan.render();" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                this.arsipView === 'proposal' ? 'bg-violet-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }">
+                <i class="fa-solid fa-folder-open mr-1"></i>Arsip Proposal (${proposalList.length})
               </button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -1536,7 +1548,7 @@ window.AdmisiModules.persuratan = {
                 </tbody>
               </table>
             </div>
-          ` : `
+          ` : this.arsipView === 'sk_st' ? `
             <div class="space-y-4 pt-1">
               <div class="bg-amber-50/70 rounded-2xl border-2 border-dashed border-amber-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -1597,6 +1609,55 @@ window.AdmisiModules.persuratan = {
                         <td class="py-2.5 text-right whitespace-nowrap">
                           ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.persuratan.openEditSkStModal('${s.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit Keterangan"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
                           ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.persuratan.deleteSkSt('${s.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 pt-1">
+              <div class="xl:col-span-4 bg-violet-50/60 rounded-2xl border border-violet-200 p-4 h-fit">
+                <h4 class="text-xs font-extrabold text-slate-900 mb-1">Upload Arsip Proposal</h4>
+                <p class="text-[11px] text-slate-500 mb-3">Cukup isi judul proposal dan pilih dokumen (PDF/Gambar/Word, maks 10 MB).</p>
+                <form onsubmit="AdmisiModules.persuratan.submitProposal(event)" class="space-y-3 text-xs">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Judul Proposal *</label>
+                    <input name="judul" required placeholder="Contoh: Proposal Career Day SMAN 1 Banjarsari 2027" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Upload Dokumen Proposal (maks 10 MB) *</label>
+                    <input name="berkas_file" type="file" required accept=".pdf,image/*,.doc,.docx" class="w-full text-[11px]" />
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold cursor-pointer">
+                    <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Simpan Proposal
+                  </button>
+                </form>
+              </div>
+              <div class="xl:col-span-8 overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                      <th class="pb-2.5 pr-3 w-10">No</th>
+                      <th class="pb-2.5 pr-3">Tanggal</th>
+                      <th class="pb-2.5 pr-3">Judul Proposal</th>
+                      <th class="pb-2.5 pr-3">Dokumen</th>
+                      <th class="pb-2.5 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${filteredProposal.length === 0 ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada arsip proposal yang diupload.</td></tr>' : filteredProposal.map((p, idx) => `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-2.5 pr-3 text-slate-500">${idx + 1}</td>
+                        <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(p.tanggal || '-')}</td>
+                        <td class="py-2.5 pr-3 font-bold text-slate-900">${escapeHtml(p.judul)}</td>
+                        <td class="py-2.5 pr-3 whitespace-nowrap">
+                          ${p.berkas_nama ? `<button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('proposal', '${p.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer"><i class="fa-solid fa-paperclip mr-1"></i>Lihat Berkas</button>` : '<span class="text-slate-400">Tanpa file</span>'}
+                        </td>
+                        <td class="py-2.5 text-right whitespace-nowrap">
+                          ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.persuratan.openEditProposalModal('${p.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                          ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.persuratan.deleteProposal('${p.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                         </td>
                       </tr>
                     `).join('')}
@@ -2250,7 +2311,9 @@ window.AdmisiModules.persuratan = {
       ? (db.surat_masuk || [])
       : type === 'sk_st'
         ? (db.arsip_sk_st || [])
-        : (db.surat_keluar || []);
+        : type === 'proposal'
+          ? (db.arsip_proposal || [])
+          : (db.surat_keluar || []);
     const item = list.find((x) => x.id === id);
     if (!item || !item.berkas_data) return;
     const { escapeHtml } = window.AdmisiUtils;
@@ -2276,6 +2339,72 @@ window.AdmisiModules.persuratan = {
   toggleKirim(id) {
     window.AdmisiStore.toggleStatusSuratKeluar(id);
     window.AdmisiApp.refreshAll();
+  },
+
+  async submitProposal(e) {
+    e.preventDefault();
+    const form = e.target;
+    const data = Object.fromEntries(new FormData(form).entries());
+    delete data.berkas_file;
+    if (!data.tanggal) data.tanggal = new Date().toISOString().slice(0, 10);
+    const file = form.querySelector('input[name="berkas_file"]')?.files?.[0];
+    if (file) {
+      const up = await window.AdmisiStore.uploadAttachment(file, 'arsip_proposal');
+      if (!up.ok) {
+        window.AdmisiApp.toast(up.message, 'error');
+        return;
+      }
+      data.berkas_nama = up.nama;
+      data.berkas_data = up.data;
+    }
+    const db = window.AdmisiStore.getDB();
+    if (!Array.isArray(db.arsip_proposal)) db.arsip_proposal = [];
+    const res = window.AdmisiStore.upsertCollectionItem('arsip_proposal', 'prop', data, 'persuratan');
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Proposal berhasil diarsipkan!', 'success');
+    this.render();
+  },
+
+  openEditProposalModal(id) {
+    const cur = (window.AdmisiStore.getDB().arsip_proposal || []).find((x) => x.id === id);
+    if (!cur) return;
+    const { escapeHtml } = window.AdmisiUtils;
+    window.AdmisiApp.openModal(
+      'Edit Arsip Proposal',
+      `
+      <form onsubmit="AdmisiModules.persuratan.submitProposal(event)" class="space-y-3 text-xs">
+        <input type="hidden" name="id" value="${escapeHtml(cur.id)}" />
+        <input type="hidden" name="tanggal" value="${escapeHtml(cur.tanggal || '')}" />
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Judul Proposal *</label>
+          <input name="judul" required value="${escapeHtml(cur.judul || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Ganti Dokumen (Opsional, maks 10 MB)</label>
+          <input name="berkas_file" type="file" accept=".pdf,image/*,.doc,.docx" class="w-full text-[11px]" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-violet-600 text-white font-bold cursor-pointer">Simpan Perubahan</button>
+        </div>
+      </form>
+      `
+    );
+  },
+
+  deleteProposal(id) {
+    if (!confirm('Hapus arsip proposal ini?')) return;
+    const res = window.AdmisiStore.deleteCollectionItem('arsip_proposal', id, 'persuratan');
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    window.AdmisiApp.toast('Arsip proposal dihapus.', 'success');
+    this.render();
   },
 
   async ensurePdfJs() {

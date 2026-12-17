@@ -36,6 +36,7 @@ window.AdmisiStore = (function () {
     'kalender_konten',
     'kunjungan_sekolah',
     'arsip_sk_st',
+    'arsip_proposal',
     'berita_draft',
     'notifications'
   ];
