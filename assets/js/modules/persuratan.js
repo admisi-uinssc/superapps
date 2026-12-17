@@ -1375,7 +1375,7 @@ window.AdmisiModules.persuratan = {
 
     return `
       <div class="space-y-6">
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="grid grid-cols-2 lg:grid-cols-6 gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div class="text-[11px] font-bold uppercase text-slate-400">Arsip Surat Masuk</div>
             <div class="text-2xl font-extrabold text-indigo-700 mt-1">${masukList.length}</div>
@@ -1387,6 +1387,10 @@ window.AdmisiModules.persuratan = {
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div class="text-[11px] font-bold uppercase text-slate-400">Arsip Surat Tugas &amp; SK</div>
             <div class="text-2xl font-extrabold text-amber-600 mt-1">${skStList.length}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Arsip Proposal</div>
+            <div class="text-2xl font-extrabold text-violet-700 mt-1">${proposalList.length}</div>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div class="text-[11px] font-bold uppercase text-slate-400">Nomor Surat Terpakai</div>
