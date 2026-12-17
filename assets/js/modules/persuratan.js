@@ -1537,96 +1537,68 @@ window.AdmisiModules.persuratan = {
               </table>
             </div>
           ` : `
-            <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 pt-1">
-              <div class="xl:col-span-4 bg-slate-50/80 rounded-2xl border border-slate-200 p-4 h-fit">
-                <h4 class="text-xs font-extrabold text-slate-900 mb-1">Upload Arsip Surat Tugas / SK</h4>
-                <p class="text-[11px] text-slate-500 mb-3">Simpan salinan Surat Tugas atau Surat Keputusan (SK) dalam format PDF/Gambar.</p>
-                <form onsubmit="AdmisiModules.persuratan.submitSkSt(event)" class="space-y-2.5 text-xs">
-                  <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Jenis Dokumen *</label>
-                    <select name="jenis" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                      <option value="Surat Tugas">Surat Tugas</option>
-                      <option value="SK (Surat Keputusan)">SK (Surat Keputusan)</option>
-                      <option value="SK Rektor / Dekan">SK Rektor / Dekan</option>
-                      <option value="Surat Tugas Duta / Tim">Surat Tugas Duta / Tim</option>
-                    </select>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div>
-                      <label class="block font-semibold text-slate-700 mb-1">Nomor Dokumen *</label>
-                      <input name="nomor_dokumen" required placeholder="B-0123/Un.30/..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
-                    </div>
-                    <div>
-                      <label class="block font-semibold text-slate-700 mb-1">Tanggal *</label>
-                      <input name="tanggal_dokumen" type="date" required value="${new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Tentang / Perihal *</label>
-                    <textarea name="tentang" required rows="2" placeholder="Contoh: SK Tim Sosialisasi PMB 2027 / Surat Tugas Kunjungan..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"></textarea>
-                  </div>
-                  <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Pejabat Penandatangan</label>
-                    <input name="penandatangan" placeholder="Rektor / Kepala Pusat Admisi" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
-                  </div>
-                  <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Personel / Penerima Tugas (Opsional)</label>
-                    <input name="personel" placeholder="Nama staf / tim / duta" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
-                  </div>
-                  <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Upload File SK / Surat Tugas (PDF/Gambar, maks 400KB) *</label>
-                    <input name="berkas_file" type="file" required accept=".pdf,image/*" class="w-full text-[11px]" />
-                  </div>
-                  <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer">
-                    <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Simpan ke Arsip SK &amp; ST
-                  </button>
-                </form>
+            <div class="space-y-4 pt-1">
+              <div class="bg-amber-50/70 rounded-2xl border-2 border-dashed border-amber-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h4 class="text-xs font-extrabold text-slate-900">Upload Cepat Arsip Surat Tugas &amp; SK</h4>
+                  <p class="text-[11px] text-slate-600 mt-0.5">Langsung pilih file PDF atau Gambar (bisa lebih dari 1 file, maks 400KB/file) tanpa perlu mengisi form.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <select id="skst-quick-jenis" class="px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs font-bold text-slate-700">
+                    <option value="Auto">Deteksi Otomatis (ST / SK)</option>
+                    <option value="Surat Tugas">Surat Tugas</option>
+                    <option value="SK (Surat Keputusan)">SK (Surat Keputusan)</option>
+                  </select>
+                  <label class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer shadow-xs inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Pilih &amp; Upload File</span>
+                    <input type="file" multiple accept=".pdf,image/*" onchange="AdmisiModules.persuratan.quickUploadSkSt(event)" class="hidden" />
+                  </label>
+                </div>
               </div>
-              <div class="xl:col-span-8 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex flex-wrap gap-1.5">
-                    ${['Semua', 'Surat Tugas', 'SK'].map((f) => `
-                      <button type="button" onclick="AdmisiModules.persuratan.arsipSkFilter='${f}'; AdmisiModules.persuratan.render();" class="px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${this.arsipSkFilter === f ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${f === 'Semua' ? 'Semua Jenis' : f}</button>
-                    `).join('')}
-                  </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5">
+                  ${['Semua', 'Surat Tugas', 'SK'].map((f) => `
+                    <button type="button" onclick="AdmisiModules.persuratan.arsipSkFilter='${f}'; AdmisiModules.persuratan.render();" class="px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${this.arsipSkFilter === f ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${f === 'Semua' ? 'Semua Jenis' : f}</button>
+                  `).join('')}
                 </div>
-                <div class="overflow-x-auto">
-                  <table class="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
-                        <th class="pb-2.5 pr-3">Nomor &amp; Jenis</th>
-                        <th class="pb-2.5 pr-3">Tanggal</th>
-                        <th class="pb-2.5 pr-3">Tentang / Perihal</th>
-                        <th class="pb-2.5 pr-3">Penandatangan</th>
-                        <th class="pb-2.5 pr-3">Berkas</th>
-                        <th class="pb-2.5 text-right">Aksi</th>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                      <th class="pb-2.5 pr-3">Jenis &amp; Tanggal</th>
+                      <th class="pb-2.5 pr-3">Nama Dokumen / Perihal</th>
+                      <th class="pb-2.5 pr-3">Nomor</th>
+                      <th class="pb-2.5 pr-3">Berkas</th>
+                      <th class="pb-2.5 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${filteredSkSt.length === 0 ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada arsip Surat Tugas atau SK. Klik <strong>Pilih &amp; Upload File</strong> di atas untuk langsung mengarsipkan.</td></tr>' : filteredSkSt.map((s) => `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-2.5 pr-3 whitespace-nowrap">
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${(s.jenis || '').includes('SK') ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-800'}">${escapeHtml(s.jenis || 'Surat Tugas')}</span>
+                          <div class="text-[11px] text-slate-500 mt-1">${escapeHtml(s.tanggal_dokumen || '-')}</div>
+                        </td>
+                        <td class="py-2.5 pr-3">
+                          <div class="font-bold text-slate-900">${escapeHtml(s.tentang || s.berkas_nama || '-')}</div>
+                          ${s.personel ? `<div class="text-[11px] text-slate-500">Personel: ${escapeHtml(s.personel)}</div>` : ''}
+                        </td>
+                        <td class="py-2.5 pr-3 whitespace-nowrap text-slate-600">${escapeHtml(s.nomor_dokumen || '-')}</td>
+                        <td class="py-2.5 pr-3 whitespace-nowrap">
+                          ${s.berkas_nama ? `<button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('sk_st', '${s.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer"><i class="fa-solid fa-paperclip mr-1"></i>Lihat Berkas</button>` : '<span class="text-slate-400">Tanpa file</span>'}
+                        </td>
+                        <td class="py-2.5 text-right whitespace-nowrap">
+                          ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.persuratan.openEditSkStModal('${s.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit Keterangan"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
+                          ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.persuratan.deleteSkSt('${s.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                      ${filteredSkSt.length === 0 ? '<tr><td colspan="6" class="py-8 text-center text-slate-400">Belum ada arsip Surat Tugas atau SK yang diunggah.</td></tr>' : filteredSkSt.map((s) => `
-                        <tr class="hover:bg-slate-50/70">
-                          <td class="py-2.5 pr-3 whitespace-nowrap">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${(s.jenis || '').includes('SK') ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-800'}">${escapeHtml(s.jenis)}</span>
-                            <div class="font-bold text-slate-900 mt-1">${escapeHtml(s.nomor_dokumen)}</div>
-                          </td>
-                          <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(s.tanggal_dokumen)}</td>
-                          <td class="py-2.5 pr-3">
-                            <div class="font-bold text-slate-900">${escapeHtml(s.tentang)}</div>
-                            ${s.personel ? `<div class="text-[11px] text-slate-500">Personel: ${escapeHtml(s.personel)}</div>` : ''}
-                          </td>
-                          <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(s.penandatangan || '-')}</td>
-                          <td class="py-2.5 pr-3 whitespace-nowrap">
-                            ${s.berkas_nama ? `<button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('sk_st', '${s.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer"><i class="fa-solid fa-paperclip mr-1"></i>Lihat Berkas</button>` : '<span class="text-slate-400">Tanpa file</span>'}
-                          </td>
-                          <td class="py-2.5 text-right whitespace-nowrap">
-                            ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.persuratan.openEditSkStModal('${s.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
-                            ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.persuratan.deleteSkSt('${s.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
-                          </td>
-                        </tr>
-                      `).join('')}
-                    </tbody>
-                  </table>
-                </div>
+                    `).join('')}
+                  </tbody>
+                </table>
               </div>
             </div>
           `}
@@ -2301,6 +2273,43 @@ window.AdmisiModules.persuratan = {
   toggleKirim(id) {
     window.AdmisiStore.toggleStatusSuratKeluar(id);
     window.AdmisiApp.refreshAll();
+  },
+
+  async quickUploadSkSt(e) {
+    const files = Array.from(e.target?.files || []);
+    if (!files.length) return;
+    const selectedJenis = document.getElementById('skst-quick-jenis')?.value || 'Auto';
+    const db = window.AdmisiStore.getDB();
+    if (!Array.isArray(db.arsip_sk_st)) db.arsip_sk_st = [];
+    const today = new Date().toISOString().slice(0, 10);
+    let okCount = 0;
+
+    for (const file of files) {
+      const up = await window.AdmisiStore.uploadAttachment(file, 'arsip_sk_st');
+      if (!up.ok) {
+        window.AdmisiApp.toast(`${file.name}: ${up.message}`, 'error');
+        continue;
+      }
+      const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      const autoJenis = /(^|\b)(sk|keputusan)(\b|$)/i.test(cleanTitle) ? 'SK (Surat Keputusan)' : 'Surat Tugas';
+      const res = window.AdmisiStore.upsertCollectionItem('arsip_sk_st', 'skst', {
+        jenis: selectedJenis === 'Auto' ? autoJenis : selectedJenis,
+        nomor_dokumen: '-',
+        tanggal_dokumen: today,
+        tentang: cleanTitle || file.name,
+        penandatangan: '',
+        personel: '',
+        berkas_nama: up.nama,
+        berkas_data: up.data
+      }, 'persuratan');
+      if (res.ok) okCount += 1;
+    }
+
+    e.target.value = '';
+    if (okCount > 0) {
+      window.AdmisiApp.toast(`${okCount} dokumen berhasil diarsipkan!`, 'success');
+      this.render();
+    }
   },
 
   async submitSkSt(e) {
