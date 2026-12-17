@@ -1501,7 +1501,7 @@ window.AdmisiModules.persuratan = {
                 </tbody>
               </table>
             </div>
-          ` : `
+          ` : this.arsipView === 'keluar' ? `
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs">
                 <thead>
