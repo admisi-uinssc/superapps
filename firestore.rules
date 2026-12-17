@@ -1,9 +1,42 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Hanya izinkan akses baca/tulis dari aplikasi yang telah terautentikasi Firebase Auth
-    match /admisi_db/{document=**} {
-      allow read, write: if request.auth != null;
+    // Hanya izinkan akses melalui aplikasi terautentikasi (Firebase Auth)
+    // dan batasi hanya ke koleksi resmi Admisi Superapps.
+    match /admisi_db/{docId} {
+      allow read: if request.auth != null
+        && docId in [
+          'master_rkkl', 'kegiatan_rab', 'surat_masuk', 'surat_keluar',
+          'rekap_link_promosi', 'jadwal_sosialisasi', 'pengunjung_admisi',
+          'unit_settings', 'auth_users', 'audit_logs', 'pmb_data',
+          'sosmed_accounts', 'sosmed_posts', 'duta_kampus', 'duta_absensi',
+          'duta_laporan', 'survey_kepuasan', 'sekolah_mitra', 'media_kit',
+          'inventaris_promosi', 'kalender_konten', 'kunjungan_sekolah',
+          'arsip_sk_st', 'arsip_proposal', 'berita_draft', 'notifications'
+        ];
+      allow create, update: if request.auth != null
+        && docId in [
+          'master_rkkl', 'kegiatan_rab', 'surat_masuk', 'surat_keluar',
+          'rekap_link_promosi', 'jadwal_sosialisasi', 'pengunjung_admisi',
+          'unit_settings', 'auth_users', 'audit_logs', 'pmb_data',
+          'sosmed_accounts', 'sosmed_posts', 'duta_kampus', 'duta_absensi',
+          'duta_laporan', 'survey_kepuasan', 'sekolah_mitra', 'media_kit',
+          'inventaris_promosi', 'kalender_konten', 'kunjungan_sekolah',
+          'arsip_sk_st', 'arsip_proposal', 'berita_draft', 'notifications'
+        ]
+        && request.resource.data.keys().hasOnly(['payload', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /admisi_files/{fileDocId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete: if false;
+    }
+
+    // Tolak seluruh akses ke path koleksi lain
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

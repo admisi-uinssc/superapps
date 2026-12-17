@@ -21,8 +21,20 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+const ALLOWED_ORIGINS = [
+  'https://admisisuperapps.vercel.app',
+  'http://localhost:3000',
+  'http://127.0.0.1:5500'
+];
+
 module.exports = async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const origin = req.headers.origin || '';
+  if (ALLOWED_ORIGINS.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', 'https://admisisuperapps.vercel.app');
+  }
+  res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') return res.status(200).end();

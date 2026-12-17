@@ -44,7 +44,16 @@ window.AdmisiStore = (function () {
   function loadSession() {
     try {
       const raw = localStorage.getItem(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.loginAt) {
+        const ageMs = Date.now() - new Date(parsed.loginAt).getTime();
+        if (ageMs > 12 * 60 * 60 * 1000) {
+          localStorage.removeItem(SESSION_KEY);
+          return null;
+        }
+      }
+      return parsed;
     } catch (e) {
       return null;
     }
@@ -352,7 +361,36 @@ window.AdmisiStore = (function () {
     return currentSession;
   }
 
+  const LOGIN_GUARD_KEY = 'admisi_login_guard_v1';
+
+  function getLoginGuard() {
+    try {
+      return JSON.parse(localStorage.getItem(LOGIN_GUARD_KEY) || '{"fails":0,"lockedUntil":0}');
+    } catch (_) {
+      return { fails: 0, lockedUntil: 0 };
+    }
+  }
+
+  function clearLoginGuard() {
+    try { localStorage.removeItem(LOGIN_GUARD_KEY); } catch (_) {}
+  }
+
+  function recordFailedLogin() {
+    const g = getLoginGuard();
+    const fails = (Number(g.fails) || 0) + 1;
+    const lockedUntil = fails >= 5 ? Date.now() + 180000 : 0;
+    try {
+      localStorage.setItem(LOGIN_GUARD_KEY, JSON.stringify({ fails: fails >= 5 ? 0 : fails, lockedUntil }));
+    } catch (_) {}
+    return lockedUntil;
+  }
+
   async function login(portal, username, password) {
+    const guard = getLoginGuard();
+    if (guard.lockedUntil && Date.now() < guard.lockedUntil) {
+      const sisa = Math.ceil((guard.lockedUntil - Date.now()) / 1000);
+      return { ok: false, message: `Terlalu banyak percobaan login gagal. Coba lagi dalam ${sisa} detik.` };
+    }
     const u = String(username || '').trim().toLowerCase();
     const p = String(password || '');
     const users = db.auth_users || window.AdmisiData.AUTH_USERS || [];
@@ -361,6 +399,7 @@ window.AdmisiStore = (function () {
     );
     const valid = await verifyPassword(p, candidate);
     if (candidate && valid) {
+      clearLoginGuard();
       if (candidate.password && !candidate.password_hash) {
         candidate.password_hash = await hashPassword(p);
         delete candidate.password;
@@ -400,6 +439,7 @@ window.AdmisiStore = (function () {
       );
       const expectedPass = String(duta ? (duta.password_plain || duta.nim || '') : '').trim();
       if (duta && expectedPass && pTrim === expectedPass) {
+        clearLoginGuard();
         currentSession = {
           id: duta.id,
           duta_id: duta.id,
@@ -415,6 +455,10 @@ window.AdmisiStore = (function () {
       }
     }
 
+    const lockedUntil = recordFailedLogin();
+    if (lockedUntil) {
+      return { ok: false, message: 'Terlalu banyak percobaan gagal (5x). Akun dikunci sementara selama 3 menit.' };
+    }
     return { ok: false, message: 'Username atau password tidak sesuai untuk portal ini.' };
   }
 
