@@ -1620,7 +1620,7 @@ window.AdmisiModules.persuratan = {
             <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 pt-1">
               <div class="xl:col-span-4 bg-violet-50/60 rounded-2xl border border-violet-200 p-4 h-fit">
                 <h4 class="text-xs font-extrabold text-slate-900 mb-1">Upload Arsip Proposal</h4>
-                <p class="text-[11px] text-slate-500 mb-3">Isi judul proposal, sekolah pengirim, dan pilih dokumen (PDF/Gambar/Word, maks 10 MB).</p>
+                <p class="text-[11px] text-slate-500 mb-3">Isi judul, nama sekolah, kabupaten/kota, lalu upload dokumen (maks 10 MB). Sekolah baru otomatis masuk Database Sekolah.</p>
                 <form onsubmit="AdmisiModules.persuratan.submitProposal(event)" class="space-y-3 text-xs">
                   <div>
                     <label class="block font-semibold text-slate-700 mb-1">Judul Proposal *</label>
@@ -1633,61 +1633,23 @@ window.AdmisiModules.persuratan = {
                       ${(db.sekolah_mitra || []).map((sk) => `<option value="${escapeHtml(sk.nama_sekolah)}"></option>`).join('')}
                     </datalist>
                   </div>
-                  <div id="prop-new-school-box" class="hidden p-3 rounded-xl bg-white border border-violet-200 space-y-2">
-                    <div class="text-[11px] font-bold text-violet-700"><i class="fa-solid fa-school mr-1"></i>Sekolah belum ada di database — lengkapi agar otomatis masuk ke Database Sekolah:</div>
-                    <div class="grid grid-cols-2 gap-2">
-                      <div>
-                        <label class="block font-semibold text-slate-600 mb-0.5">Jenjang</label>
-                        <select name="sek_jenjang" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
-                          <option value="SMA">SMA</option>
-                          <option value="MA">MA</option>
-                          <option value="SMK">SMK</option>
-                          <option value="Pesantren">Pesantren</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label class="block font-semibold text-slate-600 mb-0.5">Status</label>
-                        <select name="sek_status" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
-                          <option value="Negeri">Negeri</option>
-                          <option value="Swasta">Swasta</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div>
-                      <label class="block font-semibold text-slate-600 mb-0.5">Kota / Kabupaten</label>
-                      <input name="sek_kota" list="prop-kota-list" placeholder="Contoh: Kab. Ciamis / Kab. Cirebon" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white" />
-                      <datalist id="prop-kota-list">
-                        <option value="Kota Cirebon"></option>
-                        <option value="Kab. Cirebon"></option>
-                        <option value="Kab. Kuningan"></option>
-                        <option value="Kab. Majalengka"></option>
-                        <option value="Kab. Indramayu"></option>
-                      </datalist>
-                    </div>
-                    <div>
-                      <label class="block font-semibold text-slate-600 mb-0.5">Alamat Sekolah</label>
-                      <textarea name="sek_alamat" rows="2" placeholder="Jl. ..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"></textarea>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                      <div>
-                        <label class="block font-semibold text-slate-600 mb-0.5">Telepon / WA</label>
-                        <input name="sek_telepon" placeholder="08xxx / (0265)..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white" />
-                      </div>
-                      <div>
-                        <label class="block font-semibold text-slate-600 mb-0.5">Instagram</label>
-                        <input name="sek_instagram" placeholder="@sman1..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white" />
-                      </div>
-                    </div>
-                    <div>
-                      <label class="block font-semibold text-slate-600 mb-0.5">Nama Guru BK / PIC</label>
-                      <input name="sek_guru_bk" placeholder="Nama PIC / Humas" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white" />
-                    </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Kabupaten / Kota *</label>
+                    <input id="prop-kota-input" name="sek_kota" list="prop-kota-list" required placeholder="Contoh: Kab. Ciamis / Kab. Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+                    <datalist id="prop-kota-list">
+                      <option value="Kota Cirebon"></option>
+                      <option value="Kab. Cirebon"></option>
+                      <option value="Kab. Kuningan"></option>
+                      <option value="Kab. Majalengka"></option>
+                      <option value="Kab. Indramayu"></option>
+                    </datalist>
+                    <div id="prop-new-school-hint" class="hidden text-[10px] text-violet-700 font-semibold mt-1"><i class="fa-solid fa-circle-plus mr-1"></i>Sekolah baru akan otomatis masuk ke Database Sekolah.</div>
                   </div>
                   <div>
                     <label class="block font-semibold text-slate-700 mb-1">Upload Dokumen Proposal (maks 10 MB) *</label>
                     <input name="berkas_file" type="file" required accept=".pdf,image/*,.doc,.docx" class="w-full text-[11px]" />
                   </div>
-                  <button type="submit" class="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold cursor-pointer">
+                  <button id="btn-simpan-proposal" type="submit" class="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold cursor-pointer">
                     <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Simpan Proposal
                   </button>
                 </form>
@@ -2402,88 +2364,99 @@ window.AdmisiModules.persuratan = {
   },
 
   onProposalSekolahInput(val) {
-    const box = document.getElementById('prop-new-school-box');
-    if (!box) return;
+    const hint = document.getElementById('prop-new-school-hint');
+    const kotaInp = document.getElementById('prop-kota-input');
     const clean = String(val || '').trim().toLowerCase();
     if (!clean) {
-      box.classList.add('hidden');
+      if (hint) hint.classList.add('hidden');
       return;
     }
     const list = window.AdmisiStore.getDB().sekolah_mitra || [];
-    const exists = list.some((s) => String(s.nama_sekolah || '').trim().toLowerCase() === clean);
-    box.classList.toggle('hidden', exists);
+    const match = list.find((s) => String(s.nama_sekolah || '').trim().toLowerCase() === clean);
+    if (match && kotaInp && !kotaInp.value.trim()) {
+      kotaInp.value = match.kota || '';
+    }
+    if (hint) hint.classList.toggle('hidden', !!match);
   },
 
   async submitProposal(e) {
     e.preventDefault();
     const form = e.target;
-    const data = Object.fromEntries(new FormData(form).entries());
-    const newSekolah = {
-      jenjang: data.sek_jenjang || 'SMA',
-      status_sekolah: data.sek_status || 'Negeri',
-      kota: (data.sek_kota || '').trim() || 'Kota Cirebon',
-      alamat: (data.sek_alamat || '').trim(),
-      telepon: (data.sek_telepon || '').trim(),
-      guru_bk: (data.sek_guru_bk || '').trim(),
-      instagram: (data.sek_instagram || '').trim()
-    };
-    delete data.sek_jenjang;
-    delete data.sek_status;
-    delete data.sek_kota;
-    delete data.sek_alamat;
-    delete data.sek_telepon;
-    delete data.sek_guru_bk;
-    delete data.sek_instagram;
-    delete data.berkas_file;
-    if (!data.tanggal) data.tanggal = new Date().toISOString().slice(0, 10);
-    const file = form.querySelector('input[name="berkas_file"]')?.files?.[0];
-    if (file) {
-      const up = await window.AdmisiStore.uploadAttachment(file, 'arsip_proposal');
-      if (!up.ok) {
-        window.AdmisiApp.toast(up.message, 'error');
+    const btn = form.querySelector('button[type="submit"]');
+    const origBtnHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Menyimpan...';
+    }
+    try {
+      const data = Object.fromEntries(new FormData(form).entries());
+      const sekKota = (data.sek_kota || '').trim() || 'Kota Cirebon';
+      delete data.sek_kota;
+      delete data.berkas_file;
+      data.kota_pengirim = sekKota;
+      if (!data.tanggal) data.tanggal = new Date().toISOString().slice(0, 10);
+      const file = form.querySelector('input[name="berkas_file"]')?.files?.[0];
+      if (file) {
+        const up = await window.AdmisiStore.uploadAttachment(file, 'arsip_proposal');
+        if (!up.ok) {
+          window.AdmisiApp.toast(up.message, 'error');
+          return;
+        }
+        data.berkas_nama = up.nama;
+        data.berkas_data = up.data;
+      }
+      const db = window.AdmisiStore.getDB();
+      if (!Array.isArray(db.arsip_proposal)) db.arsip_proposal = [];
+      const res = window.AdmisiStore.upsertCollectionItem('arsip_proposal', 'prop', data, 'persuratan');
+      if (!res.ok) {
+        window.AdmisiApp.toast(res.message, 'error');
         return;
       }
-      data.berkas_nama = up.nama;
-      data.berkas_data = up.data;
-    }
-    const db = window.AdmisiStore.getDB();
-    if (!Array.isArray(db.arsip_proposal)) db.arsip_proposal = [];
-    const res = window.AdmisiStore.upsertCollectionItem('arsip_proposal', 'prop', data, 'persuratan');
-    if (!res.ok) {
-      window.AdmisiApp.toast(res.message, 'error');
-      return;
-    }
-    const sekolahNama = String(data.sekolah_pengirim || '').trim();
-    let addedSchool = false;
-    if (sekolahNama) {
-      const exists = (db.sekolah_mitra || []).some((s) => String(s.nama_sekolah || '').trim().toLowerCase() === sekolahNama.toLowerCase());
-      if (!exists) {
-        const waRaw = /^(\+?62|0)8/.test(newSekolah.telepon.replace(/\s+/g, '')) ? newSekolah.telepon : '';
-        const sekRes = window.AdmisiStore.upsertCollectionItem('sekolah_mitra', 'sek', {
-          nama_sekolah: sekolahNama,
-          jenjang: newSekolah.jenjang,
-          status_sekolah: newSekolah.status_sekolah,
-          kota: newSekolah.kota,
-          alamat: newSekolah.alamat || '-',
-          telepon: newSekolah.telepon || '-',
-          guru_bk: newSekolah.guru_bk || '-',
-          no_wa_bk: waRaw,
-          instagram: newSekolah.instagram,
-          jumlah_siswa_xii: 0,
-          status_kerjasama: 'Belum Dikunjungi',
-          catatan: 'Ditambahkan otomatis dari Arsip Proposal'
-        }, 'sekolah');
-        addedSchool = !!(sekRes && sekRes.ok);
+      const sekolahNama = String(data.sekolah_pengirim || '').trim();
+      let addedSchool = false;
+      if (sekolahNama) {
+        const exists = (db.sekolah_mitra || []).some((s) => String(s.nama_sekolah || '').trim().toLowerCase() === sekolahNama.toLowerCase());
+        if (!exists) {
+          const upper = sekolahNama.toUpperCase();
+          const jenjang = /\bSMK\b|SMKN|SMKS/.test(upper) ? 'SMK'
+            : /\bMAN\b|\bMA\b|\bMAS\b/.test(upper) ? 'MA'
+              : /PESANTREN|PONPES/.test(upper) ? 'Pesantren'
+                : 'SMA';
+          const statusSekolah = /NEGERI|\bSMAN\b|\bSMKN\b|\bMAN\b/.test(upper) ? 'Negeri' : 'Swasta';
+          const sekRes = window.AdmisiStore.upsertCollectionItem('sekolah_mitra', 'sek', {
+            nama_sekolah: sekolahNama,
+            jenjang,
+            status_sekolah: statusSekolah,
+            kota: sekKota,
+            alamat: '-',
+            telepon: '-',
+            guru_bk: '-',
+            no_wa_bk: '',
+            instagram: '',
+            jumlah_siswa_xii: 0,
+            status_kerjasama: 'Belum Dikunjungi',
+            catatan: 'Ditambahkan otomatis dari Arsip Proposal'
+          }, 'sekolah');
+          addedSchool = !!(sekRes && sekRes.ok);
+        }
+      }
+      window.AdmisiApp.closeModal();
+      window.AdmisiApp.toast(
+        addedSchool
+          ? `Proposal diarsipkan & "${sekolahNama}" (${sekKota}) otomatis masuk ke Database Sekolah!`
+          : 'Proposal berhasil diarsipkan!',
+        'success'
+      );
+      this.render();
+    } catch (err) {
+      console.error('submitProposal error:', err);
+      window.AdmisiApp.toast('Gagal menyimpan proposal: ' + (err?.message || 'terjadi kesalahan'), 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origBtnHtml;
       }
     }
-    window.AdmisiApp.closeModal();
-    window.AdmisiApp.toast(
-      addedSchool
-        ? `Proposal diarsipkan & "${sekolahNama}" otomatis ditambahkan ke Database Sekolah!`
-        : 'Proposal berhasil diarsipkan!',
-      'success'
-    );
-    this.render();
   },
 
   openEditProposalModal(id) {

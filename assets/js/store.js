@@ -137,7 +137,29 @@ window.AdmisiStore = (function () {
   }
 
   function save() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    } catch (err) {
+      console.warn('localStorage penuh, menyimpan versi ringkas tanpa lampiran besar:', err);
+      try {
+        const compact = {};
+        Object.keys(db).forEach((k) => {
+          const v = db[k];
+          if (Array.isArray(v)) {
+            compact[k] = v.map((item) => {
+              if (!item || typeof item !== 'object') return item;
+              const copy = { ...item };
+              if (typeof copy.berkas_data === 'string' && copy.berkas_data.startsWith('data:') && copy.berkas_data.length > 150000) copy.berkas_data = '';
+              if (typeof copy.berkas_lpj_data === 'string' && copy.berkas_lpj_data.startsWith('data:') && copy.berkas_lpj_data.length > 150000) copy.berkas_lpj_data = '';
+              return copy;
+            });
+          } else {
+            compact[k] = v;
+          }
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+      } catch (_) {}
+    }
     if (firestoreDb && !isApplyingRemote) {
       saveAllToFirestore();
     }
