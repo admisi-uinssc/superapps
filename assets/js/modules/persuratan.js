@@ -1335,7 +1335,7 @@ window.AdmisiModules.persuratan = {
     const m = this.arsipMonth || '';
 
     const filteredProposal = proposalList.filter((p) => {
-      const mQ = !q || (p.judul || '').toLowerCase().includes(q) || (p.berkas_nama || '').toLowerCase().includes(q);
+      const mQ = !q || (p.judul || '').toLowerCase().includes(q) || (p.sekolah_pengirim || '').toLowerCase().includes(q) || (p.berkas_nama || '').toLowerCase().includes(q);
       const mD = !m || String(p.tanggal || '').startsWith(m);
       return mQ && mD;
     });
@@ -1620,11 +1620,18 @@ window.AdmisiModules.persuratan = {
             <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 pt-1">
               <div class="xl:col-span-4 bg-violet-50/60 rounded-2xl border border-violet-200 p-4 h-fit">
                 <h4 class="text-xs font-extrabold text-slate-900 mb-1">Upload Arsip Proposal</h4>
-                <p class="text-[11px] text-slate-500 mb-3">Cukup isi judul proposal dan pilih dokumen (PDF/Gambar/Word, maks 10 MB).</p>
+                <p class="text-[11px] text-slate-500 mb-3">Isi judul proposal, sekolah pengirim, dan pilih dokumen (PDF/Gambar/Word, maks 10 MB).</p>
                 <form onsubmit="AdmisiModules.persuratan.submitProposal(event)" class="space-y-3 text-xs">
                   <div>
                     <label class="block font-semibold text-slate-700 mb-1">Judul Proposal *</label>
-                    <input name="judul" required placeholder="Contoh: Proposal Career Day SMAN 1 Banjarsari 2027" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+                    <input name="judul" required placeholder="Contoh: Career Day &amp; Education Fair 2027" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Sekolah / Instansi Pengirim *</label>
+                    <input name="sekolah_pengirim" list="proposal-sekolah-list" required placeholder="Contoh: SMAN 1 Banjarsari" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+                    <datalist id="proposal-sekolah-list">
+                      ${(db.sekolah_mitra || []).map((sk) => `<option value="${escapeHtml(sk.nama_sekolah)}"></option>`).join('')}
+                    </datalist>
                   </div>
                   <div>
                     <label class="block font-semibold text-slate-700 mb-1">Upload Dokumen Proposal (maks 10 MB) *</label>
@@ -1641,7 +1648,7 @@ window.AdmisiModules.persuratan = {
                     <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
                       <th class="pb-2.5 pr-3 w-10">No</th>
                       <th class="pb-2.5 pr-3">Tanggal</th>
-                      <th class="pb-2.5 pr-3">Judul Proposal</th>
+                      <th class="pb-2.5 pr-3">Judul Proposal &amp; Sekolah Pengirim</th>
                       <th class="pb-2.5 pr-3">Dokumen</th>
                       <th class="pb-2.5 text-right">Aksi</th>
                     </tr>
@@ -1651,7 +1658,10 @@ window.AdmisiModules.persuratan = {
                       <tr class="hover:bg-slate-50/70">
                         <td class="py-2.5 pr-3 text-slate-500">${idx + 1}</td>
                         <td class="py-2.5 pr-3 whitespace-nowrap">${escapeHtml(p.tanggal || '-')}</td>
-                        <td class="py-2.5 pr-3 font-bold text-slate-900">${escapeHtml(p.judul)}</td>
+                        <td class="py-2.5 pr-3">
+                          <div class="font-bold text-slate-900">${escapeHtml(p.judul)}</div>
+                          <div class="text-[11px] text-violet-700 font-semibold">${escapeHtml(p.sekolah_pengirim || '-')}</div>
+                        </td>
                         <td class="py-2.5 pr-3 whitespace-nowrap">
                           ${p.berkas_nama ? `<button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('proposal', '${p.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer"><i class="fa-solid fa-paperclip mr-1"></i>Lihat Berkas</button>` : '<span class="text-slate-400">Tanpa file</span>'}
                         </td>
@@ -2382,6 +2392,10 @@ window.AdmisiModules.persuratan = {
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Judul Proposal *</label>
           <input name="judul" required value="${escapeHtml(cur.judul || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Sekolah / Instansi Pengirim *</label>
+          <input name="sekolah_pengirim" list="proposal-sekolah-list" required value="${escapeHtml(cur.sekolah_pengirim || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
         </div>
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Ganti Dokumen (Opsional, maks 10 MB)</label>
