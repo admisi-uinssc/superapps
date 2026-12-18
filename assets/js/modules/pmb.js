@@ -1441,19 +1441,22 @@ window.AdmisiModules.pmb = {
     const rows = this.getYearRows(year);
     const q = (this.searchQuery || '').toLowerCase().trim();
     const filtered = rows.filter((r) => !q || (r.nama_prodi || '').toLowerCase().includes(q) || (r.id_prodi || '').toLowerCase().includes(q));
+    const calcDaftar = (j) => Number(j.j_daftar) || ((Number(j.pil_1) || 0) + (Number(j.pil_2) || 0) + (Number(j.pil_3) || 0));
+    const calcLulus = (j) => Number(j.j_lulus) || ((Number(j.lulus) || 0) + (Number(j.afirm) || 0));
+    const calcMaba = (j) => Number(j.bayar) || 0;
     const items = filtered.map((r) => {
       const s = r.span || {};
       const u = r.um || {};
       const m = r.mandiri || {};
-      const sDaftar = Number(s.j_daftar) || 0;
-      const sLulus = Number(s.j_lulus) || 0;
-      const sMaba = Number(s.regist || s.bayar) || 0;
-      const uDaftar = Number(u.j_daftar) || 0;
-      const uLulus = Number(u.j_lulus) || 0;
-      const uMaba = Number(u.regist || u.bayar) || 0;
-      const mDaftar = Number(m.j_daftar) || 0;
-      const mLulus = Number(m.j_lulus) || 0;
-      const mMaba = Number(m.regist || m.bayar) || 0;
+      const sDaftar = calcDaftar(s);
+      const sLulus = calcLulus(s);
+      const sMaba = calcMaba(s);
+      const uDaftar = calcDaftar(u);
+      const uLulus = calcLulus(u);
+      const uMaba = calcMaba(u);
+      const mDaftar = calcDaftar(m);
+      const mLulus = calcLulus(m);
+      const mMaba = calcMaba(m);
       return {
         id_prodi: r.id_prodi,
         nama_prodi: r.nama_prodi,
