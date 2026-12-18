@@ -3,6 +3,8 @@ window.AdmisiModules = window.AdmisiModules || {};
 window.AdmisiModules.pmb = {
   activeTab: 'data', // 'data' | 'compare'
   selectedYear: 2026,
+  compareYearA: 2025,
+  compareYearB: 2026,
   jalurFilter: 'all', // 'all' | 'span' | 'um' | 'mandiri'
   searchQuery: '',
   compareTrendFilter: 'all', // 'all' | 'up' | 'down'
@@ -29,6 +31,12 @@ window.AdmisiModules.pmb = {
 
   setCompareTrend(t) {
     this.compareTrendFilter = t;
+    this.render();
+  },
+
+  setCompareYears(a, b) {
+    this.compareYearA = Number(a) || 2025;
+    this.compareYearB = Number(b) || 2026;
     this.render();
   },
 
@@ -59,7 +67,7 @@ window.AdmisiModules.pmb = {
     const tabs = [
       { id: 'data', label: 'Data Rekap PMB', icon: 'fa-table' },
       { id: 'rekap_total', label: 'Rekap Keseluruhan', icon: 'fa-layer-group' },
-      { id: 'compare', label: 'Perbandingan 2026 vs 2027', icon: 'fa-chart-line' }
+      { id: 'compare', label: `Perbandingan (${this.compareYearA} vs ${this.compareYearB})`, icon: 'fa-chart-line' }
     ];
 
     const html = `
@@ -345,8 +353,10 @@ window.AdmisiModules.pmb = {
   },
 
   renderCompareTab() {
-    const rows2026 = this.getYearRows(2026);
-    const rows2027 = this.getYearRows(2027);
+    const yrA = Number(this.compareYearA) || 2025;
+    const yrB = Number(this.compareYearB) || 2026;
+    const rows2026 = this.getYearRows(yrA);
+    const rows2027 = this.getYearRows(yrB);
     const { formatNumber, escapeHtml } = window.AdmisiUtils;
 
     const sumJalur = (rows, key) => rows.reduce((s, r) => s + (Number(r[key]?.j_daftar) || 0), 0);
@@ -369,7 +379,6 @@ window.AdmisiModules.pmb = {
       return `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">&bull; Tetap</span>`;
     };
 
-    // Merge all unique Prodi across 2026 & 2027
     const prodiMap = {};
     rows2026.forEach((r) => { prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, r26: r, r27: null }; });
     rows2027.forEach((r) => {
@@ -391,13 +400,30 @@ window.AdmisiModules.pmb = {
 
     return `
       <div class="space-y-6">
+        <!-- Year Selector Bar -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Filter Tahun Perbandingan PMB</h3>
+            <p class="text-xs text-slate-500">Pilih dua tahun PMB yang ingin dibandingkan (mis. 2025 vs 2026 atau 2026 vs 2027).</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select onchange="AdmisiModules.pmb.setCompareYears(this.value, AdmisiModules.pmb.compareYearB)" class="px-3 py-1.5 rounded-xl border border-slate-200 font-bold text-slate-800 bg-white">
+              ${[2025, 2026, 2027, 2028].map((yr) => `<option value="${yr}" ${yrA === yr ? 'selected' : ''}>Tahun ${yr}</option>`).join('')}
+            </select>
+            <span class="font-extrabold text-slate-400">vs</span>
+            <select onchange="AdmisiModules.pmb.setCompareYears(AdmisiModules.pmb.compareYearA, this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 font-bold text-indigo-700 bg-white">
+              ${[2025, 2026, 2027, 2028].map((yr) => `<option value="${yr}" ${yrB === yr ? 'selected' : ''}>Tahun ${yr}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
         <!-- Overall & Per-Jalur Comparison Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div class="text-[11px] font-bold uppercase text-slate-400">Total Pendaftar Keseluruhan</div>
             <div class="flex items-baseline gap-2 mt-1">
               <span class="text-lg font-extrabold text-slate-900">${formatNumber(total2027)}</span>
-              <span class="text-xs text-slate-400">vs ${formatNumber(total2026)} (2026)</span>
+              <span class="text-xs text-slate-400">vs ${formatNumber(total2026)} (${yrA})</span>
             </div>
             <div class="mt-2">${trendBadge(total2026, total2027)} <span class="text-[11px] font-bold text-slate-500 ml-1">(${pctTotal}%)</span></div>
           </div>
@@ -432,7 +458,7 @@ window.AdmisiModules.pmb = {
 
         <!-- Comparison Chart -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 class="text-sm font-bold text-slate-900 mb-1">Grafik Perbandingan Pendaftar PMB 2026 vs 2027 per Jalur</h3>
+          <h3 class="text-sm font-bold text-slate-900 mb-1">Grafik Perbandingan Pendaftar PMB ${yrA} vs ${yrB} per Jalur</h3>
           <p class="text-xs text-slate-500 mb-4">Perbandingan jumlah pendaftar SPAN-PTKIN, UM-PTKIN, dan SPMB Mandiri</p>
           <div class="h-64">
             <canvas id="pmb-compare-chart"></canvas>
@@ -443,7 +469,7 @@ window.AdmisiModules.pmb = {
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
-              <h3 class="text-sm font-bold text-slate-900">Perbandingan Pendaftar Setiap Prodi (2026 vs 2027)</h3>
+              <h3 class="text-sm font-bold text-slate-900">Perbandingan Pendaftar Setiap Prodi (${yrA} vs ${yrB})</h3>
               <p class="text-xs text-slate-500">Pantau prodi mana saja yang mengalami peningkatan atau penurunan pendaftar</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 print:hidden">
@@ -469,8 +495,8 @@ window.AdmisiModules.pmb = {
               <thead>
                 <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
                   <th class="pb-2.5 pr-3">ID &amp; Program Studi</th>
-                  <th class="pb-2.5 pr-3 text-right">Pendaftar 2026</th>
-                  <th class="pb-2.5 pr-3 text-right">Pendaftar 2027</th>
+                  <th class="pb-2.5 pr-3 text-right">Pendaftar ${yrA}</th>
+                  <th class="pb-2.5 pr-3 text-right">Pendaftar ${yrB}</th>
                   <th class="pb-2.5 pr-3 text-right">Selisih</th>
                   <th class="pb-2.5 text-right">Status Tren</th>
                 </tr>
@@ -501,8 +527,10 @@ window.AdmisiModules.pmb = {
   renderCompareChart() {
     const canvas = document.getElementById('pmb-compare-chart');
     if (!canvas || typeof Chart === 'undefined') return;
-    const rows2026 = this.getYearRows(2026);
-    const rows2027 = this.getYearRows(2027);
+    const yrA = Number(this.compareYearA) || 2025;
+    const yrB = Number(this.compareYearB) || 2026;
+    const rows2026 = this.getYearRows(yrA);
+    const rows2027 = this.getYearRows(yrB);
     const sumJalur = (rows, key) => rows.reduce((s, r) => s + (Number(r[key]?.j_daftar) || 0), 0);
 
     if (this._chartInstance) this._chartInstance.destroy();
@@ -512,13 +540,13 @@ window.AdmisiModules.pmb = {
         labels: ['SPAN-PTKIN', 'UM-PTKIN', 'SPMB Mandiri'],
         datasets: [
           {
-            label: 'Pendaftar PMB 2026',
+            label: `Pendaftar PMB ${yrA}`,
             data: [sumJalur(rows2026, 'span'), sumJalur(rows2026, 'um'), sumJalur(rows2026, 'mandiri')],
             backgroundColor: '#00873E',
             borderRadius: 6
           },
           {
-            label: 'Pendaftar PMB 2027',
+            label: `Pendaftar PMB ${yrB}`,
             data: [sumJalur(rows2027, 'span'), sumJalur(rows2027, 'um'), sumJalur(rows2027, 'mandiri')],
             backgroundColor: '#B8862D',
             borderRadius: 6
@@ -815,22 +843,24 @@ window.AdmisiModules.pmb = {
   },
 
   exportComparisonCSV() {
-    const rows2026 = this.getYearRows(2026);
-    const rows2027 = this.getYearRows(2027);
+    const yrA = Number(this.compareYearA) || 2025;
+    const yrB = Number(this.compareYearB) || 2026;
+    const rows2026 = this.getYearRows(yrA);
+    const rows2027 = this.getYearRows(yrB);
     const prodiMap = {};
     rows2026.forEach((r) => { prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, d26: this.getTotalDaftar(r), d27: 0 }; });
     rows2027.forEach((r) => {
       if (prodiMap[r.id_prodi]) prodiMap[r.id_prodi].d27 = this.getTotalDaftar(r);
       else prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, d26: 0, d27: this.getTotalDaftar(r) };
     });
-    const headers = ['ID.Prodi', 'Program Studi', 'Pendaftar 2026', 'Pendaftar 2027', 'Selisih', 'Tren'];
+    const headers = ['ID.Prodi', 'Program Studi', `Pendaftar ${yrA}`, `Pendaftar ${yrB}`, 'Selisih', 'Tren'];
     const rows = Object.values(prodiMap).map((p) => {
       const diff = p.d27 - p.d26;
       const tren = diff > 0 ? 'Meningkat' : diff < 0 ? 'Menurun' : 'Tetap';
       return [p.id_prodi, p.nama_prodi, p.d26, p.d27, diff, tren];
     });
-    window.AdmisiUtils.exportCSV('Perbandingan_PMB_2026_vs_2027.csv', headers, rows);
-    window.AdmisiApp.toast('File Perbandingan_PMB_2026_vs_2027.csv berhasil diunduh.', 'success');
+    window.AdmisiUtils.exportCSV(`Perbandingan_PMB_${yrA}_vs_${yrB}.csv`, headers, rows);
+    window.AdmisiApp.toast(`File Perbandingan_PMB_${yrA}_vs_${yrB}.csv berhasil diunduh.`, 'success');
   },
 
   async exportExcel(year, jalurScope) {
@@ -1126,8 +1156,10 @@ window.AdmisiModules.pmb = {
   },
 
   async exportComparisonExcel() {
-    const rows2026 = this.getYearRows(2026);
-    const rows2027 = this.getYearRows(2027);
+    const yrA = Number(this.compareYearA) || 2025;
+    const yrB = Number(this.compareYearB) || 2026;
+    const rows2026 = this.getYearRows(yrA);
+    const rows2027 = this.getYearRows(yrB);
     const prodiMap = {};
     rows2026.forEach((r) => { prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, d26: this.getTotalDaftar(r), d27: 0 }; });
     rows2027.forEach((r) => {
@@ -1138,20 +1170,20 @@ window.AdmisiModules.pmb = {
 
     if (typeof ExcelJS !== 'undefined') {
       const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet('Perbandingan 2026 vs 2027');
+      const ws = wb.addWorksheet(`Perbandingan ${yrA} vs ${yrB}`);
       const thinBorder = {
         top: { style: 'thin', color: { argb: 'FF334155' } },
         left: { style: 'thin', color: { argb: 'FF334155' } },
         bottom: { style: 'thin', color: { argb: 'FF334155' } },
         right: { style: 'thin', color: { argb: 'FF334155' } }
       };
-      ws.addRow(['PERBANDINGAN PENDAFTAR PMB 2026 VS 2027 - PUSAT ADMISI DAN PROMOSI UINSSC']);
+      ws.addRow([`PERBANDINGAN PENDAFTAR PMB ${yrA} VS ${yrB} - PUSAT ADMISI DAN PROMOSI UINSSC`]);
       ws.addRow([]);
       ws.mergeCells(1, 1, 1, 7);
       ws.getCell(1, 1).font = { name: 'Arial', size: 12, bold: true };
       ws.getCell(1, 1).alignment = { horizontal: 'center', vertical: 'middle' };
 
-      const headerRow = ws.addRow(['No', 'ID.Prodi', 'Program Studi', 'Pendaftar 2026', 'Pendaftar 2027', 'Selisih', 'Status Tren']);
+      const headerRow = ws.addRow(['No', 'ID.Prodi', 'Program Studi', `Pendaftar ${yrA}`, `Pendaftar ${yrB}`, 'Selisih', 'Status Tren']);
       headerRow.height = 20;
       for (let c = 1; c <= 7; c++) {
         const cell = headerRow.getCell(c);
@@ -1191,7 +1223,7 @@ window.AdmisiModules.pmb = {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'Perbandingan_PMB_2026_vs_2027.xlsx';
+      a.download = `Perbandingan_PMB_${yrA}_vs_${yrB}.xlsx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -1204,10 +1236,12 @@ window.AdmisiModules.pmb = {
       window.AdmisiApp.toast('Library Excel belum termuat.', 'error');
       return;
     }
+    const yrA = Number(this.compareYearA) || 2025;
+    const yrB = Number(this.compareYearB) || 2026;
     const aoa = [
-      ['PERBANDINGAN PENDAFTAR PMB 2026 VS 2027 - PUSAT ADMISI DAN PROMOSI UINSSC'],
+      [`PERBANDINGAN PENDAFTAR PMB ${yrA} VS ${yrB} - PUSAT ADMISI DAN PROMOSI UINSSC`],
       [],
-      ['No', 'ID.Prodi', 'Program Studi', 'Pendaftar 2026', 'Pendaftar 2027', 'Selisih', 'Status Tren'],
+      ['No', 'ID.Prodi', 'Program Studi', `Pendaftar ${yrA}`, `Pendaftar ${yrB}`, 'Selisih', 'Status Tren'],
       ...list.map((p, i) => {
         const diff = p.d27 - p.d26;
         const tren = diff > 0 ? 'Meningkat' : diff < 0 ? 'Menurun' : 'Tetap';
@@ -1218,15 +1252,17 @@ window.AdmisiModules.pmb = {
     ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }];
     ws['!cols'] = [{ wch: 5 }, { wch: 11 }, { wch: 38 }, { wch: 15 }, { wch: 15 }, { wch: 12 }, { wch: 14 }];
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Perbandingan 2026 vs 2027');
-    XLSX.writeFile(wb, 'Perbandingan_PMB_2026_vs_2027.xlsx');
-    window.AdmisiApp.toast('File Perbandingan_PMB_2026_vs_2027.xlsx berhasil diunduh.', 'success');
+    XLSX.utils.book_append_sheet(wb, ws, `Perbandingan ${yrA} vs ${yrB}`);
+    XLSX.writeFile(wb, `Perbandingan_PMB_${yrA}_vs_${yrB}.xlsx`);
+    window.AdmisiApp.toast(`File Perbandingan_PMB_${yrA}_vs_${yrB}.xlsx berhasil diunduh.`, 'success');
   },
 
   printCompareReport() {
     const { escapeHtml, formatNumber } = window.AdmisiUtils;
-    const rows2026 = this.getYearRows(2026);
-    const rows2027 = this.getYearRows(2027);
+    const yrA = Number(this.compareYearA) || 2025;
+    const yrB = Number(this.compareYearB) || 2026;
+    const rows2026 = this.getYearRows(yrA);
+    const rows2027 = this.getYearRows(yrB);
     const prodiMap = {};
     rows2026.forEach((r) => { prodiMap[r.id_prodi] = { id_prodi: r.id_prodi, nama_prodi: r.nama_prodi, d26: this.getTotalDaftar(r), d27: 0 }; });
     rows2027.forEach((r) => {
@@ -1243,7 +1279,7 @@ window.AdmisiModules.pmb = {
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Perbandingan PMB 2026 vs 2027</title>
+        <title>Perbandingan PMB ${yrA} vs ${yrB}</title>
         <style>
           @page { size: portrait; margin: 0; }
           body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 12mm 14mm; }
@@ -1259,13 +1295,13 @@ window.AdmisiModules.pmb = {
       </head>
       <body>
         <div class="header">
-          <h1>PERBANDINGAN PENDAFTAR PMB 2026 VS 2027</h1>
+          <h1>PERBANDINGAN PENDAFTAR PMB ${yrA} VS ${yrB}</h1>
           <p>PUSAT ADMISI DAN PROMOSI &bull; UIN SIBER SYEKH NURJATI CIREBON</p>
         </div>
         <table>
           <thead>
             <tr>
-              <th>No</th><th>ID.Prodi</th><th style="text-align:left;">Program Studi</th><th>Pendaftar 2026</th><th>Pendaftar 2027</th><th>Selisih</th><th>Status Tren</th>
+              <th>No</th><th>ID.Prodi</th><th style="text-align:left;">Program Studi</th><th>Pendaftar ${yrA}</th><th>Pendaftar ${yrB}</th><th>Selisih</th><th>Status Tren</th>
             </tr>
           </thead>
           <tbody>
