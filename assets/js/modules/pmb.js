@@ -98,9 +98,9 @@ window.AdmisiModules.pmb = {
             <button onclick="AdmisiModules.pmb.printPmbReport(AdmisiModules.pmb.selectedYear)" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-print mr-1.5"></i>Cetak Laporan Resmi
             </button>
-            <a href="/Backup_PMB_Semua_Tahun.xlsx" download="Backup_PMB_Semua_Tahun.xlsx" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold inline-flex items-center">
-              <i class="fa-solid fa-file-excel text-indigo-600 mr-1.5"></i>Backup PMB Semua Tahun
-            </a>
+            <button onclick="AdmisiModules.pmb.backupAllYearsToDrive()" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold inline-flex items-center cursor-pointer" title="Backup Excel PMB Semua Tahun ke Google Drive &amp; Unduh">
+              <i class="fa-brands fa-google-drive text-indigo-600 mr-1.5"></i>Backup PMB ke Google Drive
+            </button>
             <button onclick="AdmisiModules.pmb.downloadExcelTemplate()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-excel text-emerald-600 mr-1.5"></i>Template Excel
             </button>
@@ -1729,5 +1729,91 @@ window.AdmisiModules.pmb = {
       <script>window.onload=()=>window.print();</script>
       </body></html>`);
     w.document.close();
+  },
+
+  async backupAllYearsToDrive() {
+    const db = window.AdmisiStore.getDB();
+    const allRows = db.pmb_data || [];
+    const years = Array.from(new Set(allRows.map((r) => Number(r.tahun)).filter(Boolean))).sort((a, b) => a - b);
+    if (!years.length) {
+      window.AdmisiApp.toast('Belum ada data PMB untuk dibackup.', 'warning');
+      return;
+    }
+    if (typeof XLSX === 'undefined') {
+      window.AdmisiApp.toast('Library Excel belum termuat. Silakan refresh halaman.', 'error');
+      return;
+    }
+
+    const wb = XLSX.utils.book_new();
+    const summaryAoa = [
+      ['REKAP KESELURUHAN PMB SEMUA TAHUN - PUSAT ADMISI DAN PROMOSI UINSSC'],
+      ['Tahun', 'No', 'ID.Prodi', 'Program Studi', 'SPAN Daftar', 'SPAN Lulus', 'SPAN Maba', 'UM Daftar', 'UM Lulus', 'UM Maba', 'Mandiri Daftar', 'Mandiri Lulus', 'Mandiri Maba', 'Total Daftar', 'Total Lulus', 'Total Maba']
+    ];
+    years.forEach((yr) => {
+      const { items } = this.getRekapKeseluruhanData(yr);
+      items.forEach((it, idx) => {
+        summaryAoa.push([
+          yr, idx + 1, it.id_prodi, it.nama_prodi,
+          it.sDaftar, it.sLulus, it.sMaba,
+          it.uDaftar, it.uLulus, it.uMaba,
+          it.mDaftar, it.mLulus, it.mMaba,
+          it.tDaftar, it.tLulus, it.tMaba
+        ]);
+      });
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryAoa), 'Rekap Keseluruhan');
+
+    years.forEach((yr) => {
+      const yrRows = this.getYearRows(yr);
+      const aoa = [
+        [`REKAP DATA PMB TAHUN ${yr} - PUSAT ADMISI DAN PROMOSI UINSSC`],
+        [
+          'No', 'ID.Prodi', 'Program Studi', `Kuota PMB ${yr}`,
+          'SPAN K.Awal', 'SPAN K.Baru', 'SPAN K.Akhir', 'SPAN Pil.1', 'SPAN Pil.2', 'SPAN Pil.3', 'SPAN J.Daftar', 'SPAN Lulus', 'SPAN Afirm', 'SPAN J.Lulus', 'SPAN Regist', 'SPAN Bayar',
+          'UM K.Awal', 'UM K.Baru', 'UM K.Akhir', 'UM Pil.1', 'UM Pil.2', 'UM Pil.3', 'UM J.Daftar', 'UM Lulus', 'UM Afirm', 'UM J.Lulus', 'UM Regist', 'UM Bayar',
+          'MANDIRI K.Awal', 'MANDIRI K.Baru', 'MANDIRI K.Akhir', 'MANDIRI Pil.1', 'MANDIRI Pil.2', 'MANDIRI Pil.3', 'MANDIRI J.Daftar', 'MANDIRI Lulus', 'MANDIRI Afirm', 'MANDIRI J.Lulus', 'MANDIRI Regist', 'MANDIRI Bayar'
+        ]
+      ];
+      yrRows.forEach((r) => {
+        const s = r.span || {};
+        const u = r.um || {};
+        const m = r.mandiri || {};
+        aoa.push([
+          r.no_urut, r.id_prodi, r.nama_prodi, Number(r.kuota_pmb) || 0,
+          s.k_awal ?? 0, s.k_baru ?? 0, s.k_akhir ?? 0, Number(s.pil_1) || 0, Number(s.pil_2) || 0, Number(s.pil_3) || 0, Number(s.j_daftar) || 0, Number(s.lulus) || 0, s.afirm ?? '', Number(s.j_lulus) || 0, Number(s.regist) || 0, Number(s.bayar) || 0,
+          u.k_awal ?? 0, u.k_baru ?? 0, u.k_akhir ?? 0, Number(u.pil_1) || 0, Number(u.pil_2) || 0, Number(u.pil_3) || 0, Number(u.j_daftar) || 0, Number(u.lulus) || 0, u.afirm ?? '', Number(u.j_lulus) || 0, Number(u.regist) || 0, Number(u.bayar) || 0,
+          m.k_awal ?? 0, m.k_baru ?? 0, m.k_akhir ?? 0, Number(m.pil_1) || 0, Number(m.pil_2) || 0, Number(m.pil_3) || 0, Number(m.j_daftar) || 0, Number(m.lulus) || 0, m.afirm ?? '', Number(m.j_lulus) || 0, Number(m.regist) || 0, Number(m.bayar) || 0
+        ]);
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), `PMB ${yr}`);
+    });
+
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `Backup_PMB_Semua_Tahun_${dateStr}.xlsx`;
+    const base64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+    const webhookUrl = (db.unit_settings && db.unit_settings.gdrive_webhook_url || '').trim();
+
+    if (webhookUrl) {
+      window.AdmisiApp.toast('Mengirim Backup Excel PMB Semua Tahun ke Google Drive...', 'info');
+      try {
+        await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            folder: 'backup_database',
+            fileName,
+            mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            base64
+          })
+        });
+        window.AdmisiApp.toast(`Backup "${fileName}" berhasil dikirim ke Google Drive (folder backup_database)!`, 'success');
+      } catch (err) {
+        window.AdmisiApp.toast('Gagal mengirim ke Google Drive, mengunduh salinan lokal...', 'warning');
+        XLSX.writeFile(wb, fileName);
+      }
+    } else {
+      XLSX.writeFile(wb, fileName);
+      window.AdmisiApp.toast('URL Apps Script belum diisi di Pengaturan Unit. File backup diunduh ke perangkat Anda.', 'info');
+    }
   }
 };
