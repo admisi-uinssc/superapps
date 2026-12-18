@@ -308,10 +308,16 @@ window.AdmisiStore = (function () {
                 }
               } else if (key === 'pmb_data') {
                 const base = Array.isArray(data.payload) ? [...data.payload] : [];
-                const seed2025 = (cloneInitial().pmb_data || []).filter((r) => Number(r.tahun) === 2025);
+                const initPmb = cloneInitial().pmb_data || [];
+                const seed2024 = initPmb.filter((r) => Number(r.tahun) === 2024);
+                const seed2025 = initPmb.filter((r) => Number(r.tahun) === 2025);
+                const has2024 = base.some((r) => Number(r.tahun) === 2024);
                 const has2025 = base.some((r) => Number(r.tahun) === 2025);
-                if (!has2025 && seed2025.length > 0) {
-                  db.pmb_data = [...seed2025, ...base];
+                let nextBase = base;
+                if (!has2025 && seed2025.length > 0) nextBase = [...seed2025, ...nextBase];
+                if (!has2024 && seed2024.length > 0) nextBase = [...seed2024, ...nextBase];
+                if (!has2024 || !has2025) {
+                  db.pmb_data = nextBase;
                   col.doc('pmb_data').set({
                     payload: db.pmb_data,
                     updatedAt: new Date().toISOString()
