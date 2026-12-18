@@ -81,7 +81,7 @@ window.AdmisiModules.pmb = {
               <div class="flex items-center gap-1.5 ml-1 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
                 <span class="text-[11px] font-bold text-slate-500">Kategori Tahun:</span>
                 <select onchange="AdmisiModules.pmb.setYear(this.value)" class="text-xs font-extrabold text-indigo-700 bg-transparent focus:outline-none cursor-pointer">
-                  ${[2026, 2027, 2028].map((yr) => `<option value="${yr}" ${this.selectedYear === yr ? 'selected' : ''}>PMB ${yr}</option>`).join('')}
+                  ${[2025, 2026, 2027, 2028].map((yr) => `<option value="${yr}" ${this.selectedYear === yr ? 'selected' : ''}>PMB ${yr}</option>`).join('')}
                 </select>
               </div>
             ` : ''}
@@ -166,16 +166,21 @@ window.AdmisiModules.pmb = {
 
     const renderJalurCells = (jObj) => {
       const j = jObj || {};
+      const fmtCell = (v, blankIfEmpty = false) => {
+        if (v === '-') return '-';
+        if (v === '' || v === null || v === undefined) return blankIfEmpty ? '' : '0';
+        return formatNumber(v);
+      };
       return `
         <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.k_awal)}</td>
-        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.k_baru)}</td>
-        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.k_akhir)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${fmtCell(j.k_baru)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${fmtCell(j.k_akhir)}</td>
         <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.pil_1)}</td>
         <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.pil_2)}</td>
         <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.pil_3)}</td>
         <td class="border border-slate-200 px-1.5 py-1.5 text-right font-bold text-slate-900 bg-slate-50/70">${formatNumber(j.j_daftar)}</td>
         <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.lulus)}</td>
-        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${formatNumber(j.afirm)}</td>
+        <td class="border border-slate-200 px-1.5 py-1.5 text-right">${fmtCell(j.afirm, true)}</td>
         <td class="border border-slate-200 px-1.5 py-1.5 text-right font-bold text-emerald-700">${formatNumber(j.j_lulus)}</td>
         <td class="border border-slate-200 px-1.5 py-1.5 text-right bg-orange-50/40 font-semibold">${formatNumber(j.regist)}</td>
         <td class="border border-slate-200 px-1.5 py-1.5 text-right bg-orange-50/40 font-semibold">${formatNumber(j.bayar)}</td>
@@ -731,7 +736,7 @@ window.AdmisiModules.pmb = {
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1.5">Filter Tahun PMB</label>
           <select id="pmb-export-year" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-indigo-700 bg-white">
-            ${[2026, 2027, 2028].map((yr) => `<option value="${yr}" ${Number(year) === yr ? 'selected' : ''}>PMB Tahun ${yr}</option>`).join('')}
+            ${[2025, 2026, 2027, 2028].map((yr) => `<option value="${yr}" ${Number(year) === yr ? 'selected' : ''}>PMB Tahun ${yr}</option>`).join('')}
           </select>
         </div>
         <div>
@@ -1490,7 +1495,7 @@ window.AdmisiModules.pmb = {
           <div class="flex flex-wrap items-center gap-2">
             <input type="text" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.pmb.setSearch(this.value)" placeholder="Cari prodi / ID..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             <select id="rekap-total-year-select" onchange="AdmisiModules.pmb.setYear(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-indigo-700 bg-white">
-              ${[2026, 2027, 2028].map((yr) => `<option value="${yr}" ${Number(year) === yr ? 'selected' : ''}>Tahun ${yr}</option>`).join('')}
+              ${[2025, 2026, 2027, 2028].map((yr) => `<option value="${yr}" ${Number(year) === yr ? 'selected' : ''}>Tahun ${yr}</option>`).join('')}
             </select>
             <button type="button" onclick="AdmisiModules.pmb.exportRekapKeseluruhanCSV(${year})" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-csv mr-1"></i>CSV ${year}

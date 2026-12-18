@@ -306,6 +306,19 @@ window.AdmisiStore = (function () {
                     updatedAt: new Date().toISOString()
                   }).catch(() => {});
                 }
+              } else if (key === 'pmb_data') {
+                const base = Array.isArray(data.payload) ? [...data.payload] : [];
+                const seed2025 = (cloneInitial().pmb_data || []).filter((r) => Number(r.tahun) === 2025);
+                const has2025 = base.some((r) => Number(r.tahun) === 2025);
+                if (!has2025 && seed2025.length > 0) {
+                  db.pmb_data = [...seed2025, ...base];
+                  col.doc('pmb_data').set({
+                    payload: db.pmb_data,
+                    updatedAt: new Date().toISOString()
+                  }).catch(() => {});
+                } else {
+                  db.pmb_data = base;
+                }
               } else {
                 db[key] = data.payload;
               }
