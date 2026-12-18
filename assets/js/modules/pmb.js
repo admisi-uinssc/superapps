@@ -98,6 +98,9 @@ window.AdmisiModules.pmb = {
             <button onclick="AdmisiModules.pmb.printPmbReport(AdmisiModules.pmb.selectedYear)" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-print mr-1.5"></i>Cetak Laporan Resmi
             </button>
+            <a href="/Backup_PMB_Semua_Tahun.xlsx" download="Backup_PMB_Semua_Tahun.xlsx" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold inline-flex items-center">
+              <i class="fa-solid fa-file-excel text-indigo-600 mr-1.5"></i>Backup PMB Semua Tahun
+            </a>
             <button onclick="AdmisiModules.pmb.downloadExcelTemplate()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-excel text-emerald-600 mr-1.5"></i>Template Excel
             </button>
