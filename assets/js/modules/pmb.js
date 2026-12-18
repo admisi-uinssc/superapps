@@ -1228,7 +1228,7 @@ window.AdmisiModules.pmb = {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      window.AdmisiApp.toast('File Perbandingan_PMB_2026_vs_2027.xlsx (dengan border rapi) berhasil diunduh.', 'success');
+      window.AdmisiApp.toast(`File Perbandingan_PMB_${yrA}_vs_${yrB}.xlsx (dengan border rapi) berhasil diunduh.`, 'success');
       return;
     }
 
@@ -1236,8 +1236,6 @@ window.AdmisiModules.pmb = {
       window.AdmisiApp.toast('Library Excel belum termuat.', 'error');
       return;
     }
-    const yrA = Number(this.compareYearA) || 2025;
-    const yrB = Number(this.compareYearB) || 2026;
     const aoa = [
       [`PERBANDINGAN PENDAFTAR PMB ${yrA} VS ${yrB} - PUSAT ADMISI DAN PROMOSI UINSSC`],
       [],
