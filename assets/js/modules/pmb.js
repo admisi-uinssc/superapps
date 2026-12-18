@@ -58,6 +58,7 @@ window.AdmisiModules.pmb = {
   render() {
     const tabs = [
       { id: 'data', label: 'Data Rekap PMB', icon: 'fa-table' },
+      { id: 'rekap_total', label: 'Rekap Keseluruhan', icon: 'fa-layer-group' },
       { id: 'compare', label: 'Perbandingan 2026 vs 2027', icon: 'fa-chart-line' }
     ];
 
@@ -76,7 +77,7 @@ window.AdmisiModules.pmb = {
                 <span>${t.label}</span>
               </button>
             `).join('')}
-            ${this.activeTab === 'data' ? `
+            ${this.activeTab === 'data' || this.activeTab === 'rekap_total' ? `
               <div class="flex items-center gap-1.5 ml-1 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
                 <span class="text-[11px] font-bold text-slate-500">Kategori Tahun:</span>
                 <select onchange="AdmisiModules.pmb.setYear(this.value)" class="text-xs font-extrabold text-indigo-700 bg-transparent focus:outline-none cursor-pointer">
@@ -100,7 +101,11 @@ window.AdmisiModules.pmb = {
         </div>
 
         <div>
-          ${this.activeTab === 'compare' ? this.renderCompareTab() : this.renderYearTab(this.selectedYear)}
+          ${this.activeTab === 'compare'
+            ? this.renderCompareTab()
+            : this.activeTab === 'rekap_total'
+              ? this.renderRekapKeseluruhanTab(this.selectedYear)
+              : this.renderYearTab(this.selectedYear)}
         </div>
       </div>
     `;
@@ -724,7 +729,13 @@ window.AdmisiModules.pmb = {
     const body = `
       <div class="space-y-4">
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-2">Pilih Cakupan Jalur Masuk PMB ${year}</label>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Filter Tahun PMB</label>
+          <select id="pmb-export-year" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-indigo-700 bg-white">
+            ${[2026, 2027, 2028].map((yr) => `<option value="${yr}" ${Number(year) === yr ? 'selected' : ''}>PMB Tahun ${yr}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-2">Pilih Cakupan Jalur Masuk PMB</label>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             ${[
               { id: 'all', label: 'Semua Jalur', desc: 'SPAN-PTKIN + UM-PTKIN + SPMB Mandiri' },
@@ -759,16 +770,17 @@ window.AdmisiModules.pmb = {
         </div>
       </div>
     `;
-    window.AdmisiApp.openModal(`Opsi Cetak & Ekspor PMB ${year}`, body);
+    window.AdmisiApp.openModal(`Opsi Cetak & Ekspor PMB`, body);
   },
 
   runExportPrintAction(year, action) {
+    const selectedYear = Number(document.getElementById('pmb-export-year')?.value || year || this.selectedYear);
     const selected = document.querySelector('input[name="pmb_export_jalur"]:checked');
     const jalurScope = selected ? selected.value : (this.jalurFilter || 'all');
     window.AdmisiApp.closeModal();
-    if (action === 'excel') this.exportExcel(year, jalurScope);
-    else if (action === 'csv') this.exportCSV(year, jalurScope);
-    else if (action === 'print') this.printYearReport(year, jalurScope);
+    if (action === 'excel') this.exportExcel(selectedYear, jalurScope);
+    else if (action === 'csv') this.exportCSV(selectedYear, jalurScope);
+    else if (action === 'print') this.printYearReport(selectedYear, jalurScope);
   },
 
   exportCSV(year, jalurScope) {
@@ -1421,6 +1433,255 @@ window.AdmisiModules.pmb = {
       </table>
       ${sigHtml}
       <script>window.onload = () => { window.print(); };</script>
+      </body></html>`);
+    w.document.close();
+  },
+
+  getRekapKeseluruhanData(year) {
+    const rows = this.getYearRows(year);
+    const q = (this.searchQuery || '').toLowerCase().trim();
+    const filtered = rows.filter((r) => !q || (r.nama_prodi || '').toLowerCase().includes(q) || (r.id_prodi || '').toLowerCase().includes(q));
+    const items = filtered.map((r) => {
+      const s = r.span || {};
+      const u = r.um || {};
+      const m = r.mandiri || {};
+      const sDaftar = Number(s.j_daftar) || 0;
+      const sLulus = Number(s.j_lulus) || 0;
+      const sMaba = Number(s.regist || s.bayar) || 0;
+      const uDaftar = Number(u.j_daftar) || 0;
+      const uLulus = Number(u.j_lulus) || 0;
+      const uMaba = Number(u.regist || u.bayar) || 0;
+      const mDaftar = Number(m.j_daftar) || 0;
+      const mLulus = Number(m.j_lulus) || 0;
+      const mMaba = Number(m.regist || m.bayar) || 0;
+      return {
+        id_prodi: r.id_prodi,
+        nama_prodi: r.nama_prodi,
+        sDaftar, sLulus, sMaba,
+        uDaftar, uLulus, uMaba,
+        mDaftar, mLulus, mMaba,
+        tDaftar: sDaftar + uDaftar + mDaftar,
+        tLulus: sLulus + uLulus + mLulus,
+        tMaba: sMaba + uMaba + mMaba
+      };
+    });
+    const totals = items.reduce((acc, it) => ({
+      sDaftar: acc.sDaftar + it.sDaftar, sLulus: acc.sLulus + it.sLulus, sMaba: acc.sMaba + it.sMaba,
+      uDaftar: acc.uDaftar + it.uDaftar, uLulus: acc.uLulus + it.uLulus, uMaba: acc.uMaba + it.uMaba,
+      mDaftar: acc.mDaftar + it.mDaftar, mLulus: acc.mLulus + it.mLulus, mMaba: acc.mMaba + it.mMaba,
+      tDaftar: acc.tDaftar + it.tDaftar, tLulus: acc.tLulus + it.tLulus, tMaba: acc.tMaba + it.tMaba
+    }), { sDaftar: 0, sLulus: 0, sMaba: 0, uDaftar: 0, uLulus: 0, uMaba: 0, mDaftar: 0, mLulus: 0, mMaba: 0, tDaftar: 0, tLulus: 0, tMaba: 0 });
+    return { items, totals };
+  },
+
+  renderRekapKeseluruhanTab(year) {
+    const { items, totals } = this.getRekapKeseluruhanData(year);
+    const { formatNumber, escapeHtml } = window.AdmisiUtils;
+    return `
+      <div class="space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Rekap Keseluruhan PMB Tahun ${year} (Otomatis)</h3>
+            <p class="text-xs text-slate-500">Ringkasan otomatis Daftar, Lulus, dan Maba untuk jalur SPAN-PTKIN, UM-PTKIN, Mandiri, serta Total Keseluruhan.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.pmb.setSearch(this.value)" placeholder="Cari prodi / ID..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <select id="rekap-total-year-select" onchange="AdmisiModules.pmb.setYear(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-indigo-700 bg-white">
+              ${[2026, 2027, 2028].map((yr) => `<option value="${yr}" ${Number(year) === yr ? 'selected' : ''}>Tahun ${yr}</option>`).join('')}
+            </select>
+            <button type="button" onclick="AdmisiModules.pmb.exportRekapKeseluruhanCSV(${year})" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-csv mr-1"></i>CSV ${year}
+            </button>
+            <button type="button" onclick="AdmisiModules.pmb.exportRekapKeseluruhanExcel(${year})" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-excel mr-1"></i>Excel ${year}
+            </button>
+            <button type="button" onclick="AdmisiModules.pmb.printRekapKeseluruhan(${year})" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-print mr-1"></i>Cetak ${year}
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800 font-extrabold text-center">
+                <th rowspan="2" class="border border-slate-300 px-2 py-2 w-10">No</th>
+                <th rowspan="2" class="border border-slate-300 px-2 py-2 w-20">ID.Prodi</th>
+                <th rowspan="2" class="border border-slate-300 px-3 py-2 text-left min-w-[220px]">Program Studi</th>
+                <th colspan="3" class="border border-slate-300 px-2 py-1.5 bg-sky-100 text-sky-900">SPAN-PTKIN</th>
+                <th colspan="3" class="border border-slate-300 px-2 py-1.5 bg-emerald-100 text-emerald-900">UM-PTKIN</th>
+                <th colspan="3" class="border border-slate-300 px-2 py-1.5 bg-amber-100 text-amber-900">MANDIRI</th>
+                <th colspan="3" class="border border-slate-300 px-2 py-1.5 bg-indigo-100 text-indigo-900">TOTAL KESELURUHAN</th>
+              </tr>
+              <tr class="bg-slate-50 text-[11px] font-bold text-slate-600 text-center">
+                <th class="border border-slate-300 px-2 py-1">Daftar</th>
+                <th class="border border-slate-300 px-2 py-1">Lulus</th>
+                <th class="border border-slate-300 px-2 py-1">Maba</th>
+                <th class="border border-slate-300 px-2 py-1">Daftar</th>
+                <th class="border border-slate-300 px-2 py-1">Lulus</th>
+                <th class="border border-slate-300 px-2 py-1">Maba</th>
+                <th class="border border-slate-300 px-2 py-1">Daftar</th>
+                <th class="border border-slate-300 px-2 py-1">Lulus</th>
+                <th class="border border-slate-300 px-2 py-1">Maba</th>
+                <th class="border border-slate-300 px-2 py-1 bg-indigo-50/70">Daftar</th>
+                <th class="border border-slate-300 px-2 py-1 bg-indigo-50/70">Lulus</th>
+                <th class="border border-slate-300 px-2 py-1 bg-indigo-50/70">Maba</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items.map((it, idx) => `
+                <tr class="hover:bg-slate-50">
+                  <td class="border border-slate-200 px-2 py-1.5 text-center text-slate-500">${idx + 1}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-center font-mono text-[11px]">${escapeHtml(it.id_prodi)}</td>
+                  <td class="border border-slate-200 px-3 py-1.5 font-semibold text-slate-800">${escapeHtml(it.nama_prodi)}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-right">${formatNumber(it.sDaftar)}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-right">${formatNumber(it.sLulus)}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-right font-semibold">${formatNumber(it.sMaba)}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-right">${formatNumber(it.uDaftar)}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-right">${formatNumber(it.uLulus)}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-right font-semibold">${formatNumber(it.uMaba)}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-right">${formatNumber(it.mDaftar)}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-right">${formatNumber(it.mLulus)}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-right font-semibold">${formatNumber(it.mMaba)}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-right font-extrabold bg-indigo-50/40 text-indigo-800">${formatNumber(it.tDaftar)}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-right font-extrabold bg-indigo-50/40 text-emerald-800">${formatNumber(it.tLulus)}</td>
+                  <td class="border border-slate-200 px-2 py-1.5 text-right font-extrabold bg-indigo-50/40 text-amber-800">${formatNumber(it.tMaba)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+            <tfoot>
+              <tr class="bg-slate-100 font-extrabold text-slate-900">
+                <td colspan="3" class="border border-slate-300 px-3 py-2 text-right">JUMLAH KESELURUHAN PMB ${year}</td>
+                <td class="border border-slate-300 px-2 py-2 text-right">${formatNumber(totals.sDaftar)}</td>
+                <td class="border border-slate-300 px-2 py-2 text-right">${formatNumber(totals.sLulus)}</td>
+                <td class="border border-slate-300 px-2 py-2 text-right">${formatNumber(totals.sMaba)}</td>
+                <td class="border border-slate-300 px-2 py-2 text-right">${formatNumber(totals.uDaftar)}</td>
+                <td class="border border-slate-300 px-2 py-2 text-right">${formatNumber(totals.uLulus)}</td>
+                <td class="border border-slate-300 px-2 py-2 text-right">${formatNumber(totals.uMaba)}</td>
+                <td class="border border-slate-300 px-2 py-2 text-right">${formatNumber(totals.mDaftar)}</td>
+                <td class="border border-slate-300 px-2 py-2 text-right">${formatNumber(totals.mLulus)}</td>
+                <td class="border border-slate-300 px-2 py-2 text-right">${formatNumber(totals.mMaba)}</td>
+                <td class="border border-slate-300 px-2 py-2 text-right text-indigo-800">${formatNumber(totals.tDaftar)}</td>
+                <td class="border border-slate-300 px-2 py-2 text-right text-emerald-800">${formatNumber(totals.tLulus)}</td>
+                <td class="border border-slate-300 px-2 py-2 text-right text-amber-800">${formatNumber(totals.tMaba)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    `;
+  },
+
+  exportRekapKeseluruhanCSV(year) {
+    const { items, totals } = this.getRekapKeseluruhanData(year);
+    const headers = [
+      'No', 'ID.Prodi', 'Program Studi',
+      'SPAN_Daftar', 'SPAN_Lulus', 'SPAN_Maba',
+      'UMPTKIN_Daftar', 'UMPTKIN_Lulus', 'UMPTKIN_Maba',
+      'Mandiri_Daftar', 'Mandiri_Lulus', 'Mandiri_Maba',
+      'Total_Daftar', 'Total_Lulus', 'Total_Maba'
+    ];
+    const rows = items.map((it, i) => [
+      i + 1, it.id_prodi, it.nama_prodi,
+      it.sDaftar, it.sLulus, it.sMaba,
+      it.uDaftar, it.uLulus, it.uMaba,
+      it.mDaftar, it.mLulus, it.mMaba,
+      it.tDaftar, it.tLulus, it.tMaba
+    ]);
+    rows.push([
+      'JUMLAH', '', `TOTAL PMB ${year}`,
+      totals.sDaftar, totals.sLulus, totals.sMaba,
+      totals.uDaftar, totals.uLulus, totals.uMaba,
+      totals.mDaftar, totals.mLulus, totals.mMaba,
+      totals.tDaftar, totals.tLulus, totals.tMaba
+    ]);
+    window.AdmisiUtils.exportCSV(`Rekap_Keseluruhan_PMB_${year}.csv`, headers, rows);
+    window.AdmisiApp.toast(`File Rekap_Keseluruhan_PMB_${year}.csv berhasil diunduh.`, 'success');
+  },
+
+  async exportRekapKeseluruhanExcel(year) {
+    const { items, totals } = this.getRekapKeseluruhanData(year);
+    const headers = [
+      'No', 'ID.Prodi', 'Program Studi',
+      'SPAN Daftar', 'SPAN Lulus', 'SPAN Maba',
+      'UM Daftar', 'UM Lulus', 'UM Maba',
+      'Mandiri Daftar', 'Mandiri Lulus', 'Mandiri Maba',
+      'Total Daftar', 'Total Lulus', 'Total Maba'
+    ];
+    const rows = items.map((it, i) => [
+      i + 1, it.id_prodi, it.nama_prodi,
+      it.sDaftar, it.sLulus, it.sMaba,
+      it.uDaftar, it.uLulus, it.uMaba,
+      it.mDaftar, it.mLulus, it.mMaba,
+      it.tDaftar, it.tLulus, it.tMaba
+    ]);
+    const totalRow = [
+      'JUMLAH', '', `TOTAL PMB ${year}`,
+      totals.sDaftar, totals.sLulus, totals.sMaba,
+      totals.uDaftar, totals.uLulus, totals.uMaba,
+      totals.mDaftar, totals.mLulus, totals.mMaba,
+      totals.tDaftar, totals.tLulus, totals.tMaba
+    ];
+    await window.AdmisiUtils.exportStyledExcel({
+      filename: `Rekap_Keseluruhan_PMB_${year}.xlsx`,
+      sheetName: `Rekap PMB ${year}`,
+      title: `REKAP KESELURUHAN PENERIMAAN MAHASISWA BARU (PMB) TAHUN ${year}`,
+      headers,
+      rows,
+      totalRow,
+      numericCols: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      colWidths: [5, 10, 34, 10, 10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11]
+    });
+    window.AdmisiApp.toast(`File Rekap_Keseluruhan_PMB_${year}.xlsx berhasil diunduh.`, 'success');
+  },
+
+  printRekapKeseluruhan(year) {
+    const { items, totals } = this.getRekapKeseluruhanData(year);
+    const { formatNumber, escapeHtml } = window.AdmisiUtils;
+    const sigHtml = window.AdmisiUtils.buildPrintSignatureHtml();
+    const w = window.open('', '_blank', 'width=1100,height=760');
+    if (!w) return;
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rekap Keseluruhan PMB ${year}</title>
+      <style>@page{size:landscape;margin:0;} body{font-family:Arial,sans-serif;font-size:10px;color:#0f172a;margin:0;padding:10mm 12mm;} table{width:100%;border-collapse:collapse;margin-top:8px;} th,td{border:1px solid #334155;padding:4px 6px;} th{background:#f1f5f9;text-align:center;} .num{text-align:right;} .ctr{text-align:center;}</style>
+      </head><body>
+      <div style="text-align:center;border-bottom:3px double #0f172a;padding-bottom:6px;margin-bottom:10px;">
+        <div style="font-size:11px;font-weight:700;">KEMENTERIAN AGAMA REPUBLIK INDONESIA &bull; UIN SIBER SYEKH NURJATI CIREBON</div>
+        <div style="font-size:14px;font-weight:800;">REKAP KESELURUHAN PENERIMAAN MAHASISWA BARU (PMB) TAHUN ${year}</div>
+        <div style="font-size:10px;font-weight:700;">PUSAT ADMISI DAN PROMOSI</div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th rowspan="2">No</th><th rowspan="2">ID.Prodi</th><th rowspan="2" style="text-align:left;">Program Studi</th>
+            <th colspan="3">SPAN-PTKIN</th><th colspan="3">UM-PTKIN</th><th colspan="3">MANDIRI</th><th colspan="3">TOTAL</th>
+          </tr>
+          <tr>
+            <th>Daftar</th><th>Lulus</th><th>Maba</th>
+            <th>Daftar</th><th>Lulus</th><th>Maba</th>
+            <th>Daftar</th><th>Lulus</th><th>Maba</th>
+            <th>Daftar</th><th>Lulus</th><th>Maba</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map((it, idx) => `<tr>
+            <td class="ctr">${idx + 1}</td><td class="ctr">${escapeHtml(it.id_prodi)}</td><td>${escapeHtml(it.nama_prodi)}</td>
+            <td class="num">${formatNumber(it.sDaftar)}</td><td class="num">${formatNumber(it.sLulus)}</td><td class="num">${formatNumber(it.sMaba)}</td>
+            <td class="num">${formatNumber(it.uDaftar)}</td><td class="num">${formatNumber(it.uLulus)}</td><td class="num">${formatNumber(it.uMaba)}</td>
+            <td class="num">${formatNumber(it.mDaftar)}</td><td class="num">${formatNumber(it.mLulus)}</td><td class="num">${formatNumber(it.mMaba)}</td>
+            <td class="num"><b>${formatNumber(it.tDaftar)}</b></td><td class="num"><b>${formatNumber(it.tLulus)}</b></td><td class="num"><b>${formatNumber(it.tMaba)}</b></td>
+          </tr>`).join('')}
+        </tbody>
+        <tfoot><tr style="font-weight:700;background:#f8fafc;">
+          <td colspan="3" style="text-align:right;">JUMLAH</td>
+          <td class="num">${formatNumber(totals.sDaftar)}</td><td class="num">${formatNumber(totals.sLulus)}</td><td class="num">${formatNumber(totals.sMaba)}</td>
+          <td class="num">${formatNumber(totals.uDaftar)}</td><td class="num">${formatNumber(totals.uLulus)}</td><td class="num">${formatNumber(totals.uMaba)}</td>
+          <td class="num">${formatNumber(totals.mDaftar)}</td><td class="num">${formatNumber(totals.mLulus)}</td><td class="num">${formatNumber(totals.mMaba)}</td>
+          <td class="num">${formatNumber(totals.tDaftar)}</td><td class="num">${formatNumber(totals.tLulus)}</td><td class="num">${formatNumber(totals.tMaba)}</td>
+        </tr></tfoot>
+      </table>
+      ${sigHtml}
+      <script>window.onload=()=>window.print();</script>
       </body></html>`);
     w.document.close();
   }
