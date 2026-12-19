@@ -611,7 +611,8 @@ window.AdmisiModules.dashboard = {
 
   printExecutiveReport() {
     const db = window.AdmisiStore.getDB();
-    const { formatRupiah, escapeHtml, getPrintHeaderHtml, getPrintSignatureHtml } = window.AdmisiUtils;
+    const { formatRupiah, escapeHtml, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const sigHtml = typeof buildPrintSignatureHtml === 'function' ? buildPrintSignatureHtml() : '';
     const sum = window.AdmisiStore.getRkklSummary();
     const pmbList = db.pmb_data || [];
     const totalPendaftarPmb = pmbList.reduce((a, b) => a + Number(b.total_pendaftar || 0), 0);
@@ -639,9 +640,12 @@ window.AdmisiModules.dashboard = {
       window.AdmisiApp.toast('Popup diblokir browser. Izinkan popup untuk mencetak laporan.', 'error');
       return;
     }
-    w.document.write(`<!DOCTYPE html><html><head><title>Laporan Eksekutif Pusat Admisi dan Promosi</title>
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Laporan Eksekutif Pusat Admisi dan Promosi</title>
       <style>
-        body{font-family:Arial,sans-serif;font-size:12px;color:#0f172a;padding:24px;}
+        @page{margin:0;}
+        body{font-family:Arial,sans-serif;font-size:12px;color:#0f172a;margin:0;padding:16mm 18mm;}
+        .kop{text-align:center;border-bottom:3px double #0f172a;padding-bottom:8px;margin-bottom:14px;}
         h2{text-align:center;margin:10px 0 4px;font-size:15px;text-transform:uppercase;}
         p.sub{text-align:center;margin:0 0 16px;color:#475569;font-size:11px;}
         table{width:100%;border-collapse:collapse;margin-bottom:16px;}
@@ -649,7 +653,11 @@ window.AdmisiModules.dashboard = {
         th{background:#f1f5f9;font-size:11px;text-transform:uppercase;}
         .num{text-align:right;font-weight:bold;}
       </style></head><body>
-      ${getPrintHeaderHtml()}
+      <div class="kop">
+        <div style="font-size:12px;font-weight:700;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+        <div style="font-size:15px;font-weight:800;">UIN SIBER SYEKH NURJATI CIREBON</div>
+        <div style="font-size:11px;font-weight:700;">PUSAT ADMISI DAN PROMOSI</div>
+      </div>
       <h2>LAPORAN EKSEKUTIF KINERJA PUSAT ADMISI DAN PROMOSI</h2>
       <p class="sub">Tanggal Cetak: ${new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
       <table>
@@ -666,7 +674,7 @@ window.AdmisiModules.dashboard = {
           <tr><td>9</td><td><strong>Publikasi Berita &amp; Link Promosi</strong></td><td>Draft/rilis berita 5W+1H (${beritaCount}) &amp; rekap link promosi (${promoCount})</td><td class="num">${beritaCount + promoCount} Konten</td></tr>
         </tbody>
       </table>
-      ${getPrintSignatureHtml()}
+      ${sigHtml}
       <script>window.onload=()=>window.print();</script>
       </body></html>`);
     w.document.close();
