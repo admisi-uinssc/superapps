@@ -140,6 +140,47 @@ window.AdmisiModules.inventaris = {
               </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Kode Barang (BMN)</label>
+                  <input name="kode_barang" placeholder="Contoh: 3.10.01.02.001" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Merk / Type</label>
+                  <input name="merk_type" placeholder="Contoh: Epson / Lenovo" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Thn Perolehan</label>
+                  <input name="tahun_perolehan" type="number" min="1990" max="2035" placeholder="2026" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Label BMN</label>
+                  <select name="label_bmn" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white">
+                    <option value="Ada">Ada</option>
+                    <option value="Tidak">Tidak</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Kondisi BMN</label>
+                  <select name="kondisi_bmn" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white">
+                    <option value="B">B (Baik)</option>
+                    <option value="RR">RR (Rusak Ringan)</option>
+                    <option value="RB">RB (Rusak Berat)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Spesifikasi</label>
+                  <input name="spesifikasi" placeholder="Ukuran / spek..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Keterangan</label>
+                  <input name="keterangan" placeholder="Catatan ruang / BMN" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
                   <label class="block font-semibold text-slate-700 mb-1">Peminjam / PIC</label>
                   <input name="peminjam" placeholder="Nama / Tim" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
                 </div>
@@ -171,6 +212,19 @@ window.AdmisiModules.inventaris = {
                   <option value="Admisi" ${this.filterUnit === 'Admisi' ? 'selected' : ''}>Admisi</option>
                   <option value="Promosi" ${this.filterUnit === 'Promosi' ? 'selected' : ''}>Promosi</option>
                 </select>
+                <button type="button" onclick="AdmisiModules.inventaris.downloadSimakBmnExcel(true)" class="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold cursor-pointer" title="Unduh Template Excel Kosong SIMAK-BMN">
+                  <i class="fa-solid fa-file-excel mr-1"></i>Template SIMAK-BMN
+                </button>
+                <label class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold cursor-pointer" title="Impor Data dari Excel SIMAK-BMN">
+                  <i class="fa-solid fa-upload mr-1"></i>Upload SIMAK-BMN
+                  <input type="file" accept=".xlsx,.xls,.csv" onchange="AdmisiModules.inventaris.importSimakBmnExcel(event)" class="hidden" />
+                </label>
+                <button type="button" onclick="AdmisiModules.inventaris.downloadSimakBmnExcel(false)" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer" title="Ekspor Data Inventaris ke Format Excel SIMAK-BMN">
+                  <i class="fa-solid fa-download mr-1"></i>Ekspor SIMAK-BMN
+                </button>
+                <button type="button" onclick="AdmisiModules.inventaris.printSimakBmn()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer" title="Cetak Daftar Inventaris Ruangan (SIMAK-BMN)">
+                  <i class="fa-solid fa-print mr-1"></i>Cetak SIMAK-BMN
+                </button>
                 <button type="button" onclick="AdmisiModules.inventaris.printBeritaAcara('', 'rekap')" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
                   <i class="fa-solid fa-file-contract mr-1"></i>Berita Acara
                 </button>
@@ -203,7 +257,8 @@ window.AdmisiModules.inventaris = {
                     <tr class="hover:bg-slate-50/70">
                       <td class="py-3 pr-3">
                         <div class="font-bold text-slate-900">${escapeHtml(b.nama_barang)} <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">${escapeHtml(unitLabel)}</span></div>
-                        <div class="text-[11px] text-slate-500">${escapeHtml(b.kategori)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(b.kategori)} ${b.kode_barang ? `&bull; Kode: <span class="font-mono">${escapeHtml(b.kode_barang)}</span>` : ''} ${b.merk_type ? `&bull; ${escapeHtml(b.merk_type)}` : ''}</div>
+                        ${(b.tahun_perolehan || b.label_bmn) ? `<div class="text-[10px] text-slate-400">${b.tahun_perolehan ? `Thn: ${escapeHtml(b.tahun_perolehan)}` : ''} ${b.label_bmn ? `&bull; Label BMN: ${escapeHtml(b.label_bmn)}` : ''}</div>` : ''}
                       </td>
                       <td class="py-3 pr-3 font-bold">${Number(b.stok_total) || 0}${satuan}</td>
                       <td class="py-3 pr-3 font-bold text-amber-700">${Number(b.stok_dipinjam) || 0}${satuan}</td>
@@ -476,5 +531,201 @@ window.AdmisiModules.inventaris = {
     a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
     a.download = `Inventaris_Promosi_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
+  },
+
+  getSimakMeta() {
+    const u = window.AdmisiStore.getDB().unit_settings || {};
+    return {
+      headerSub: 'AKADEMIK/PUSAT LAYANAN TERPADU',
+      unitKerja: u.nama_unit || 'Pusat Admisi dan Promosi',
+      namaRuangan: 'Ruang Layanan Pusat Admisi dan Promosi',
+      kodeRuangan: u.kode_unit || 'ADM-UINSSC',
+      standarAdm: 'SIMAK-BMN 2026'
+    };
+  },
+
+  async downloadSimakBmnExcel(isTemplateOnly = false) {
+    const meta = this.getSimakMeta();
+    const list = isTemplateOnly ? [] : (window.AdmisiStore.getDB().inventaris_promosi || []);
+    const headers = ['No', 'Nama Barang', 'Kode Barang', 'Merk/Type', 'Spesifikasi', 'Tahun Perolehan', 'Kondisi (B/RR/RB)', 'Label BMN (Ada/Tidak)', 'Jumlah', 'Keterangan'];
+    const rowCount = isTemplateOnly ? 36 : Math.max(list.length, 10);
+
+    if (typeof ExcelJS !== 'undefined') {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Sheet1', {
+        pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+      });
+      const thinBorder = {
+        top: { style: 'thin', color: { argb: 'FF0F172A' } },
+        left: { style: 'thin', color: { argb: 'FF0F172A' } },
+        bottom: { style: 'thin', color: { argb: 'FF0F172A' } },
+        right: { style: 'thin', color: { argb: 'FF0F172A' } }
+      };
+
+      ws.addRow(['DAFTAR INVENTARIS RUANGAN (SIMAK-BMN)']);
+      ws.addRow([meta.headerSub]);
+      ws.addRow(['Unit Kerja', isTemplateOnly ? '' : `: ${meta.unitKerja}`]);
+      ws.addRow(['Nama Ruangan', isTemplateOnly ? '' : `: ${meta.namaRuangan}`]);
+      ws.addRow(['Kode Ruangan', isTemplateOnly ? '' : `: ${meta.kodeRuangan}`]);
+      ws.addRow(['Standar Administrasi', isTemplateOnly ? '' : `: ${meta.standarAdm}`]);
+      ws.addRow([]);
+      ws.getCell(1, 1).font = { name: 'Calibri', size: 13, bold: true };
+      ws.getCell(2, 1).font = { name: 'Calibri', size: 11 };
+
+      const hRow = ws.addRow(headers);
+      hRow.height = 22;
+      for (let c = 1; c <= 10; c++) {
+        const cell = hRow.getCell(c);
+        cell.font = { name: 'Calibri', size: 10, bold: true };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        cell.border = thinBorder;
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+      }
+
+      for (let i = 0; i < rowCount; i++) {
+        const b = list[i];
+        const condBmn = b ? (b.kondisi_bmn || (b.kondisi === 'Rusak' ? 'RB' : b.kondisi === 'Perlu Restock' ? 'RR' : 'B')) : '';
+        const vals = b
+          ? [i + 1, b.nama_barang || '', b.kode_barang || '', b.merk_type || '', b.spesifikasi || '', b.tahun_perolehan || '', condBmn, b.label_bmn || 'Ada', Number(b.stok_total) || 0, b.keterangan || b.keperluan || '']
+          : [i + 1, '', '', '', '', '', '', '', '', ''];
+        const rObj = ws.addRow(vals);
+        for (let c = 1; c <= 10; c++) {
+          const cell = rObj.getCell(c);
+          cell.font = { name: 'Calibri', size: 10 };
+          cell.border = thinBorder;
+          cell.alignment = { horizontal: (c === 1 || c === 6 || c === 7 || c === 8 || c === 9) ? 'center' : 'left', vertical: 'middle' };
+        }
+      }
+
+      const widths = [6, 28, 18, 16, 18, 15, 16, 18, 10, 26];
+      widths.forEach((w, idx) => { ws.getColumn(idx + 1).width = w; });
+
+      const buf = await wb.xlsx.writeBuffer();
+      const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = isTemplateOnly ? 'Template_Inventaris_Ruangan_SIMAK_BMN.xlsx' : `Daftar_Inventaris_Ruangan_SIMAK_BMN_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      window.AdmisiApp.toast(isTemplateOnly ? 'Template Excel SIMAK-BMN berhasil diunduh.' : 'Ekspor Excel SIMAK-BMN berhasil diunduh.', 'success');
+      return;
+    }
+    window.AdmisiApp.toast('Library ExcelJS belum termuat.', 'error');
+  },
+
+  importSimakBmnExcel(e) {
+    const file = e.target?.files?.[0];
+    if (!file) return;
+    if (typeof XLSX === 'undefined') {
+      window.AdmisiApp.toast('Library XLSX belum termuat.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const wb = XLSX.read(ev.target.result, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        const hIdx = aoa.findIndex((r) => r.some((c) => String(c).toLowerCase().includes('nama barang')));
+        if (hIdx === -1) {
+          window.AdmisiApp.toast('Header "Nama Barang" tidak ditemukan. Gunakan Template SIMAK-BMN.', 'error');
+          return;
+        }
+        const headers = aoa[hIdx].map((h) => String(h).trim().toLowerCase());
+        const colIdx = (kw) => headers.findIndex((h) => h.includes(kw));
+        const iNama = colIdx('nama barang');
+        const iKode = colIdx('kode barang');
+        const iMerk = colIdx('merk');
+        const iSpek = colIdx('spesifikasi');
+        const iThn = colIdx('tahun');
+        const iKond = colIdx('kondisi');
+        const iLabel = colIdx('label bmn');
+        const iJml = colIdx('jumlah');
+        const iKet = colIdx('keterangan');
+
+        let added = 0;
+        for (let r = hIdx + 1; r < aoa.length; r++) {
+          const row = aoa[r];
+          const nama = String(row[iNama] || '').trim();
+          if (!nama) continue;
+          const kondBmn = String(row[iKond] || 'B').trim().toUpperCase();
+          const kondApp = kondBmn === 'RB' ? 'Rusak' : kondBmn === 'RR' ? 'Perlu Restock' : 'Baik';
+          const res = window.AdmisiStore.upsertCollectionItem('inventaris_promosi', 'inv', {
+            nama_barang: nama,
+            kode_barang: iKode >= 0 ? String(row[iKode] || '').trim() : '',
+            merk_type: iMerk >= 0 ? String(row[iMerk] || '').trim() : '',
+            spesifikasi: iSpek >= 0 ? String(row[iSpek] || '').trim() : '',
+            tahun_perolehan: iThn >= 0 ? String(row[iThn] || '').trim() : '',
+            kondisi_bmn: ['B', 'RR', 'RB'].includes(kondBmn) ? kondBmn : 'B',
+            kondisi: kondApp,
+            label_bmn: iLabel >= 0 ? (String(row[iLabel] || 'Ada').trim() || 'Ada') : 'Ada',
+            stok_total: iJml >= 0 ? (Number(row[iJml]) || 1) : 1,
+            stok_dipinjam: 0,
+            unit: 'Admisi & Promosi',
+            kategori: 'SIMAK-BMN',
+            satuan: 'unit',
+            keterangan: iKet >= 0 ? String(row[iKet] || '').trim() : ''
+          }, 'inventaris');
+          if (res && res.ok) added += 1;
+        }
+        window.AdmisiApp.toast(`${added} barang SIMAK-BMN berhasil diimpor!`, 'success');
+        this.render();
+      } catch (err) {
+        window.AdmisiApp.toast('Gagal membaca file Excel SIMAK-BMN: ' + (err?.message || 'error'), 'error');
+      } finally {
+        e.target.value = '';
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  },
+
+  printSimakBmn() {
+    const meta = this.getSimakMeta();
+    const list = window.AdmisiStore.getDB().inventaris_promosi || [];
+    const { escapeHtml } = window.AdmisiUtils;
+    const sigHtml = window.AdmisiUtils.buildPrintSignatureHtml();
+    const w = window.open('', '_blank', 'width=1100,height=740');
+    if (!w) return;
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Daftar Inventaris Ruangan (SIMAK-BMN)</title>
+      <style>@page{size:landscape;margin:0;} body{font-family:Calibri,Arial,sans-serif;font-size:11px;color:#0f172a;margin:0;padding:10mm 12mm;} table{width:100%;border-collapse:collapse;margin-top:8px;} th,td{border:1px solid #0f172a;padding:4px 6px;} th{background:#f8fafc;text-align:center;} .ctr{text-align:center;} .meta{border:none;margin:6px 0 8px;} .meta td{border:none;padding:1px 6px 1px 0;font-size:11px;}</style>
+      </head><body>
+      <div style="font-size:14px;font-weight:800;">DAFTAR INVENTARIS RUANGAN (SIMAK-BMN)</div>
+      <div style="font-size:12px;font-weight:700;margin-bottom:6px;">${escapeHtml(meta.headerSub)}</div>
+      <table class="meta">
+        <tr><td style="width:140px;">Unit Kerja</td><td>: ${escapeHtml(meta.unitKerja)}</td></tr>
+        <tr><td>Nama Ruangan</td><td>: ${escapeHtml(meta.namaRuangan)}</td></tr>
+        <tr><td>Kode Ruangan</td><td>: ${escapeHtml(meta.kodeRuangan)}</td></tr>
+        <tr><td>Standar Administrasi</td><td>: ${escapeHtml(meta.standarAdm)}</td></tr>
+      </table>
+      <table>
+        <thead>
+          <tr>
+            <th>No</th><th>Nama Barang</th><th>Kode Barang</th><th>Merk/Type</th><th>Spesifikasi</th>
+            <th>Tahun Perolehan</th><th>Kondisi (B/RR/RB)</th><th>Label BMN (Ada/Tidak)</th><th>Jumlah</th><th>Keterangan</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.length === 0 ? '<tr><td colspan="10" class="ctr">Belum ada data inventaris.</td></tr>' : list.map((b, i) => {
+            const cond = b.kondisi_bmn || (b.kondisi === 'Rusak' ? 'RB' : b.kondisi === 'Perlu Restock' ? 'RR' : 'B');
+            return `<tr>
+              <td class="ctr">${i + 1}</td>
+              <td>${escapeHtml(b.nama_barang)}</td>
+              <td>${escapeHtml(b.kode_barang || '-')}</td>
+              <td>${escapeHtml(b.merk_type || '-')}</td>
+              <td>${escapeHtml(b.spesifikasi || '-')}</td>
+              <td class="ctr">${escapeHtml(b.tahun_perolehan || '-')}</td>
+              <td class="ctr">${escapeHtml(cond)}</td>
+              <td class="ctr">${escapeHtml(b.label_bmn || 'Ada')}</td>
+              <td class="ctr">${Number(b.stok_total) || 0}</td>
+              <td>${escapeHtml(b.keterangan || b.keperluan || '-')}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+      ${sigHtml}
+      <script>window.onload=()=>window.print();</script>
+      </body></html>`);
+    w.document.close();
   }
 };
