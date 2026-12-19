@@ -562,15 +562,19 @@ window.AdmisiModules.inventaris = {
         right: { style: 'thin', color: { argb: 'FF0F172A' } }
       };
 
-      ws.addRow(['DAFTAR INVENTARIS RUANGAN (SIMAK-BMN)']);
+      ws.addRow(['DAFTAR INVENTARIS PUSAT ADMISI DAN PROMOSI']);
       ws.addRow([meta.headerSub]);
+      ws.mergeCells(1, 1, 1, 10);
+      ws.mergeCells(2, 1, 2, 10);
       ws.addRow(['Unit Kerja', isTemplateOnly ? '' : `: ${meta.unitKerja}`]);
       ws.addRow(['Nama Ruangan', isTemplateOnly ? '' : `: ${meta.namaRuangan}`]);
       ws.addRow(['Kode Ruangan', isTemplateOnly ? '' : `: ${meta.kodeRuangan}`]);
       ws.addRow(['Standar Administrasi', isTemplateOnly ? '' : `: ${meta.standarAdm}`]);
       ws.addRow([]);
       ws.getCell(1, 1).font = { name: 'Calibri', size: 13, bold: true };
-      ws.getCell(2, 1).font = { name: 'Calibri', size: 11 };
+      ws.getCell(1, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.getCell(2, 1).font = { name: 'Calibri', size: 11, bold: true };
+      ws.getCell(2, 1).alignment = { horizontal: 'center', vertical: 'middle' };
 
       const hRow = ws.addRow(headers);
       hRow.height = 22;
@@ -687,11 +691,13 @@ window.AdmisiModules.inventaris = {
     const w = window.open('', '_blank', 'width=1100,height=740');
     if (!w) return;
     w.document.open();
-    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Daftar Inventaris Ruangan (SIMAK-BMN)</title>
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Daftar Inventaris Pusat Admisi dan Promosi</title>
       <style>@page{size:landscape;margin:0;} body{font-family:Calibri,Arial,sans-serif;font-size:11px;color:#0f172a;margin:0;padding:10mm 12mm;} table{width:100%;border-collapse:collapse;margin-top:8px;} th,td{border:1px solid #0f172a;padding:4px 6px;} th{background:#f8fafc;text-align:center;} .ctr{text-align:center;} .meta{border:none;margin:6px 0 8px;} .meta td{border:none;padding:1px 6px 1px 0;font-size:11px;}</style>
       </head><body>
-      <div style="font-size:14px;font-weight:800;">DAFTAR INVENTARIS RUANGAN (SIMAK-BMN)</div>
-      <div style="font-size:12px;font-weight:700;margin-bottom:6px;">${escapeHtml(meta.headerSub)}</div>
+      <div style="text-align:center;margin-bottom:8px;">
+        <div style="font-size:15px;font-weight:800;letter-spacing:0.3px;">DAFTAR INVENTARIS PUSAT ADMISI DAN PROMOSI</div>
+        <div style="font-size:12px;font-weight:700;margin-top:2px;">${escapeHtml(meta.headerSub)}</div>
+      </div>
       <table class="meta">
         <tr><td style="width:140px;">Unit Kerja</td><td>: ${escapeHtml(meta.unitKerja)}</td></tr>
         <tr><td>Nama Ruangan</td><td>: ${escapeHtml(meta.namaRuangan)}</td></tr>
