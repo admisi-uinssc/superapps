@@ -4,8 +4,35 @@ window.AdmisiModules.sekolah = {
   searchQuery: '',
   filterStatus: 'Semua',
   filterKota: 'Semua',
+  filterProvinsi: 'Semua',
   filterJenjang: 'Semua',
   activeTab: 'daftar',
+
+  PROVINSI_INDONESIA: [
+    'Aceh', 'Sumatera Utara', 'Sumatera Barat', 'Riau', 'Kepulauan Riau', 'Jambi',
+    'Sumatera Selatan', 'Kepulauan Bangka Belitung', 'Bengkulu', 'Lampung',
+    'DKI Jakarta', 'Jawa Barat', 'Banten', 'Jawa Tengah', 'DI Yogyakarta', 'Jawa Timur',
+    'Bali', 'Nusa Tenggara Barat', 'Nusa Tenggara Timur',
+    'Kalimantan Barat', 'Kalimantan Tengah', 'Kalimantan Selatan', 'Kalimantan Timur', 'Kalimantan Utara',
+    'Sulawesi Utara', 'Gorontalo', 'Sulawesi Tengah', 'Sulawesi Barat', 'Sulawesi Selatan', 'Sulawesi Tenggara',
+    'Maluku', 'Maluku Utara',
+    'Papua', 'Papua Barat', 'Papua Barat Daya', 'Papua Selatan', 'Papua Tengah', 'Papua Pegunungan'
+  ],
+
+  inferProvinsi(s) {
+    if (s && s.provinsi && String(s.provinsi).trim()) return String(s.provinsi).trim();
+    const text = `${s?.kota || ''} ${s?.alamat || ''} ${s?.nama_sekolah || ''}`.toLowerCase();
+    for (const p of this.PROVINSI_INDONESIA) {
+      if (text.includes(p.toLowerCase())) return p;
+    }
+    if (/cirebon|kuningan|majalengka|indramayu|ciamis|bandung|garut|tasikmalaya|bogor|bekasi|depok|sukabumi|karawang|subang|purwakarta|sumedang|banjar|pangandaran|cianjur|cimahi/.test(text)) return 'Jawa Barat';
+    if (/brebes|tegal|pekalongan|pemalang|slawi|semarang|solo|surakarta|cilacap|banyumas|purwokerto|kudus|magelang|pati|klaten|kebumen|wonosobo/.test(text)) return 'Jawa Tengah';
+    if (/jakarta/.test(text)) return 'DKI Jakarta';
+    if (/yogyakarta|jogja|sleman|bantul|gunungkidul|kulon progo/.test(text)) return 'DI Yogyakarta';
+    if (/surabaya|malang|sidoarjo|gresik|kediri|jember|banyuwangi|madura/.test(text)) return 'Jawa Timur';
+    if (/serang|tangerang|cilegon|lebak|pandeglang/.test(text)) return 'Banten';
+    return 'Jawa Barat';
+  },
   trackYear: 'Semua',
   trackStatus: 'Semua',
   selectedWaIds: {},
@@ -155,22 +182,28 @@ window.AdmisiModules.sekolah = {
       }
     });
 
+    list.forEach((s) => {
+      if (!s.provinsi) s.provinsi = this.inferProvinsi(s);
+    });
     const q = (this.searchQuery || '').toLowerCase();
     const filtered = list.filter((s) => {
+      const prov = this.inferProvinsi(s);
       const mQ = !q ||
         (s.nama_sekolah || '').toLowerCase().includes(q) ||
         (s.kota || '').toLowerCase().includes(q) ||
+        prov.toLowerCase().includes(q) ||
         (s.alamat || '').toLowerCase().includes(q) ||
         (s.telepon || '').toLowerCase().includes(q) ||
         (s.nama_guru_bk || '').toLowerCase().includes(q) ||
         (s.instagram || '').toLowerCase().includes(q);
       const mS = this.filterStatus === 'Semua' || s.status_kunjungan === this.filterStatus;
       const mK = this.filterKota === 'Semua' || s.kota === this.filterKota;
+      const mP = this.filterProvinsi === 'Semua' || prov === this.filterProvinsi;
       const mJ = this.filterJenjang === 'Semua' || s.jenjang === this.filterJenjang;
-      return mQ && mS && mK && mJ;
+      return mQ && mS && mK && mP && mJ;
     });
 
-    const regionBase = list.filter((s) => this.filterKota === 'Semua' || s.kota === this.filterKota);
+    const regionBase = list.filter((s) => (this.filterKota === 'Semua' || s.kota === this.filterKota) && (this.filterProvinsi === 'Semua' || this.inferProvinsi(s) === this.filterProvinsi));
     const total = regionBase.length;
     const sudah = regionBase.filter((s) => s.status_kunjungan === 'Sudah Dikunjungi').length;
     const belum = regionBase.filter((s) => s.status_kunjungan === 'Belum Dikunjungi').length;
@@ -575,7 +608,22 @@ window.AdmisiModules.sekolah = {
                 <label class="block font-semibold text-slate-700 mb-1">Nama Sekolah / Pesantren *</label>
                 <input name="nama_sekolah" required placeholder="Contoh: SMAN 2 Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
-              <div class="grid grid-cols-3 gap-2.5">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Provinsi *</label>
+                  <select name="provinsi" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                    ${this.PROVINSI_INDONESIA.map((p) => `<option value="${escapeHtml(p)}" ${(this.filterProvinsi !== 'Semua' ? this.filterProvinsi : 'Jawa Barat') === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Kota / Kab. *</label>
+                  <input name="kota" list="sek-kota-datalist" required value="${this.filterKota !== 'Semua' ? escapeHtml(this.filterKota) : 'Kota Cirebon'}" placeholder="Kota / Kab..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+                  <datalist id="sek-kota-datalist">
+                    ${regions.filter((r) => r.id !== 'Semua').map((r) => `<option value="${escapeHtml(r.id)}"></option>`).join('')}
+                  </datalist>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
                 <div>
                   <label class="block font-semibold text-slate-700 mb-1">Jenjang</label>
                   <select name="jenjang" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
@@ -590,12 +638,6 @@ window.AdmisiModules.sekolah = {
                   <select name="status_sekolah" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
                     <option value="Negeri">Negeri</option>
                     <option value="Swasta">Swasta</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Kota / Kab. *</label>
-                  <select name="kota" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                    ${regions.filter((r) => r.id !== 'Semua').map((r) => `<option value="${r.id}" ${this.filterKota === r.id ? 'selected' : ''}>${r.label}</option>`).join('')}
                   </select>
                 </div>
               </div>
@@ -650,7 +692,11 @@ window.AdmisiModules.sekolah = {
           <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex flex-wrap items-center gap-2">
-                <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.sekolah.searchQuery=this.value; AdmisiModules.sekolah.render();" placeholder="Cari nama, alamat, telp..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-48" />
+                <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.sekolah.searchQuery=this.value; AdmisiModules.sekolah.render();" placeholder="Cari nama, alamat, telp..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-44" />
+                <select onchange="AdmisiModules.sekolah.filterProvinsi=this.value; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
+                  <option value="Semua" ${this.filterProvinsi === 'Semua' ? 'selected' : ''}>Semua Provinsi</option>
+                  ${this.PROVINSI_INDONESIA.map((p) => `<option value="${escapeHtml(p)}" ${this.filterProvinsi === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
+                </select>
                 <select onchange="AdmisiModules.sekolah.filterJenjang=this.value; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
                   <option value="Semua" ${this.filterJenjang === 'Semua' ? 'selected' : ''}>Semua Jenjang</option>
                   <option value="SMA" ${this.filterJenjang === 'SMA' ? 'selected' : ''}>SMA</option>
@@ -702,7 +748,10 @@ window.AdmisiModules.sekolah = {
                         <div class="font-bold text-slate-900">${escapeHtml(s.nama_sekolah)} <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 ml-1">${escapeHtml(s.jenjang)} ${escapeHtml(s.status_sekolah || '')}</span></div>
                         <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.alamat || '-')}</div>
                       </td>
-                      <td class="py-3 pr-3 text-slate-700 whitespace-nowrap">${escapeHtml(s.kota || '-')}</td>
+                      <td class="py-3 pr-3 text-slate-700 whitespace-nowrap">
+                        <div class="font-semibold">${escapeHtml(s.kota || '-')}</div>
+                        <div class="text-[10px] text-emerald-700 font-bold">${escapeHtml(this.inferProvinsi(s))}</div>
+                      </td>
                       <td class="py-3 pr-3">
                         <div class="font-semibold text-slate-800"><i class="fa-solid fa-phone text-slate-400 mr-1 text-[10px]"></i>${escapeHtml(s.telepon || '-')}</div>
                         ${s.nama_guru_bk ? `<div class="text-[10px] text-slate-500">${escapeHtml(s.nama_guru_bk)}</div>` : ''}
@@ -832,7 +881,13 @@ window.AdmisiModules.sekolah = {
             <input name="telepon" value="${escapeHtml(cur.telepon || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
           </div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Provinsi *</label>
+            <select name="provinsi" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+              ${this.PROVINSI_INDONESIA.map((p) => `<option value="${escapeHtml(p)}" ${this.inferProvinsi(cur) === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
+            </select>
+          </div>
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Kota / Kabupaten *</label>
             <input name="kota" required value="${escapeHtml(cur.kota || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
@@ -1104,10 +1159,10 @@ window.AdmisiModules.sekolah = {
   },
 
   downloadImportTemplate() {
-    const headers = ['Nama Sekolah', 'Jenjang', 'Status Sekolah', 'Wilayah', 'Alamat', 'Telepon', 'Guru BK', 'No WA BK', 'Instagram', 'Estimasi Siswa', 'Status Kunjungan', 'Catatan'];
+    const headers = ['Nama Sekolah', 'Jenjang', 'Status Sekolah', 'Provinsi', 'Wilayah', 'Alamat', 'Telepon', 'Guru BK', 'No WA BK', 'Instagram', 'Estimasi Siswa', 'Status Kunjungan', 'Catatan'];
     const sample = [
-      ['SMAN 1 Cirebon', 'SMA', 'Negeri', 'Kota Cirebon', 'Jl. Wahidin Sudirohusodo No. 81', '(0231) 203666', 'Ibu Sari', '081234567890', '@sman1kotacirebon', '360', 'Belum Dikunjungi', ''],
-      ['SMKN 1 Kuningan', 'SMK', 'Negeri', 'Kab. Kuningan', 'Jl. Raya Sukamulya, Cigugur', '-', 'Pak Budi', '085212345678', '@smkn1kng', '480', 'Belum Dikunjungi', '']
+      ['SMAN 1 Cirebon', 'SMA', 'Negeri', 'Jawa Barat', 'Kota Cirebon', 'Jl. Wahidin Sudirohusodo No. 81', '(0231) 203666', 'Ibu Sari', '081234567890', '@sman1kotacirebon', '360', 'Belum Dikunjungi', ''],
+      ['SMKN 1 Kuningan', 'SMK', 'Negeri', 'Jawa Barat', 'Kab. Kuningan', 'Jl. Raya Sukamulya, Cigugur', '-', 'Pak Budi', '085212345678', '@smkn1kng', '480', 'Belum Dikunjungi', '']
     ];
     const csv = [headers, ...sample].map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
@@ -1156,6 +1211,7 @@ window.AdmisiModules.sekolah = {
           const statusSek = pick(row, ['status sekolah', 'status_sekolah']) || 'Negeri';
           const kota = pick(row, ['wilayah', 'kota', 'kota / kab', 'kabupaten']) || 'Kota Cirebon';
           const alamat = pick(row, ['alamat', 'alamat sekolah']);
+          const provinsi = pick(row, ['provinsi', 'propinsi', 'province']) || this.inferProvinsi({ kota, alamat, nama_sekolah: nama });
           const telepon = pick(row, ['telepon', 'telpon', 'telepon sekolah']);
           const guruBk = pick(row, ['guru bk', 'nama guru bk', 'nama_guru_bk', 'pic']);
           const noWa = pick(row, ['no wa bk', 'no_wa_bk', 'wa', 'no wa', 'whatsapp']);
@@ -1166,6 +1222,8 @@ window.AdmisiModules.sekolah = {
 
           const existing = byName.get(nama.toLowerCase());
           if (existing) {
+            if (provinsi) existing.provinsi = provinsi;
+            if (kota) existing.kota = kota;
             if (alamat) existing.alamat = alamat;
             if (telepon) existing.telepon = telepon;
             if (guruBk) existing.nama_guru_bk = guruBk;
@@ -1182,6 +1240,7 @@ window.AdmisiModules.sekolah = {
               nama_sekolah: nama,
               jenjang,
               status_sekolah: statusSek,
+              provinsi,
               kota,
               alamat: alamat || '-',
               telepon: telepon || '-',
@@ -1510,8 +1569,8 @@ window.AdmisiModules.sekolah = {
 
   exportCSV() {
     const list = window.AdmisiStore.getDB().sekolah_mitra || [];
-    const headers = ['Nama Sekolah', 'Jenjang', 'Status Sekolah', 'Wilayah', 'Alamat', 'Telepon', 'Guru BK', 'No WA BK', 'Instagram', 'Estimasi Siswa', 'Status Kunjungan', 'Catatan'];
-    const rows = list.map((s) => [s.nama_sekolah, s.jenjang, s.status_sekolah || '', s.kota, s.alamat || '', s.telepon || '', s.nama_guru_bk, s.no_wa_bk, this.getIgHandle(s.instagram), s.estimasi_siswa, s.status_kunjungan, s.catatan]);
+    const headers = ['Nama Sekolah', 'Jenjang', 'Status Sekolah', 'Provinsi', 'Wilayah', 'Alamat', 'Telepon', 'Guru BK', 'No WA BK', 'Instagram', 'Estimasi Siswa', 'Status Kunjungan', 'Catatan'];
+    const rows = list.map((s) => [s.nama_sekolah, s.jenjang, s.status_sekolah || '', this.inferProvinsi(s), s.kota, s.alamat || '', s.telepon || '', s.nama_guru_bk, s.no_wa_bk, this.getIgHandle(s.instagram), s.estimasi_siswa, s.status_kunjungan, s.catatan]);
     const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
