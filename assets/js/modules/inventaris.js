@@ -1,8 +1,18 @@
 window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.inventaris = {
+  activeTab: 'bmn', // 'bmn' | 'habis_pakai'
   filterUnit: 'Semua',
   searchQuery: '',
+
+  getItemJenisAset(b) {
+    if (b?.jenis_aset === 'Habis Pakai' || b?.jenis_aset === 'BMN') return b.jenis_aset;
+    const kat = String(b?.kategori || '').toLowerCase();
+    if (!b?.kode_barang && (kat.includes('brosur') || kat.includes('merchandise') || kat.includes('atk'))) {
+      return 'Habis Pakai';
+    }
+    return 'BMN';
+  },
 
   PRESET_CATEGORIES: [
     'Brosur & Cetak',
@@ -30,29 +40,50 @@ window.AdmisiModules.inventaris = {
   render() {
     const list = window.AdmisiStore.getDB().inventaris_promosi || [];
     const roleCfg = window.AdmisiStore.getRoleConfig();
-    const { escapeHtml } = window.AdmisiUtils;
+    const { escapeHtml, formatRupiah } = window.AdmisiUtils;
+
+    const bmnCount = list.filter((b) => this.getItemJenisAset(b) === 'BMN').length;
+    const hpCount = list.filter((b) => this.getItemJenisAset(b) === 'Habis Pakai').length;
+    const isBmn = this.activeTab === 'bmn';
 
     const q = (this.searchQuery || '').toLowerCase();
     const filtered = list.filter((b) => {
+      const mTab = this.getItemJenisAset(b) === (isBmn ? 'BMN' : 'Habis Pakai');
       const unit = b.unit || 'Promosi';
       const mU = this.filterUnit === 'Semua' || unit === this.filterUnit || unit === 'Admisi & Promosi';
       const mQ = !q ||
         (b.nama_barang || '').toLowerCase().includes(q) ||
+        (b.kode_barang || '').toLowerCase().includes(q) ||
+        (b.merk_type || '').toLowerCase().includes(q) ||
         (b.kategori || '').toLowerCase().includes(q) ||
         (b.peminjam || '').toLowerCase().includes(q) ||
         (b.keperluan || '').toLowerCase().includes(q);
-      return mU && mQ;
+      return mTab && mU && mQ;
     });
 
     const totalItem = filtered.length;
     const totalStok = filtered.reduce((s, r) => s + (Number(r.stok_total) || 0), 0);
     const dipinjam = filtered.reduce((s, r) => s + (Number(r.stok_dipinjam) || 0), 0);
+    const totalNilai = filtered.reduce((s, r) => s + ((Number(r.stok_total) || 0) * (Number(r.harga_satuan) || 0)), 0);
     const restock = filtered.filter((r) => r.kondisi === 'Perlu Restock' || (Number(r.stok_total) - Number(r.stok_dipinjam)) <= 0).length;
     const todayStr = new Date().toISOString().slice(0, 10);
     const overdueItems = list.filter((r) => (Number(r.stok_dipinjam) || 0) > 0 && r.tanggal_kembali && r.tanggal_kembali <= todayStr);
 
     document.getElementById('main-content').innerHTML = `
       <div class="space-y-6">
+        <!-- Sub-Tab Pemisahan Barang BMN vs Habis Pakai -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="AdmisiModules.inventaris.activeTab='bmn'; AdmisiModules.inventaris.render();" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition ${isBmn ? 'bg-[#065232] text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
+              <i class="fa-solid fa-building-columns"></i>
+              <span>Barang BMN / Aset Tetap (${bmnCount})</span>
+            </button>
+            <button type="button" onclick="AdmisiModules.inventaris.activeTab='habis_pakai'; AdmisiModules.inventaris.render();" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition ${!isBmn ? 'bg-amber-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
+              <i class="fa-solid fa-boxes-stacked"></i>
+              <span>Barang Habis Pakai / Opname (${hpCount})</span>
+            </button>
+          </div>
+        </div>
         ${overdueItems.length > 0 ? `
           <div class="rounded-2xl border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
             <div class="flex items-start gap-2.5">
@@ -67,21 +98,25 @@ window.AdmisiModules.inventaris = {
             </button>
           </div>
         ` : ''}
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div class="text-[11px] font-bold uppercase text-slate-400">Jenis Barang</div>
             <div class="text-2xl font-extrabold text-slate-900 mt-1">${totalItem}</div>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-slate-400">Total Stok Gudang</div>
+            <div class="text-[11px] font-bold uppercase text-slate-400">${isBmn ? 'Total Unit BMN' : 'Stok Awal / Masuk'}</div>
             <div class="text-2xl font-extrabold text-emerald-700 mt-1">${totalStok.toLocaleString('id-ID')}</div>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-slate-400">Keluar / Dipinjam</div>
+            <div class="text-[11px] font-bold uppercase text-slate-400">${isBmn ? 'Dipinjam' : 'Terpakai / Keluar'}</div>
             <div class="text-2xl font-extrabold text-amber-600 mt-1">${dipinjam.toLocaleString('id-ID')}</div>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-slate-400">Perlu Restock</div>
+            <div class="text-[11px] font-bold uppercase text-slate-400">${isBmn ? 'Total Nilai Aset' : 'Total Nilai Opname'}</div>
+            <div class="text-base font-extrabold text-indigo-700 mt-1.5">${formatRupiah(totalNilai)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs col-span-2 lg:col-span-1">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Perlu Restock / Rusak</div>
             <div class="text-2xl font-extrabold text-rose-600 mt-1">${restock}</div>
           </div>
         </div>
@@ -89,12 +124,19 @@ window.AdmisiModules.inventaris = {
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
           <!-- Form Inline Inventaris -->
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit">
-            <h3 class="text-sm font-bold text-slate-900 mb-1">Form Input Inventaris Admisi &amp; Promosi</h3>
-            <p class="text-xs text-slate-500 mb-4">Input manual barang inventaris Admisi/Promosi, stok &amp; peminjaman.</p>
+            <h3 class="text-sm font-bold text-slate-900 mb-1">${isBmn ? 'Form Input Barang BMN' : 'Form Input &amp; Opname Barang Habis Pakai'}</h3>
+            <p class="text-xs text-slate-500 mb-4">${isBmn ? 'Catat aset tetap BMN lengkap dengan kode barang, harga, dan kondisi.' : 'Catat stok masuk, pemakaian (opname), dan harga barang habis pakai.'}</p>
             <form onsubmit="AdmisiModules.inventaris.submit(event)" class="space-y-3 text-xs">
               <div>
+                <label class="block font-semibold text-slate-700 mb-1">Jenis Inventaris</label>
+                <select name="jenis_aset" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold">
+                  <option value="BMN" ${isBmn ? 'selected' : ''}>Barang BMN (Aset Tetap)</option>
+                  <option value="Habis Pakai" ${!isBmn ? 'selected' : ''}>Barang Habis Pakai (Opname)</option>
+                </select>
+              </div>
+              <div>
                 <label class="block font-semibold text-slate-700 mb-1">Nama Barang / Perlengkapan *</label>
-                <input name="nama_barang" required placeholder="Contoh: Totebag PMB / Printer Kartu" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                <input name="nama_barang" required placeholder="${isBmn ? 'Contoh: Laptop / Printer Kartu' : 'Contoh: Kertas HVS A4 / Brosur PMB / Totebag'}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
@@ -128,57 +170,68 @@ window.AdmisiModules.inventaris = {
                   <input name="satuan" value="unit" placeholder="unit / pcs / rim / box" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Stok Total *</label>
-                  <input name="stok_total" type="number" min="0" required value="10" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
-                </div>
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Keluar / Dipinjam</label>
-                  <input name="stok_dipinjam" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Kode Barang (BMN)</label>
-                  <input name="kode_barang" placeholder="Contoh: 3.10.01.02.001" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
-                </div>
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Merk / Type</label>
-                  <input name="merk_type" placeholder="Contoh: Epson / Lenovo" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
-                </div>
-              </div>
               <div class="grid grid-cols-3 gap-2">
                 <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Thn Perolehan</label>
-                  <input name="tahun_perolehan" type="number" min="1990" max="2035" placeholder="2026" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+                  <label class="block font-semibold text-slate-700 mb-1">${isBmn ? 'Jumlah *' : 'Stok Masuk *'}</label>
+                  <input name="stok_total" type="number" min="0" required value="10" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
                 </div>
                 <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Label BMN</label>
-                  <select name="label_bmn" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white">
-                    <option value="Ada">Ada</option>
-                    <option value="Tidak">Tidak</option>
-                  </select>
+                  <label class="block font-semibold text-slate-700 mb-1">${isBmn ? 'Dipinjam' : 'Terpakai'}</label>
+                  <input name="stok_dipinjam" type="number" min="0" value="0" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
                 </div>
                 <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Kondisi BMN</label>
-                  <select name="kondisi_bmn" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white">
-                    <option value="B">B (Baik)</option>
-                    <option value="RR">RR (Rusak Ringan)</option>
-                    <option value="RB">RB (Rusak Berat)</option>
-                  </select>
+                  <label class="block font-semibold text-slate-700 mb-1">Harga Satuan (Rp)</label>
+                  <input name="harga_satuan" type="number" min="0" value="0" placeholder="0" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Spesifikasi</label>
-                  <input name="spesifikasi" placeholder="Ukuran / spek..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              ${isBmn ? `
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Kode Barang (BMN)</label>
+                    <input name="kode_barang" placeholder="Contoh: 3.10.01.02.001" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Merk / Type</label>
+                    <input name="merk_type" placeholder="Contoh: Epson / Lenovo" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                  </div>
                 </div>
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Keterangan</label>
-                  <input name="keterangan" placeholder="Catatan ruang / BMN" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Thn Perolehan</label>
+                    <input name="tahun_perolehan" type="number" min="1990" max="2035" placeholder="2026" class="w-full px-2.5 py-2 rounded-xl border border-slate-200" />
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Label BMN</label>
+                    <select name="label_bmn" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white">
+                      <option value="Ada">Ada</option>
+                      <option value="Tidak">Tidak</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Kondisi BMN</label>
+                    <select name="kondisi_bmn" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white">
+                      <option value="B">B (Baik)</option>
+                      <option value="RR">RR (Rusak Ringan)</option>
+                      <option value="RB">RB (Rusak Berat)</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Spesifikasi</label>
+                    <input name="spesifikasi" placeholder="Ukuran / spek..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                  </div>
+                  <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Keterangan</label>
+                    <input name="keterangan" placeholder="Catatan ruang / BMN" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                  </div>
+                </div>
+              ` : `
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Keterangan / Catatan Opname</label>
+                  <input name="keterangan" placeholder="Contoh: Opname Desember 2026 / Sisa gudang" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                </div>
+              `}
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
                   <label class="block font-semibold text-slate-700 mb-1">Peminjam / PIC</label>
@@ -202,8 +255,8 @@ window.AdmisiModules.inventaris = {
           <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 class="text-sm font-bold text-slate-900">Daftar Inventaris Admisi &amp; Promosi</h3>
-                <p class="text-xs text-slate-500">Pantau stok barang Admisi, perlengkapan promosi, serta peminjaman alat.</p>
+                <h3 class="text-sm font-bold text-slate-900">${isBmn ? 'Daftar Inventaris Barang BMN' : 'Daftar Opname Barang Habis Pakai'}</h3>
+                <p class="text-xs text-slate-500">${isBmn ? 'Aset tetap BMN lengkap dengan kode barang, harga perolehan, dan format SIMAK-BMN.' : 'Kontrol stok masuk, pemakaian, sisa stok, dan nilai opname barang habis pakai.'}</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.inventaris.searchQuery=this.value; AdmisiModules.inventaris.render();" placeholder="Cari barang / kategori..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-44" />
@@ -212,19 +265,28 @@ window.AdmisiModules.inventaris = {
                   <option value="Admisi" ${this.filterUnit === 'Admisi' ? 'selected' : ''}>Admisi</option>
                   <option value="Promosi" ${this.filterUnit === 'Promosi' ? 'selected' : ''}>Promosi</option>
                 </select>
-                <button type="button" onclick="AdmisiModules.inventaris.downloadSimakBmnExcel(true)" class="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold cursor-pointer" title="Unduh Template Excel Kosong SIMAK-BMN">
-                  <i class="fa-solid fa-file-excel mr-1"></i>Template SIMAK-BMN
-                </button>
-                <label class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold cursor-pointer" title="Impor Data dari Excel SIMAK-BMN">
-                  <i class="fa-solid fa-upload mr-1"></i>Upload SIMAK-BMN
-                  <input type="file" accept=".xlsx,.xls,.csv" onchange="AdmisiModules.inventaris.importSimakBmnExcel(event)" class="hidden" />
-                </label>
-                <button type="button" onclick="AdmisiModules.inventaris.downloadSimakBmnExcel(false)" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer" title="Ekspor Data Inventaris ke Format Excel SIMAK-BMN">
-                  <i class="fa-solid fa-download mr-1"></i>Ekspor SIMAK-BMN
-                </button>
-                <button type="button" onclick="AdmisiModules.inventaris.printSimakBmn()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer" title="Cetak Daftar Inventaris Ruangan (SIMAK-BMN)">
-                  <i class="fa-solid fa-print mr-1"></i>Cetak SIMAK-BMN
-                </button>
+                ${isBmn ? `
+                  <button type="button" onclick="AdmisiModules.inventaris.downloadSimakBmnExcel(true)" class="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold cursor-pointer">
+                    <i class="fa-solid fa-file-excel mr-1"></i>Template SIMAK-BMN
+                  </button>
+                  <label class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold cursor-pointer">
+                    <i class="fa-solid fa-upload mr-1"></i>Upload SIMAK-BMN
+                    <input type="file" accept=".xlsx,.xls,.csv" onchange="AdmisiModules.inventaris.importSimakBmnExcel(event)" class="hidden" />
+                  </label>
+                  <button type="button" onclick="AdmisiModules.inventaris.downloadSimakBmnExcel(false)" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                    <i class="fa-solid fa-download mr-1"></i>Ekspor SIMAK-BMN
+                  </button>
+                  <button type="button" onclick="AdmisiModules.inventaris.printSimakBmn()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+                    <i class="fa-solid fa-print mr-1"></i>Cetak SIMAK-BMN
+                  </button>
+                ` : `
+                  <button type="button" onclick="AdmisiModules.inventaris.exportOpnameExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                    <i class="fa-solid fa-file-excel mr-1"></i>Ekspor Opname (.xlsx)
+                  </button>
+                  <button type="button" onclick="AdmisiModules.inventaris.printOpnameHabisPakai()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+                    <i class="fa-solid fa-print mr-1"></i>Cetak Opname
+                  </button>
+                `}
                 <button type="button" onclick="AdmisiModules.inventaris.printBeritaAcara('', 'rekap')" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
                   <i class="fa-solid fa-file-contract mr-1"></i>Berita Acara
                 </button>
@@ -239,17 +301,22 @@ window.AdmisiModules.inventaris = {
               <thead>
                 <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
                   <th class="pb-2.5 pr-3">Barang &amp; Kategori</th>
-                  <th class="pb-2.5 pr-3">Total</th>
-                  <th class="pb-2.5 pr-3">Keluar/Dipinjam</th>
+                  <th class="pb-2.5 pr-3">${isBmn ? 'Jumlah' : 'Stok Masuk'}</th>
+                  <th class="pb-2.5 pr-3">${isBmn ? 'Dipinjam' : 'Terpakai'}</th>
                   <th class="pb-2.5 pr-3">Tersedia</th>
-                  <th class="pb-2.5 pr-3">Peminjam / Keperluan</th>
+                  <th class="pb-2.5 pr-3">Harga &amp; Total Nilai</th>
+                  <th class="pb-2.5 pr-3">PIC / Keperluan</th>
                   <th class="pb-2.5 pr-3">Kondisi</th>
                   <th class="pb-2.5 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${filtered.length === 0 ? '<tr><td colspan="7" class="py-10 text-center text-slate-400">Belum ada data inventaris.</td></tr>' : filtered.map((b) => {
-                  const sisa = Math.max(0, (Number(b.stok_total) || 0) - (Number(b.stok_dipinjam) || 0));
+                ${filtered.length === 0 ? '<tr><td colspan="8" class="py-10 text-center text-slate-400">Belum ada data inventaris pada kategori ini.</td></tr>' : filtered.map((b) => {
+                  const totalQty = Number(b.stok_total) || 0;
+                  const outQty = Number(b.stok_dipinjam) || 0;
+                  const sisa = Math.max(0, totalQty - outQty);
+                  const harga = Number(b.harga_satuan) || 0;
+                  const nilai = totalQty * harga;
                   const condCls = b.kondisi === 'Baik' ? 'bg-emerald-50 text-emerald-700' : b.kondisi === 'Perlu Restock' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700';
                   const unitLabel = b.unit || 'Promosi';
                   const satuan = b.satuan ? ` ${escapeHtml(b.satuan)}` : '';
@@ -260,9 +327,13 @@ window.AdmisiModules.inventaris = {
                         <div class="text-[11px] text-slate-500">${escapeHtml(b.kategori)} ${b.kode_barang ? `&bull; Kode: <span class="font-mono">${escapeHtml(b.kode_barang)}</span>` : ''} ${b.merk_type ? `&bull; ${escapeHtml(b.merk_type)}` : ''}</div>
                         ${(b.tahun_perolehan || b.label_bmn) ? `<div class="text-[10px] text-slate-400">${b.tahun_perolehan ? `Thn: ${escapeHtml(b.tahun_perolehan)}` : ''} ${b.label_bmn ? `&bull; Label BMN: ${escapeHtml(b.label_bmn)}` : ''}</div>` : ''}
                       </td>
-                      <td class="py-3 pr-3 font-bold">${Number(b.stok_total) || 0}${satuan}</td>
-                      <td class="py-3 pr-3 font-bold text-amber-700">${Number(b.stok_dipinjam) || 0}${satuan}</td>
+                      <td class="py-3 pr-3 font-bold">${totalQty}${satuan}</td>
+                      <td class="py-3 pr-3 font-bold text-amber-700">${outQty}${satuan}</td>
                       <td class="py-3 pr-3 font-extrabold text-emerald-700">${sisa}${satuan}</td>
+                      <td class="py-3 pr-3 whitespace-nowrap">
+                        <div class="font-bold text-slate-800">${harga > 0 ? formatRupiah(harga) : '-'}</div>
+                        <div class="text-[10px] font-semibold text-indigo-700">${nilai > 0 ? `Total: ${formatRupiah(nilai)}` : ''}</div>
+                      </td>
                       <td class="py-3 pr-3">
                         <div class="font-semibold text-slate-800">${escapeHtml(b.peminjam || '-')}</div>
                         <div class="text-[10px] text-slate-500">${escapeHtml(b.keperluan || '')} ${b.tanggal_kembali ? `(Kembali: ${escapeHtml(b.tanggal_kembali)})` : ''}</div>
@@ -298,6 +369,19 @@ window.AdmisiModules.inventaris = {
       `
       <form onsubmit="AdmisiModules.inventaris.submit(event)" class="space-y-3 text-xs">
         <input type="hidden" name="id" value="${escapeHtml(cur.id || '')}" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Jenis Inventaris</label>
+            <select name="jenis_aset" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold">
+              <option value="BMN" ${this.getItemJenisAset(cur) === 'BMN' ? 'selected' : ''}>Barang BMN (Aset Tetap)</option>
+              <option value="Habis Pakai" ${this.getItemJenisAset(cur) === 'Habis Pakai' ? 'selected' : ''}>Barang Habis Pakai (Opname)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Harga Satuan (Rp)</label>
+            <input name="harga_satuan" type="number" min="0" value="${Number(cur.harga_satuan) || 0}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Nama Barang / Perlengkapan *</label>
@@ -376,6 +460,8 @@ window.AdmisiModules.inventaris = {
     data.satuan = (data.satuan || 'unit').trim();
     data.stok_total = Number(data.stok_total) || 0;
     data.stok_dipinjam = Number(data.stok_dipinjam) || 0;
+    data.harga_satuan = Number(data.harga_satuan) || 0;
+    data.jenis_aset = data.jenis_aset || (this.activeTab === 'habis_pakai' ? 'Habis Pakai' : 'BMN');
     const res = window.AdmisiStore.upsertCollectionItem('inventaris_promosi', 'inv', data, 'inventaris');
     if (!res.ok) {
       window.AdmisiApp.toast(res.message, 'error');
@@ -546,8 +632,8 @@ window.AdmisiModules.inventaris = {
 
   async downloadSimakBmnExcel(isTemplateOnly = false) {
     const meta = this.getSimakMeta();
-    const list = isTemplateOnly ? [] : (window.AdmisiStore.getDB().inventaris_promosi || []);
-    const headers = ['No', 'Nama Barang', 'Kode Barang', 'Merk/Type', 'Spesifikasi', 'Tahun Perolehan', 'Kondisi (B/RR/RB)', 'Label BMN (Ada/Tidak)', 'Jumlah', 'Keterangan'];
+    const list = isTemplateOnly ? [] : (window.AdmisiStore.getDB().inventaris_promosi || []).filter((b) => this.getItemJenisAset(b) === 'BMN');
+    const headers = ['No', 'Nama Barang', 'Kode Barang', 'Merk/Type', 'Spesifikasi', 'Tahun Perolehan', 'Kondisi (B/RR/RB)', 'Label BMN (Ada/Tidak)', 'Jumlah', 'Harga Satuan', 'Total Harga', 'Keterangan'];
     const rowCount = isTemplateOnly ? 36 : Math.max(list.length, 10);
 
     if (typeof ExcelJS !== 'undefined') {
@@ -564,8 +650,8 @@ window.AdmisiModules.inventaris = {
 
       ws.addRow(['DAFTAR INVENTARIS PUSAT ADMISI DAN PROMOSI']);
       ws.addRow([meta.headerSub]);
-      ws.mergeCells(1, 1, 1, 10);
-      ws.mergeCells(2, 1, 2, 10);
+      ws.mergeCells(1, 1, 1, 12);
+      ws.mergeCells(2, 1, 2, 12);
       ws.addRow(['Unit Kerja', isTemplateOnly ? '' : `: ${meta.unitKerja}`]);
       ws.addRow(['Nama Ruangan', isTemplateOnly ? '' : `: ${meta.namaRuangan}`]);
       ws.addRow(['Kode Ruangan', isTemplateOnly ? '' : `: ${meta.kodeRuangan}`]);
@@ -578,7 +664,7 @@ window.AdmisiModules.inventaris = {
 
       const hRow = ws.addRow(headers);
       hRow.height = 22;
-      for (let c = 1; c <= 10; c++) {
+      for (let c = 1; c <= 12; c++) {
         const cell = hRow.getCell(c);
         cell.font = { name: 'Calibri', size: 10, bold: true };
         cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
@@ -589,19 +675,26 @@ window.AdmisiModules.inventaris = {
       for (let i = 0; i < rowCount; i++) {
         const b = list[i];
         const condBmn = b ? (b.kondisi_bmn || (b.kondisi === 'Rusak' ? 'RB' : b.kondisi === 'Perlu Restock' ? 'RR' : 'B')) : '';
+        const qty = b ? (Number(b.stok_total) || 0) : 0;
+        const harga = b ? (Number(b.harga_satuan) || 0) : 0;
         const vals = b
-          ? [i + 1, b.nama_barang || '', b.kode_barang || '', b.merk_type || '', b.spesifikasi || '', b.tahun_perolehan || '', condBmn, b.label_bmn || 'Ada', Number(b.stok_total) || 0, b.keterangan || b.keperluan || '']
-          : [i + 1, '', '', '', '', '', '', '', '', ''];
+          ? [i + 1, b.nama_barang || '', b.kode_barang || '', b.merk_type || '', b.spesifikasi || '', b.tahun_perolehan || '', condBmn, b.label_bmn || 'Ada', qty, harga, qty * harga, b.keterangan || b.keperluan || '']
+          : [i + 1, '', '', '', '', '', '', '', '', '', '', ''];
         const rObj = ws.addRow(vals);
-        for (let c = 1; c <= 10; c++) {
+        for (let c = 1; c <= 12; c++) {
           const cell = rObj.getCell(c);
           cell.font = { name: 'Calibri', size: 10 };
           cell.border = thinBorder;
-          cell.alignment = { horizontal: (c === 1 || c === 6 || c === 7 || c === 8 || c === 9) ? 'center' : 'left', vertical: 'middle' };
+          if (c === 10 || c === 11) {
+            cell.alignment = { horizontal: 'right', vertical: 'middle' };
+            if (b) cell.numFmt = '#,##0';
+          } else {
+            cell.alignment = { horizontal: (c === 1 || c === 6 || c === 7 || c === 8 || c === 9) ? 'center' : 'left', vertical: 'middle' };
+          }
         }
       }
 
-      const widths = [6, 28, 18, 16, 18, 15, 16, 18, 10, 26];
+      const widths = [6, 26, 18, 16, 18, 14, 15, 17, 10, 15, 16, 24];
       widths.forEach((w, idx) => { ws.getColumn(idx + 1).width = w; });
 
       const buf = await wb.xlsx.writeBuffer();
@@ -645,6 +738,7 @@ window.AdmisiModules.inventaris = {
         const iKond = colIdx('kondisi');
         const iLabel = colIdx('label bmn');
         const iJml = colIdx('jumlah');
+        const iHarga = colIdx('harga satuan');
         const iKet = colIdx('keterangan');
 
         let added = 0;
@@ -655,6 +749,7 @@ window.AdmisiModules.inventaris = {
           const kondBmn = String(row[iKond] || 'B').trim().toUpperCase();
           const kondApp = kondBmn === 'RB' ? 'Rusak' : kondBmn === 'RR' ? 'Perlu Restock' : 'Baik';
           const res = window.AdmisiStore.upsertCollectionItem('inventaris_promosi', 'inv', {
+            jenis_aset: 'BMN',
             nama_barang: nama,
             kode_barang: iKode >= 0 ? String(row[iKode] || '').trim() : '',
             merk_type: iMerk >= 0 ? String(row[iMerk] || '').trim() : '',
@@ -665,6 +760,7 @@ window.AdmisiModules.inventaris = {
             label_bmn: iLabel >= 0 ? (String(row[iLabel] || 'Ada').trim() || 'Ada') : 'Ada',
             stok_total: iJml >= 0 ? (Number(row[iJml]) || 1) : 1,
             stok_dipinjam: 0,
+            harga_satuan: iHarga >= 0 ? (Number(String(row[iHarga] || 0).replace(/[^\d]/g, '')) || 0) : 0,
             unit: 'Admisi & Promosi',
             kategori: 'SIMAK-BMN',
             satuan: 'unit',
@@ -685,14 +781,15 @@ window.AdmisiModules.inventaris = {
 
   printSimakBmn() {
     const meta = this.getSimakMeta();
-    const list = window.AdmisiStore.getDB().inventaris_promosi || [];
-    const { escapeHtml } = window.AdmisiUtils;
+    const list = (window.AdmisiStore.getDB().inventaris_promosi || []).filter((b) => this.getItemJenisAset(b) === 'BMN');
+    const { escapeHtml, formatRupiah } = window.AdmisiUtils;
     const sigHtml = window.AdmisiUtils.buildPrintSignatureHtml();
+    const totNilai = list.reduce((s, b) => s + ((Number(b.stok_total) || 0) * (Number(b.harga_satuan) || 0)), 0);
     const w = window.open('', '_blank', 'width=1100,height=740');
     if (!w) return;
     w.document.open();
     w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Daftar Inventaris Pusat Admisi dan Promosi</title>
-      <style>@page{size:landscape;margin:0;} body{font-family:Calibri,Arial,sans-serif;font-size:11px;color:#0f172a;margin:0;padding:10mm 12mm;} table{width:100%;border-collapse:collapse;margin-top:8px;} th,td{border:1px solid #0f172a;padding:4px 6px;} th{background:#f8fafc;text-align:center;} .ctr{text-align:center;} .meta{border:none;margin:6px 0 8px;} .meta td{border:none;padding:1px 6px 1px 0;font-size:11px;}</style>
+      <style>@page{size:landscape;margin:0;} body{font-family:Calibri,Arial,sans-serif;font-size:11px;color:#0f172a;margin:0;padding:10mm 12mm;} table{width:100%;border-collapse:collapse;margin-top:8px;} th,td{border:1px solid #0f172a;padding:4px 6px;} th{background:#f8fafc;text-align:center;} .ctr{text-align:center;} .num{text-align:right;} .meta{border:none;margin:6px 0 8px;} .meta td{border:none;padding:1px 6px 1px 0;font-size:11px;}</style>
       </head><body>
       <div style="text-align:center;margin-bottom:8px;">
         <div style="font-size:15px;font-weight:800;letter-spacing:0.3px;">DAFTAR INVENTARIS PUSAT ADMISI DAN PROMOSI</div>
@@ -708,12 +805,14 @@ window.AdmisiModules.inventaris = {
         <thead>
           <tr>
             <th>No</th><th>Nama Barang</th><th>Kode Barang</th><th>Merk/Type</th><th>Spesifikasi</th>
-            <th>Tahun Perolehan</th><th>Kondisi (B/RR/RB)</th><th>Label BMN (Ada/Tidak)</th><th>Jumlah</th><th>Keterangan</th>
+            <th>Thn Perolehan</th><th>Kondisi (B/RR/RB)</th><th>Label BMN</th><th>Jumlah</th><th>Harga Satuan</th><th>Total Harga</th><th>Keterangan</th>
           </tr>
         </thead>
         <tbody>
-          ${list.length === 0 ? '<tr><td colspan="10" class="ctr">Belum ada data inventaris.</td></tr>' : list.map((b, i) => {
+          ${list.length === 0 ? '<tr><td colspan="12" class="ctr">Belum ada data barang BMN.</td></tr>' : list.map((b, i) => {
             const cond = b.kondisi_bmn || (b.kondisi === 'Rusak' ? 'RB' : b.kondisi === 'Perlu Restock' ? 'RR' : 'B');
+            const qty = Number(b.stok_total) || 0;
+            const harga = Number(b.harga_satuan) || 0;
             return `<tr>
               <td class="ctr">${i + 1}</td>
               <td>${escapeHtml(b.nama_barang)}</td>
@@ -723,11 +822,89 @@ window.AdmisiModules.inventaris = {
               <td class="ctr">${escapeHtml(b.tahun_perolehan || '-')}</td>
               <td class="ctr">${escapeHtml(cond)}</td>
               <td class="ctr">${escapeHtml(b.label_bmn || 'Ada')}</td>
-              <td class="ctr">${Number(b.stok_total) || 0}</td>
+              <td class="ctr">${qty}</td>
+              <td class="num">${harga > 0 ? formatRupiah(harga) : '-'}</td>
+              <td class="num">${harga > 0 ? formatRupiah(qty * harga) : '-'}</td>
               <td>${escapeHtml(b.keterangan || b.keperluan || '-')}</td>
             </tr>`;
           }).join('')}
         </tbody>
+        ${list.length > 0 ? `<tfoot><tr style="font-weight:700;background:#f8fafc;"><td colspan="10" style="text-align:right;">TOTAL NILAI ASET BMN</td><td class="num">${formatRupiah(totNilai)}</td><td></td></tr></tfoot>` : ''}
+      </table>
+      ${sigHtml}
+      <script>window.onload=()=>window.print();</script>
+      </body></html>`);
+    w.document.close();
+  },
+
+  async exportOpnameExcel() {
+    const list = (window.AdmisiStore.getDB().inventaris_promosi || []).filter((b) => this.getItemJenisAset(b) === 'Habis Pakai');
+    const headers = ['No', 'Nama Barang', 'Kategori', 'Satuan', 'Stok Masuk', 'Terpakai', 'Sisa Stok', 'Harga Satuan', 'Total Nilai', 'Status / Kondisi', 'Keterangan'];
+    let totNilai = 0;
+    const rows = list.map((b, i) => {
+      const masuk = Number(b.stok_total) || 0;
+      const pakai = Number(b.stok_dipinjam) || 0;
+      const sisa = Math.max(0, masuk - pakai);
+      const harga = Number(b.harga_satuan) || 0;
+      const nilai = masuk * harga;
+      totNilai += nilai;
+      return [i + 1, b.nama_barang, b.kategori, b.satuan || 'unit', masuk, pakai, sisa, harga, nilai, b.kondisi || 'Baik', b.keterangan || b.keperluan || '-'];
+    });
+    const totalRow = ['JUMLAH', '', '', '', '', '', '', '', totNilai, '', ''];
+    await window.AdmisiUtils.exportStyledExcel({
+      filename: `Opname_Barang_Habis_Pakai_${new Date().toISOString().slice(0, 10)}.xlsx`,
+      sheetName: 'Opname Habis Pakai',
+      title: 'LAPORAN OPNAME BARANG HABIS PAKAI - PUSAT ADMISI DAN PROMOSI',
+      headers,
+      rows,
+      totalRow,
+      numericCols: [4, 5, 6, 7, 8],
+      colWidths: [5, 28, 18, 10, 12, 12, 12, 15, 16, 15, 24]
+    });
+    window.AdmisiApp.toast('File Opname Barang Habis Pakai berhasil diunduh.', 'success');
+  },
+
+  printOpnameHabisPakai() {
+    const list = (window.AdmisiStore.getDB().inventaris_promosi || []).filter((b) => this.getItemJenisAset(b) === 'Habis Pakai');
+    const { escapeHtml, formatRupiah } = window.AdmisiUtils;
+    const sigHtml = window.AdmisiUtils.buildPrintSignatureHtml();
+    const totNilai = list.reduce((s, b) => s + ((Number(b.stok_total) || 0) * (Number(b.harga_satuan) || 0)), 0);
+    const w = window.open('', '_blank', 'width=1050,height=740');
+    if (!w) return;
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Opname Barang Habis Pakai</title>
+      <style>@page{size:landscape;margin:0;} body{font-family:Calibri,Arial,sans-serif;font-size:11px;color:#0f172a;margin:0;padding:10mm 12mm;} table{width:100%;border-collapse:collapse;margin-top:8px;} th,td{border:1px solid #0f172a;padding:4px 6px;} th{background:#f8fafc;text-align:center;} .ctr{text-align:center;} .num{text-align:right;}</style>
+      </head><body>
+      <div style="text-align:center;margin-bottom:10px;">
+        <div style="font-size:15px;font-weight:800;">LAPORAN OPNAME BARANG HABIS PAKAI</div>
+        <div style="font-size:12px;font-weight:700;">PUSAT ADMISI DAN PROMOSI &bull; UIN SIBER SYEKH NURJATI CIREBON</div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>No</th><th>Nama Barang</th><th>Kategori</th><th>Satuan</th><th>Stok Masuk</th><th>Terpakai</th><th>Sisa Stok</th><th>Harga Satuan</th><th>Total Nilai</th><th>Kondisi</th><th>Keterangan</th></tr>
+        </thead>
+        <tbody>
+          ${list.length === 0 ? '<tr><td colspan="11" class="ctr">Belum ada data barang habis pakai.</td></tr>' : list.map((b, i) => {
+            const masuk = Number(b.stok_total) || 0;
+            const pakai = Number(b.stok_dipinjam) || 0;
+            const sisa = Math.max(0, masuk - pakai);
+            const harga = Number(b.harga_satuan) || 0;
+            return `<tr>
+              <td class="ctr">${i + 1}</td>
+              <td>${escapeHtml(b.nama_barang)}</td>
+              <td>${escapeHtml(b.kategori)}</td>
+              <td class="ctr">${escapeHtml(b.satuan || 'unit')}</td>
+              <td class="ctr">${masuk}</td>
+              <td class="ctr">${pakai}</td>
+              <td class="ctr"><b>${sisa}</b></td>
+              <td class="num">${harga > 0 ? formatRupiah(harga) : '-'}</td>
+              <td class="num">${harga > 0 ? formatRupiah(masuk * harga) : '-'}</td>
+              <td class="ctr">${escapeHtml(b.kondisi || 'Baik')}</td>
+              <td>${escapeHtml(b.keterangan || b.keperluan || '-')}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+        ${list.length > 0 ? `<tfoot><tr style="font-weight:700;background:#f8fafc;"><td colspan="8" style="text-align:right;">TOTAL NILAI OPNAME</td><td class="num">${formatRupiah(totNilai)}</td><td colspan="2"></td></tr></tfoot>` : ''}
       </table>
       ${sigHtml}
       <script>window.onload=()=>window.print();</script>
