@@ -613,7 +613,7 @@ window.AdmisiModules.dashboard = {
     const db = window.AdmisiStore.getDB();
     const { formatRupiah, escapeHtml, buildPrintSignatureHtml } = window.AdmisiUtils;
     const sigHtml = typeof buildPrintSignatureHtml === 'function' ? buildPrintSignatureHtml() : '';
-    const sum = window.AdmisiStore.getRkklSummary();
+    const sum = window.AdmisiStore.getTotalKeuanganSummary();
     const pmbList = db.pmb_data || [];
     const totalPendaftarPmb = pmbList.reduce((a, b) => a + Number(b.total_pendaftar || 0), 0);
     const totalDaftarUlang = pmbList.reduce((a, b) => a + Number(b.daftar_ulang || 0), 0);
