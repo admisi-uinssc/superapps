@@ -481,9 +481,14 @@ window.AdmisiModules.dashboard = {
               <h3 class="text-sm font-bold text-slate-900">Pusat Rekap Semua Laporan Lintas Modul</h3>
               <p class="text-xs text-slate-500">Unduh laporan CSV atau buka halaman rekap resmi masing-masing modul secara instan</p>
             </div>
-            <button onclick="window.print()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer self-start sm:self-auto">
-              <i class="fa-solid fa-print mr-1.5"></i>Cetak Ringkasan Eksekutif
-            </button>
+            <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+              <button onclick="AdmisiModules.dashboard.printExecutiveReport()" class="px-3.5 py-2 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-pdf mr-1.5"></i>Laporan Eksekutif Resmi (PDF)
+              </button>
+              <button onclick="window.print()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-print mr-1.5"></i>Cetak Halaman
+              </button>
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
             <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
@@ -602,5 +607,68 @@ window.AdmisiModules.dashboard = {
     }
     window.AdmisiApp.toast(`Pengajuan kegiatan berhasil diubah menjadi "${status}".`, 'success');
     window.AdmisiApp.refreshAll();
+  },
+
+  printExecutiveReport() {
+    const db = window.AdmisiStore.getDB();
+    const { formatRupiah, escapeHtml, getPrintHeaderHtml, getPrintSignatureHtml } = window.AdmisiUtils;
+    const sum = window.AdmisiStore.getRkklSummary();
+    const pmbList = db.pmb_data || [];
+    const totalPendaftarPmb = pmbList.reduce((a, b) => a + Number(b.total_pendaftar || 0), 0);
+    const totalDaftarUlang = pmbList.reduce((a, b) => a + Number(b.daftar_ulang || 0), 0);
+    const sekolahList = db.sekolah_mitra || [];
+    const dikunjungi = sekolahList.filter((s) => s.status_kunjungan === 'Sudah Dikunjungi').length;
+    const suratMasuk = (db.surat_masuk || []).length;
+    const suratKeluar = (db.surat_keluar || []).length;
+    const proposal = (db.arsip_proposal || []).length;
+    const pengunjung = (db.pengunjung_admisi || []).length;
+    const surveys = db.survey_kepuasan || [];
+    const avgSurvey = surveys.length
+      ? (surveys.reduce((a, s) => a + ((Number(s.keramahan || 5) + Number(s.kecepatan || 5) + Number(s.kejelasan_info || 5)) / 3), 0) / surveys.length).toFixed(2)
+      : '0.00';
+    const invList = db.inventaris_promosi || [];
+    const invStok = invList.reduce((a, i) => a + Number(i.stok_total || 0), 0);
+    const invKeluar = invList.reduce((a, i) => a + Number(i.keluar || 0), 0);
+    const dutaList = db.duta_kampus || [];
+    const beritaCount = (db.berita_draft || []).length;
+    const promoCount = (db.rekap_link_promosi || []).length;
+    const kunjunganCount = (db.kunjungan_sekolah || []).length;
+
+    const w = window.open('', '_blank', 'width=960,height=780');
+    if (!w) {
+      window.AdmisiApp.toast('Popup diblokir browser. Izinkan popup untuk mencetak laporan.', 'error');
+      return;
+    }
+    w.document.write(`<!DOCTYPE html><html><head><title>Laporan Eksekutif Pusat Admisi dan Promosi</title>
+      <style>
+        body{font-family:Arial,sans-serif;font-size:12px;color:#0f172a;padding:24px;}
+        h2{text-align:center;margin:10px 0 4px;font-size:15px;text-transform:uppercase;}
+        p.sub{text-align:center;margin:0 0 16px;color:#475569;font-size:11px;}
+        table{width:100%;border-collapse:collapse;margin-bottom:16px;}
+        th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:left;}
+        th{background:#f1f5f9;font-size:11px;text-transform:uppercase;}
+        .num{text-align:right;font-weight:bold;}
+      </style></head><body>
+      ${getPrintHeaderHtml()}
+      <h2>LAPORAN EKSEKUTIF KINERJA PUSAT ADMISI DAN PROMOSI</h2>
+      <p class="sub">Tanggal Cetak: ${new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
+      <table>
+        <thead><tr><th style="width:40px;">No</th><th>Bidang / Modul Operasional</th><th>Ringkasan Capaian Utama</th><th style="width:160px;text-align:right;">Angka / Metrik</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><strong>Penerimaan Mahasiswa Baru (PMB)</strong></td><td>Total pendaftar &amp; daftar ulang terekam</td><td class="num">${totalPendaftarPmb.toLocaleString('id-ID')} / ${totalDaftarUlang.toLocaleString('id-ID')}</td></tr>
+          <tr><td>2</td><td><strong>Anggaran &amp; RKKL 2027</strong></td><td>Pagu: ${escapeHtml(formatRupiah(sum.totalPagu))} &bull; Terserap: ${escapeHtml(formatRupiah(sum.totalRealisasi))}</td><td class="num">${sum.serapanPct}%</td></tr>
+          <tr><td>3</td><td><strong>Database Sekolah Mitra</strong></td><td>Total sekolah terdaftar (${dikunjungi} sudah dikunjungi)</td><td class="num">${sekolahList.length} Sekolah</td></tr>
+          <tr><td>4</td><td><strong>Persuratan &amp; Proposal</strong></td><td>Surat Masuk: ${suratMasuk}, Surat Keluar: ${suratKeluar}, Proposal: ${proposal}</td><td class="num">${suratMasuk + suratKeluar + proposal} Berkas</td></tr>
+          <tr><td>5</td><td><strong>Layanan Pengunjung &amp; Survei</strong></td><td>Total tamu layanan admisi &amp; skor IKM rata-rata (${surveys.length} responden)</td><td class="num">${pengunjung} Tamu (${avgSurvey}/5)</td></tr>
+          <tr><td>6</td><td><strong>Kunjungan Sekolah (Edu-Visit)</strong></td><td>Jadwal kunjungan sekolah ke kampus UINSSC</td><td class="num">${kunjunganCount} Agenda</td></tr>
+          <tr><td>7</td><td><strong>Duta Kampus UINSSC</strong></td><td>Total personel Duta Kampus aktif</td><td class="num">${dutaList.length} Duta</td></tr>
+          <tr><td>8</td><td><strong>Inventaris &amp; Perlengkapan</strong></td><td>${invList.length} jenis barang (Keluar/Dipinjam: ${invKeluar})</td><td class="num">${invStok} Unit</td></tr>
+          <tr><td>9</td><td><strong>Publikasi Berita &amp; Link Promosi</strong></td><td>Draft/rilis berita 5W+1H (${beritaCount}) &amp; rekap link promosi (${promoCount})</td><td class="num">${beritaCount + promoCount} Konten</td></tr>
+        </tbody>
+      </table>
+      ${getPrintSignatureHtml()}
+      <script>window.onload=()=>window.print();</script>
+      </body></html>`);
+    w.document.close();
   }
 };

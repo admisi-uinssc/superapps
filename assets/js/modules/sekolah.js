@@ -7,6 +7,8 @@ window.AdmisiModules.sekolah = {
   filterProvinsi: 'Semua',
   filterJenjang: 'Semua',
   activeTab: 'daftar',
+  currentPage: 1,
+  pageSize: 50,
 
   PROVINSI_INDONESIA: [
     'Aceh', 'Sumatera Utara', 'Sumatera Barat', 'Riau', 'Kepulauan Riau', 'Jambi',
@@ -692,18 +694,18 @@ window.AdmisiModules.sekolah = {
           <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex flex-wrap items-center gap-2">
-                <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.sekolah.searchQuery=this.value; AdmisiModules.sekolah.render();" placeholder="Cari nama, alamat, telp..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-44" />
-                <select onchange="AdmisiModules.sekolah.filterProvinsi=this.value; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
+                <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.sekolah.searchQuery=this.value; AdmisiModules.sekolah.currentPage=1; AdmisiModules.sekolah.render();" placeholder="Cari nama, alamat, telp..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs w-44" />
+                <select onchange="AdmisiModules.sekolah.filterProvinsi=this.value; AdmisiModules.sekolah.currentPage=1; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
                   <option value="Semua" ${this.filterProvinsi === 'Semua' ? 'selected' : ''}>Semua Provinsi</option>
                   ${this.PROVINSI_INDONESIA.map((p) => `<option value="${escapeHtml(p)}" ${this.filterProvinsi === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
                 </select>
-                <select onchange="AdmisiModules.sekolah.filterJenjang=this.value; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                <select onchange="AdmisiModules.sekolah.filterJenjang=this.value; AdmisiModules.sekolah.currentPage=1; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
                   <option value="Semua" ${this.filterJenjang === 'Semua' ? 'selected' : ''}>Semua Jenjang</option>
                   <option value="SMA" ${this.filterJenjang === 'SMA' ? 'selected' : ''}>SMA</option>
                   <option value="MA" ${this.filterJenjang === 'MA' ? 'selected' : ''}>MA</option>
                   <option value="SMK" ${this.filterJenjang === 'SMK' ? 'selected' : ''}>SMK</option>
                 </select>
-                <select onchange="AdmisiModules.sekolah.filterStatus=this.value; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                <select onchange="AdmisiModules.sekolah.filterStatus=this.value; AdmisiModules.sekolah.currentPage=1; AdmisiModules.sekolah.render();" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-white">
                   <option value="Semua" ${this.filterStatus === 'Semua' ? 'selected' : ''}>Semua Status</option>
                   <option value="Belum Dikunjungi" ${this.filterStatus === 'Belum Dikunjungi' ? 'selected' : ''}>Belum Dikunjungi</option>
                   <option value="Dijadwalkan" ${this.filterStatus === 'Dijadwalkan' ? 'selected' : ''}>Dijadwalkan</option>
@@ -737,12 +739,24 @@ window.AdmisiModules.sekolah = {
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${filtered.length === 0 ? '<tr><td colspan="6" class="py-10 text-center text-slate-400">Belum ada data sekolah mitra.</td></tr>' : filtered.map((s) => {
-                  const waRaw = this.getWaRaw(s);
-                  const wa = this.waUrl(waRaw, s.nama_sekolah);
-                  const igHandle = this.getIgHandle(s.instagram);
-                  const igLink = this.igUrl(s.instagram);
-                  return `
+                ${(() => {
+                  const visitorCountMap = new Map();
+                  (window.AdmisiStore.getDB().pengunjung_admisi || []).forEach((v) => {
+                    const key = String(v.asal_sekolah || '').trim().toLowerCase();
+                    if (key) visitorCountMap.set(key, (visitorCountMap.get(key) || 0) + 1);
+                  });
+                  const totalPages = Math.max(1, Math.ceil(filtered.length / this.pageSize));
+                  if (this.currentPage > totalPages) this.currentPage = totalPages;
+                  const startIdx = (this.currentPage - 1) * this.pageSize;
+                  const pagedRows = filtered.slice(startIdx, startIdx + this.pageSize);
+                  if (pagedRows.length === 0) return '<tr><td colspan="6" class="py-10 text-center text-slate-400">Belum ada data sekolah mitra.</td></tr>';
+                  return pagedRows.map((s) => {
+                    const waRaw = this.getWaRaw(s);
+                    const wa = this.waUrl(waRaw, s.nama_sekolah);
+                    const igHandle = this.getIgHandle(s.instagram);
+                    const igLink = this.igUrl(s.instagram);
+                    const vCount = visitorCountMap.get(String(s.nama_sekolah || '').trim().toLowerCase()) || 0;
+                    return `
                     <tr class="hover:bg-slate-50/70">
                       <td class="py-3 pr-3">
                         <div class="font-bold text-slate-900">${escapeHtml(s.nama_sekolah)} <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 ml-1">${escapeHtml(s.jenjang)} ${escapeHtml(s.status_sekolah || '')}</span></div>
@@ -763,6 +777,7 @@ window.AdmisiModules.sekolah = {
                       <td class="py-3 pr-3 font-bold text-slate-700">
                         <div>${Number(s.estimasi_siswa) || 0} siswa</div>
                         ${(trackMap.get(s.id)?.total || 0) > 0 ? `<div class="text-[10px] font-bold text-indigo-700 mt-0.5"><i class="fa-solid fa-user-check mr-1"></i>${trackMap.get(s.id).total} pendaftar (2026+)</div>` : ''}
+                        ${vCount > 0 ? `<div class="text-[10px] font-bold text-amber-700 mt-0.5"><i class="fa-solid fa-user-group mr-1"></i>${vCount} prospek admisi</div>` : ''}
                       </td>
                       <td class="py-3 pr-3"><span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${badge(s.status_kunjungan)}">${escapeHtml(s.status_kunjungan)}</span></td>
                       <td class="py-3 text-right whitespace-nowrap">
@@ -771,10 +786,29 @@ window.AdmisiModules.sekolah = {
                       </td>
                     </tr>
                   `;
-                }).join('')}
+                  }).join('');
+                })()}
               </tbody>
             </table>
           </div>
+          ${(() => {
+            const totalPages = Math.max(1, Math.ceil(filtered.length / this.pageSize));
+            return filtered.length > 0 ? `
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
+                <div class="text-slate-500">Menampilkan <strong>${Math.min(filtered.length, (this.currentPage - 1) * this.pageSize + 1)}–${Math.min(filtered.length, this.currentPage * this.pageSize)}</strong> dari <strong>${filtered.length}</strong> sekolah</div>
+                <div class="flex items-center gap-2">
+                  <select onchange="AdmisiModules.sekolah.pageSize=Number(this.value); AdmisiModules.sekolah.currentPage=1; AdmisiModules.sekolah.render();" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs">
+                    <option value="50" ${this.pageSize === 50 ? 'selected' : ''}>50 / hal</option>
+                    <option value="100" ${this.pageSize === 100 ? 'selected' : ''}>100 / hal</option>
+                    <option value="250" ${this.pageSize === 250 ? 'selected' : ''}>250 / hal</option>
+                  </select>
+                  <button type="button" ${this.currentPage <= 1 ? 'disabled' : ''} onclick="AdmisiModules.sekolah.currentPage--; AdmisiModules.sekolah.render();" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-bold cursor-pointer">Prev</button>
+                  <span class="font-bold text-slate-700">${this.currentPage} / ${totalPages}</span>
+                  <button type="button" ${this.currentPage >= totalPages ? 'disabled' : ''} onclick="AdmisiModules.sekolah.currentPage++; AdmisiModules.sekolah.render();" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-bold cursor-pointer">Next</button>
+                </div>
+              </div>
+            ` : '';
+          })()}
         </div>
         </div>
       `;

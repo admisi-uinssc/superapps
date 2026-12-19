@@ -127,8 +127,11 @@ window.AdmisiModules.kunjungan = {
               <div class="flex flex-wrap items-center gap-2">
                 <input type="text" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.kunjungan.searchQuery=this.value;AdmisiModules.kunjungan.render()" placeholder="Cari sekolah / kota / pendamping..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 <select onchange="AdmisiModules.kunjungan.filterStatus=this.value;AdmisiModules.kunjungan.render()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white">
-                  ${['Semua', 'Menunggu', 'Dikonfirmasi', 'Selesai'].map((st) => `<option value="${st}" ${this.filterStatus === st ? 'selected' : ''}>${st === 'Semua' ? 'Semua Status' : st}</option>`).join('')}
+                  ${['Semua', 'Menunggu Konfirmasi', 'Menunggu', 'Dikonfirmasi', 'Selesai'].map((st) => `<option value="${st}" ${this.filterStatus === st ? 'selected' : ''}>${st === 'Semua' ? 'Semua Status' : st}</option>`).join('')}
                 </select>
+                <button type="button" onclick="AdmisiModules.kunjungan.openPortalQR()" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold cursor-pointer">
+                  <i class="fa-solid fa-qrcode mr-1"></i>QR Portal Kunjungan
+                </button>
               </div>
             </div>
 
@@ -351,5 +354,29 @@ window.AdmisiModules.kunjungan = {
       <script>window.onload=()=>window.print();</script>
       </body></html>`);
     w.document.close();
+  },
+
+  openPortalQR() {
+    const portalUrl = `${window.location.origin}/?mode=kunjungan-sekolah`;
+    window.AdmisiApp.openModal(
+      'Link & QR Code Portal Pengajuan Kunjungan Sekolah',
+      `
+      <div class="text-center space-y-4">
+        <p class="text-xs text-slate-600">Bagikan link atau QR Code ini kepada pihak sekolah agar dapat mengajukan jadwal kunjungan (Edu-Visit) secara mandiri tanpa login.</p>
+        <div id="kunjungan-qr-box" class="inline-block p-3 bg-white border border-slate-200 rounded-2xl shadow-xs"></div>
+        <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs">
+          <input type="text" readonly value="${portalUrl}" class="flex-1 bg-transparent text-slate-700 font-mono text-[11px] focus:outline-none" />
+          <button type="button" onclick="navigator.clipboard?.writeText('${portalUrl}');AdmisiApp.toast('Link Portal Kunjungan disalin!','success')" class="px-3 py-1.5 rounded-lg bg-[#00873E] text-white font-bold cursor-pointer">Salin Link</button>
+        </div>
+      </div>
+      `
+    );
+    setTimeout(() => {
+      const box = document.getElementById('kunjungan-qr-box');
+      if (box && typeof window.QRCode !== 'undefined') {
+        box.innerHTML = '';
+        new window.QRCode(box, { text: portalUrl, width: 180, height: 180, colorDark: '#042417', colorLight: '#ffffff' });
+      }
+    }, 60);
   }
 };

@@ -204,8 +204,20 @@ window.AdmisiModules.promosi = {
                     <option value="">-- Non-RKKL / Umum --</option>
                     ${db.kegiatan_rab.map((k) => `<option value="${k.id}">${escapeHtml(k.nama_kegiatan)}</option>`).join('')}
                   </select>
+                </div>` : ''}
+              <div class="grid grid-cols-3 gap-2">
+                <div class="col-span-2">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Pinjam Alat Inventaris (Opsional)</label>
+                  <select name="inventaris_id" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                    <option value="">-- Tidak Pinjam Alat --</option>
+                    ${(db.inventaris_promosi || []).filter((inv) => Math.max(0, Number(inv.stok_total || 0) - Number(inv.keluar || 0)) > 0).map((inv) => `<option value="${inv.id}">${escapeHtml(inv.nama_barang)} (Sisa: ${Math.max(0, Number(inv.stok_total || 0) - Number(inv.keluar || 0))})</option>`).join('')}
+                  </select>
                 </div>
-              ` : ''}
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Qty</label>
+                  <input type="number" name="inventaris_qty" min="1" value="1" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+                </div>
+              </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Persiapan</label>
                 <textarea id="jadwal-catatan" name="catatan" rows="2" placeholder="Kebutuhan brosur, tim presenter, konsumsi..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"></textarea>
@@ -1042,8 +1054,28 @@ window.AdmisiModules.promosi = {
   submitJadwal(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
-    window.AdmisiStore.addJadwalSosialisasi(Object.fromEntries(fd.entries()));
-    window.AdmisiApp.toast('Jadwal sosialisasi & promosi berhasil disimpan.', 'success');
+    const data = Object.fromEntries(fd.entries());
+    const invId = String(data.inventaris_id || '').trim();
+    const invQty = Math.max(1, Number(data.inventaris_qty || 1));
+    if (invId) {
+      const db = window.AdmisiStore.getDB();
+      const inv = (db.inventaris_promosi || []).find((x) => x.id === invId);
+      if (inv) {
+        const tersedia = Math.max(0, Number(inv.stok_total || 0) - Number(inv.keluar || 0));
+        const pinjam = Math.min(invQty, tersedia);
+        if (pinjam > 0) {
+          window.AdmisiStore.updateItem('inventaris_promosi', inv.id, {
+            keluar: Number(inv.keluar || 0) + pinjam,
+            peminjam: data.pic || inv.peminjam || 'Tim Promosi',
+            keperluan: `${data.judul || 'Sosialisasi'} (${data.lokasi || '-'})`,
+            tgl_kembali: data.tanggal || inv.tgl_kembali || ''
+          });
+          data.catatan = `${data.catatan ? data.catatan + ' | ' : ''}Pinjam: ${inv.nama_barang} (${pinjam} ${inv.satuan || 'unit'})`;
+        }
+      }
+    }
+    window.AdmisiStore.addJadwalSosialisasi(data);
+    window.AdmisiApp.toast('Jadwal sosialisasi & peminjaman inventaris berhasil disimpan.', 'success');
     window.AdmisiApp.refreshAll();
   },
 

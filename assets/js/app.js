@@ -309,7 +309,7 @@ window.AdmisiApp = (function () {
     currentRoute = route;
 
     const targetPath = ROUTE_PATHS[route] || '/';
-    if (!isGuestbookMode() && !isSurveyMode() && window.location.pathname !== targetPath) {
+    if (!isGuestbookMode() && !isSurveyMode() && !isKunjunganPortalMode() && window.location.pathname !== targetPath) {
       if (pushHistory) {
         window.history.pushState({ route }, '', targetPath);
       } else {
@@ -396,6 +396,111 @@ window.AdmisiApp = (function () {
 
   function isSurveyMode() {
     return new URLSearchParams(window.location.search).get('mode') === 'survey-layanan';
+  }
+
+  function isKunjunganPortalMode() {
+    return new URLSearchParams(window.location.search).get('mode') === 'kunjungan-sekolah';
+  }
+
+  function renderKunjunganPortalScreen() {
+    const el = document.getElementById('guestbook-screen');
+    if (!el) return;
+    const today = new Date().toISOString().slice(0, 10);
+    el.innerHTML = `
+      <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-emerald-900/15 overflow-hidden">
+        <div class="bg-gradient-to-r from-[#042417] via-[#065232] to-[#8f661c] p-6 text-white text-center">
+          <img src="assets/img/logo-admisi.png" alt="Logo Admisi" class="w-16 h-16 mx-auto rounded-2xl bg-white p-1.5 shadow-md object-contain mb-3" />
+          <h1 class="text-lg font-extrabold tracking-tight">Permohonan Kunjungan Sekolah (Edu-Visit)</h1>
+          <p class="text-xs text-emerald-100 mt-1">Pusat Admisi dan Promosi &bull; UIN Siber Syekh Nurjati Cirebon</p>
+        </div>
+        <form id="kunjungan-portal-form" onsubmit="AdmisiApp.submitKunjunganPortal(event)" class="p-6 space-y-3.5 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nama Sekolah / Madrasah *</label>
+            <input name="nama_sekolah" required placeholder="Contoh: MAN 2 Kota Cirebon" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Kota / Kabupaten *</label>
+              <input name="kota" required placeholder="Contoh: Kota Cirebon" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">PIC / Guru Pendamping *</label>
+              <input name="pic_sekolah" required placeholder="Nama Guru / Kepala Sekolah" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Nomor WhatsApp PIC *</label>
+              <input name="no_wa_pic" required placeholder="0812xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Perkiraan Jumlah Peserta *</label>
+              <input type="number" min="1" name="jumlah_peserta" required value="50" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Rencana Tanggal Kunjungan *</label>
+              <input type="date" name="tanggal" required value="${today}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Jam Kedatangan</label>
+              <input type="time" name="jam" value="09:00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Keperluan / Materi yang Diharapkan</label>
+            <textarea name="keperluan" rows="2" placeholder="Contoh: Sosialisasi PMB, Campus Tour Gedung Siber, & Pengenalan Prodi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600"></textarea>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold text-sm shadow-md transition cursor-pointer">
+            <i class="fa-solid fa-paper-plane mr-1.5"></i>Kirim Permohonan Kunjungan
+          </button>
+        </form>
+        <div id="kunjungan-portal-success" class="hidden p-8 text-center space-y-3">
+          <div class="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl">
+            <i class="fa-solid fa-circle-check"></i>
+          </div>
+          <h2 class="text-base font-extrabold text-slate-900">Permohonan Kunjungan Diterima!</h2>
+          <p class="text-xs text-slate-600">Data pengajuan Anda sudah masuk ke antrean Pusat Admisi dan Promosi UINSSC. Tim kami akan segera menghubungi via WhatsApp untuk konfirmasi jadwal.</p>
+          <button type="button" onclick="AdmisiApp.resetKunjunganPortal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">Ajukan Jadwal Lain</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function submitKunjunganPortal(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    window.AdmisiStore.addItem('kunjungan_sekolah', {
+      nama_sekolah: String(fd.get('nama_sekolah') || '').trim(),
+      kota: String(fd.get('kota') || '').trim(),
+      pic_sekolah: String(fd.get('pic_sekolah') || '').trim(),
+      no_wa_pic: String(fd.get('no_wa_pic') || '').trim(),
+      jumlah_peserta: Number(fd.get('jumlah_peserta') || 0),
+      tanggal: String(fd.get('tanggal') || ''),
+      jam: String(fd.get('jam') || '09:00'),
+      ruangan: 'Menunggu Konfirmasi',
+      duta_pendamping: '-',
+      keperluan: String(fd.get('keperluan') || 'Pengajuan Online via Portal Publik'),
+      status: 'Menunggu Konfirmasi'
+    });
+    window.AdmisiStore.addNotification({
+      title: 'Pengajuan Kunjungan Baru (Portal Publik)',
+      desc: `${fd.get('nama_sekolah')} mengajukan kunjungan tgl ${fd.get('tanggal')}`,
+      target: 'kunjungan',
+      time: 'Baru saja'
+    });
+    document.getElementById('kunjungan-portal-form')?.classList.add('hidden');
+    document.getElementById('kunjungan-portal-success')?.classList.remove('hidden');
+  }
+
+  function resetKunjunganPortal() {
+    const form = document.getElementById('kunjungan-portal-form');
+    if (form) {
+      form.reset();
+      form.classList.remove('hidden');
+    }
+    document.getElementById('kunjungan-portal-success')?.classList.add('hidden');
   }
 
   function renderGuestbookScreen() {
@@ -614,6 +719,18 @@ window.AdmisiApp = (function () {
     const session = window.AdmisiStore.getSession();
     const loginScreen = document.getElementById('login-screen');
     const appShell = document.getElementById('app-shell');
+
+    if (isKunjunganPortalMode()) {
+      if (guestScreen) {
+        guestScreen.classList.remove('hidden');
+        renderKunjunganPortalScreen();
+      }
+      if (surveyScreen) surveyScreen.classList.add('hidden');
+      loginScreen.classList.add('hidden');
+      appShell.classList.add('hidden');
+      appShell.classList.remove('flex');
+      return;
+    }
 
     if (isGuestbookMode()) {
       if (guestScreen) {
@@ -1014,12 +1131,87 @@ window.AdmisiApp = (function () {
     dd.classList.toggle('hidden');
   }
 
+  function getSmartReminders() {
+    const db = window.AdmisiStore.getDB();
+    const today = new Date().toISOString().slice(0, 10);
+    const reminders = [];
+
+    // 1. Inventaris pinjaman jatuh tempo
+    (db.inventaris_promosi || []).forEach((item) => {
+      if (Number(item.keluar || 0) > 0 && item.tgl_kembali && item.tgl_kembali < today) {
+        reminders.push({
+          title: `Inventaris Terlambat Kembali: ${item.nama_barang}`,
+          desc: `${item.keluar} ${item.satuan || 'unit'} dipinjam ${item.peminjam || '-'} (Jatuh tempo ${item.tgl_kembali})`,
+          target: 'inventaris',
+          time: 'Pengingat Otomatis',
+          read: false,
+          isReminder: true
+        });
+      }
+    });
+
+    // 2. Surat Masuk / Proposal belum ada balasan
+    const suratBelum = (db.surat_masuk || []).filter((s) => !s.surat_balasan && s.status !== 'Selesai');
+    if (suratBelum.length > 0) {
+      reminders.push({
+        title: `${suratBelum.length} Surat Masuk Belum Dibalas / Diselesaikan`,
+        desc: `Contoh: ${suratBelum[0].perihal || suratBelum[0].asal_surat || suratBelum[0].no_agenda}`,
+        target: 'persuratan',
+        time: 'Pengingat Otomatis',
+        read: false,
+        isReminder: true
+      });
+    }
+
+    const propBelum = (db.arsip_proposal || []).filter((p) => !p.surat_balasan && p.status !== 'Selesai');
+    if (propBelum.length > 0) {
+      reminders.push({
+        title: `${propBelum.length} Proposal Masuk Menunggu Balasan`,
+        desc: `Contoh: ${propBelum[0].judul || propBelum[0].pengirim || 'Proposal'}`,
+        target: 'persuratan',
+        time: 'Pengingat Otomatis',
+        read: false,
+        isReminder: true
+      });
+    }
+
+    // 3. Kegiatan RKKL dicairkan tanpa LPJ
+    const rabNoLpj = (db.kegiatan_rab || []).filter((k) => (k.status === 'Dicairkan' || k.status === 'Disetujui') && !k.berkas_lpj_nama && !k.berkas_lpj_data);
+    if (rabNoLpj.length > 0) {
+      reminders.push({
+        title: `${rabNoLpj.length} Kegiatan RKKL Belum Upload LPJ`,
+        desc: `Contoh: ${rabNoLpj[0].nama_kegiatan || rabNoLpj[0].kode_akun}`,
+        target: 'keuangan',
+        time: 'Pengingat Otomatis',
+        read: false,
+        isReminder: true
+      });
+    }
+
+    // 4. Kunjungan Sekolah Menunggu Konfirmasi
+    const kunWait = (db.kunjungan_sekolah || []).filter((k) => k.status === 'Menunggu Konfirmasi');
+    if (kunWait.length > 0) {
+      reminders.push({
+        title: `${kunWait.length} Pengajuan Kunjungan Menunggu Konfirmasi`,
+        desc: `${kunWait[0].nama_sekolah} (${kunWait[0].tanggal || '-'})`,
+        target: 'kunjungan',
+        time: 'Pengingat Otomatis',
+        read: false,
+        isReminder: true
+      });
+    }
+
+    return reminders;
+  }
+
   function renderNotifications() {
     const db = window.AdmisiStore.getDB();
     const isSuper = window.AdmisiStore.isSuperAdmin();
-    const visibleNotifs = (db.notifications || []).filter(
-      (n) => isSuper || ADMIN_ALLOWED_ROUTES.includes(n.target)
+    const smartReminders = getSmartReminders().filter((r) => isRouteAllowed(r.target));
+    const storedNotifs = (db.notifications || []).filter(
+      (n) => isSuper || isRouteAllowed(n.target)
     );
+    const visibleNotifs = [...smartReminders, ...storedNotifs];
     const unread = visibleNotifs.filter((n) => !n.read).length;
     const dot = document.getElementById('notif-dot');
     const list = document.getElementById('notif-list');
@@ -1036,12 +1228,12 @@ window.AdmisiApp = (function () {
         return;
       }
       list.innerHTML = visibleNotifs.map((n) => `
-        <div onclick="AdmisiApp.navigate('${n.target}'); AdmisiApp.toggleNotifications();" class="px-4 py-3 hover:bg-slate-50 cursor-pointer flex items-start gap-2.5 ${n.read ? 'opacity-70' : 'bg-indigo-50/30'}">
-          <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${n.read ? 'bg-slate-300' : 'bg-indigo-600'}"></span>
+        <div onclick="AdmisiApp.navigate('${n.target}'); AdmisiApp.toggleNotifications();" class="px-4 py-3 hover:bg-slate-50 cursor-pointer flex items-start gap-2.5 ${n.isReminder ? 'bg-amber-50/50' : (n.read ? 'opacity-70' : 'bg-indigo-50/30')}">
+          <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${n.isReminder ? 'bg-amber-500' : (n.read ? 'bg-slate-300' : 'bg-indigo-600')}"></span>
           <div class="min-w-0">
             <div class="text-xs font-bold text-slate-800">${window.AdmisiUtils.escapeHtml(n.title)}</div>
             <div class="text-[11px] text-slate-500 mt-0.5">${window.AdmisiUtils.escapeHtml(n.desc)}</div>
-            <div class="text-[10px] text-slate-400 mt-1">${window.AdmisiUtils.escapeHtml(n.time)}</div>
+            <div class="text-[10px] ${n.isReminder ? 'text-amber-600 font-semibold' : 'text-slate-400'} mt-1">${window.AdmisiUtils.escapeHtml(n.time)}</div>
           </div>
         </div>
       `).join('');
@@ -1053,6 +1245,124 @@ window.AdmisiApp = (function () {
     renderNotifications();
     toast('Semua notifikasi ditandai sudah dibaca.', 'success');
   }
+
+  function openGlobalSearch() {
+    const modal = document.getElementById('global-search-modal');
+    const input = document.getElementById('global-search-input');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    if (input) {
+      input.value = '';
+      setTimeout(() => input.focus(), 40);
+    }
+    runGlobalSearch('');
+  }
+
+  function closeGlobalSearch() {
+    const modal = document.getElementById('global-search-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  function runGlobalSearch(query = '') {
+    const container = document.getElementById('global-search-results');
+    if (!container) return;
+    const q = String(query || '').trim().toLowerCase();
+    const { escapeHtml } = window.AdmisiUtils;
+    if (!q) {
+      const quickModules = Object.keys(ROUTE_META)
+        .filter((r) => r !== 'launcher' && isRouteAllowed(r))
+        .slice(0, 8);
+      container.innerHTML = `
+        <div class="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Pintasan Modul Cepat</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-2">
+          ${quickModules.map((r) => `
+            <button type="button" onclick="AdmisiApp.closeGlobalSearch(); AdmisiApp.navigate('${r}');" class="px-3 py-2 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/60 text-left text-xs font-bold text-slate-700 cursor-pointer transition">
+              ${escapeHtml(ROUTE_META[r].title)}
+            </button>
+          `).join('')}
+        </div>
+      `;
+      return;
+    }
+
+    const db = window.AdmisiStore.getDB();
+    const results = [];
+    const pushItem = (route, badge, title, subtitle) => {
+      if (!isRouteAllowed(route)) return;
+      if (results.length >= 30) return;
+      results.push({ route, badge, title, subtitle });
+    };
+
+    (db.sekolah_mitra || []).forEach((s) => {
+      if (`${s.nama_sekolah} ${s.kota} ${s.provinsi} ${s.npsn || ''}`.toLowerCase().includes(q)) {
+        pushItem('sekolah', 'Sekolah', s.nama_sekolah, `${s.kota || '-'} • ${s.provinsi || '-'}`);
+      }
+    });
+    (db.surat_masuk || []).forEach((s) => {
+      if (`${s.no_agenda} ${s.no_surat} ${s.asal_surat} ${s.perihal}`.toLowerCase().includes(q)) {
+        pushItem('persuratan', 'Surat Masuk', s.perihal || s.no_surat, `${s.no_agenda || '-'} • ${s.asal_surat || '-'}`);
+      }
+    });
+    (db.surat_keluar || []).forEach((s) => {
+      if (`${s.no_surat} ${s.tujuan} ${s.perihal}`.toLowerCase().includes(q)) {
+        pushItem('persuratan', 'Surat Keluar', s.perihal || s.no_surat, `${s.no_surat || '-'} • ${s.tujuan || '-'}`);
+      }
+    });
+    (db.inventaris_promosi || []).forEach((i) => {
+      if (`${i.nama_barang} ${i.kode_barang || ''} ${i.merk_type || ''} ${i.kategori || ''}`.toLowerCase().includes(q)) {
+        pushItem('inventaris', 'Inventaris', i.nama_barang, `${i.kode_barang || i.kategori || '-'} • Tersedia: ${Math.max(0, Number(i.stok_total || 0) - Number(i.keluar || 0))}`);
+      }
+    });
+    (db.kegiatan_rab || []).forEach((k) => {
+      if (`${k.nama_kegiatan} ${k.kode_akun || ''} ${k.penanggung_jawab || ''}`.toLowerCase().includes(q)) {
+        pushItem('keuangan', 'Keuangan/RKKL', k.nama_kegiatan, `${k.kode_akun || '-'} • ${k.status || '-'}`);
+      }
+    });
+    (db.pengunjung_admisi || []).forEach((p) => {
+      if (`${p.nama_lengkap} ${p.asal_sekolah || ''} ${p.nomor_wa || ''}`.toLowerCase().includes(q)) {
+        pushItem('pengunjung', 'Pengunjung', p.nama_lengkap, `${p.asal_sekolah || '-'} • ${p.nomor_wa || '-'}`);
+      }
+    });
+    (db.duta_kampus || []).forEach((d) => {
+      if (`${d.nama} ${d.nim || ''} ${d.prodi || ''}`.toLowerCase().includes(q)) {
+        pushItem('duta', 'Duta Kampus', d.nama, `${d.nim || '-'} • ${d.prodi || '-'}`);
+      }
+    });
+    (db.kunjungan_sekolah || []).forEach((k) => {
+      if (`${k.nama_sekolah} ${k.kota || ''} ${k.pic_sekolah || ''}`.toLowerCase().includes(q)) {
+        pushItem('kunjungan', 'Kunjungan', k.nama_sekolah, `${k.tanggal || '-'} • ${k.status || '-'}`);
+      }
+    });
+
+    if (results.length === 0) {
+      container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Tidak ditemukan hasil untuk "<strong>${escapeHtml(query)}</strong>".</div>`;
+      return;
+    }
+
+    container.innerHTML = results.map((r) => `
+      <button type="button" onclick="AdmisiApp.closeGlobalSearch(); AdmisiApp.navigate('${r.route}');" class="w-full text-left px-3.5 py-2.5 hover:bg-emerald-50/70 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition">
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(r.title)}</div>
+          <div class="text-[11px] text-slate-500 truncate">${escapeHtml(r.subtitle)}</div>
+        </div>
+        <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold shrink-0">${escapeHtml(r.badge)}</span>
+      </button>
+    `).join('');
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k') {
+      if (window.AdmisiStore.getSession()) {
+        e.preventDefault();
+        openGlobalSearch();
+      }
+    } else if (e.key === 'Escape') {
+      closeGlobalSearch();
+    }
+  });
 
   function openModal(title, htmlBody) {
     document.getElementById('modal-title').textContent = title;
@@ -1375,6 +1685,11 @@ window.AdmisiApp = (function () {
     openInstallModal,
     dismissInstallBanner,
     markPwaInstalled,
-    filterLauncherModules
+    filterLauncherModules,
+    submitKunjunganPortal,
+    resetKunjunganPortal,
+    openGlobalSearch,
+    closeGlobalSearch,
+    runGlobalSearch
   };
 })();
