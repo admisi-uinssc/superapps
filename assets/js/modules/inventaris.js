@@ -622,7 +622,7 @@ window.AdmisiModules.inventaris = {
   getSimakMeta() {
     const u = window.AdmisiStore.getDB().unit_settings || {};
     return {
-      headerSub: 'AKADEMIK/PUSAT LAYANAN TERPADU',
+      headerSub: 'UIN SIBER SYEKH NURJATI CIREBON',
       unitKerja: u.nama_unit || 'Pusat Admisi dan Promosi',
       namaRuangan: 'Ruang Layanan Pusat Admisi dan Promosi',
       kodeRuangan: u.kode_unit || 'ADM-UINSSC',
