@@ -18,6 +18,7 @@ window.AdmisiModules.keuangan = {
   rkklRevisiYear: '2026',
   masterYearFilter: 'Semua',
   rkklCompareYearFilter: 'Semua',
+  dashboardYearFilter: '2027',
 
   setLraDateFilter(field, val) {
     this[field] = val;
@@ -103,19 +104,26 @@ window.AdmisiModules.keuangan = {
 
   renderDashboardTab() {
     const db = window.AdmisiStore.getDB();
-    const fin = window.AdmisiStore.getTotalKeuanganSummary();
+    const yr = this.dashboardYearFilter || '2027';
+    const fin = window.AdmisiStore.getTotalKeuanganSummary(yr);
     const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+    const availYears = Array.from(new Set(['2026', '2027', '2028', ...(db.master_rkkl || []).map((r) => String(r.tahun_anggaran || '2027'))])).sort();
 
-    // Sumber dana breakdown from master_rkkl (2027)
+    // Sumber dana breakdown from master_rkkl filtered by year
     const paguRM = db.master_rkkl
-      .filter((r) => String(r.tahun_anggaran || '2027') === '2027' && (r.sumber_dana || '').toUpperCase() !== 'BLU')
+      .filter((r) => (yr === 'Semua' || String(r.tahun_anggaran || '2027') === yr) && (r.sumber_dana || '').toUpperCase() !== 'BLU')
       .reduce((s, r) => s + (Number(r.pagu_awal) || 0), 0);
     const paguBLU = db.master_rkkl
-      .filter((r) => String(r.tahun_anggaran || '2027') === '2027' && (r.sumber_dana || '').toUpperCase() === 'BLU')
+      .filter((r) => (yr === 'Semua' || String(r.tahun_anggaran || '2027') === yr) && (r.sumber_dana || '').toUpperCase() === 'BLU')
       .reduce((s, r) => s + (Number(r.pagu_awal) || 0), 0);
 
-    // Kegiatan breakdowns
-    const allKeg = db.kegiatan_rab;
+    // Kegiatan breakdowns filtered by year
+    const allKeg = db.kegiatan_rab.filter((k) => {
+      if (yr === 'Semua') return true;
+      const rkkl = db.master_rkkl.find((r) => r.id === k.rkkl_id);
+      const kYear = rkkl ? String(rkkl.tahun_anggaran || '2027') : String((k.tanggal_pelaksanaan || '').slice(0, 4) || '2027');
+      return kYear === yr;
+    });
     const totalKeg = allKeg.length;
     const kegMenunggu = allKeg.filter((k) => k.status_approval === 'Menunggu Persetujuan');
     const kegDisetujui = allKeg.filter((k) => k.status_approval === 'Disetujui');
@@ -157,10 +165,16 @@ window.AdmisiModules.keuangan = {
 
     return `
       <div class="space-y-5">
-        <!-- 1. RINGKASAN ANGGARAN 2027 -->
+        <!-- 1. RINGKASAN ANGGARAN -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div class="bg-gradient-to-r from-sky-50/80 via-indigo-50/50 to-white px-5 py-4 border-b border-slate-100">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-3">Ringkasan Anggaran 2027</div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Ringkasan Anggaran ${yr === 'Semua' ? 'Semua Tahun' : escapeHtml(yr)}</div>
+              <select onchange="AdmisiModules.keuangan.dashboardYearFilter=this.value; AdmisiModules.keuangan.render();" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700">
+                ${availYears.map((y) => `<option value="${escapeHtml(y)}" ${yr === y ? 'selected' : ''}>TA ${escapeHtml(y)}</option>`).join('')}
+                <option value="Semua" ${yr === 'Semua' ? 'selected' : ''}>Semua Tahun</option>
+              </select>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <div class="text-[10px] font-bold uppercase text-slate-400">Total Pagu</div>
@@ -500,7 +514,9 @@ window.AdmisiModules.keuangan = {
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-slate-700 mb-1">Tahun</label>
-                  <input name="tahun_anggaran" type="number" value="2027" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <select name="tahun_anggaran" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    ${['2026', '2027', '2028', '2029', '2030'].map((y) => `<option value="${y}" ${y === '2027' ? 'selected' : ''}>${y}</option>`).join('')}
+                  </select>
                 </div>
               </div>
               <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
@@ -516,9 +532,7 @@ window.AdmisiModules.keuangan = {
             <h3 class="text-sm font-bold text-slate-900">Daftar Pagu &amp; Sisa Anggaran RKKL Real-Time</h3>
             <select onchange="AdmisiModules.keuangan.masterYearFilter=this.value; AdmisiModules.keuangan.render();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50">
               <option value="Semua" ${this.masterYearFilter === 'Semua' ? 'selected' : ''}>Semua Tahun</option>
-              <option value="2026" ${this.masterYearFilter === '2026' ? 'selected' : ''}>TA 2026</option>
-              <option value="2027" ${this.masterYearFilter === '2027' ? 'selected' : ''}>TA 2027</option>
-              <option value="2028" ${this.masterYearFilter === '2028' ? 'selected' : ''}>TA 2028</option>
+              ${Array.from(new Set(['2026', '2027', '2028', '2029', ...(db.master_rkkl || []).map((x) => String(x.tahun_anggaran || '2027'))])).sort().map((y) => `<option value="${escapeHtml(y)}" ${this.masterYearFilter === y ? 'selected' : ''}>TA ${escapeHtml(y)}</option>`).join('')}
             </select>
           </div>
           <div class="overflow-x-auto">
@@ -1491,6 +1505,29 @@ window.AdmisiModules.keuangan = {
     window.AdmisiApp.refreshAll();
   },
 
+  switchRkklDetailYear(kodeAkun, targetYear) {
+    const db = window.AdmisiStore.getDB();
+    const match = (db.master_rkkl || []).find((r) => r.kode_akun === kodeAkun && String(r.tahun_anggaran || '2027') === String(targetYear));
+    if (match) {
+      this.openRkklDetail(match.id);
+      return;
+    }
+    const base = (db.master_rkkl || []).find((r) => r.kode_akun === kodeAkun);
+    if (!confirm(`Akun ${kodeAkun} untuk TA ${targetYear} belum ada di Master RKKL. Buat sekarang?`)) return;
+    const res = window.AdmisiStore.addMasterRkkl({
+      kode_akun: kodeAkun,
+      nama_akun: base ? base.nama_akun : 'Belanja Operasional',
+      program_output: base ? base.program_output : '2132.BGC.001 (KD)',
+      sumber_dana: base ? base.sumber_dana : 'BLU',
+      pagu_awal: 0,
+      tahun_anggaran: Number(targetYear)
+    });
+    if (res && res.data && res.data.id) {
+      window.AdmisiApp.toast(`Pos RKKL ${kodeAkun} TA ${targetYear} dibuat.`, 'success');
+      this.openRkklDetail(res.data.id);
+    }
+  },
+
   openRkklDetail(id) {
     const db = window.AdmisiStore.getDB();
     const rkkl = db.master_rkkl.find((r) => r.id === id);
@@ -1499,6 +1536,8 @@ window.AdmisiModules.keuangan = {
     const canEdit = roleCfg.canManageMasterRKKL;
     const { formatRupiah, escapeHtml } = window.AdmisiUtils;
     const items = rkkl.detail_komponen || [];
+    const siblingYears = (db.master_rkkl || []).filter((r) => r.kode_akun === rkkl.kode_akun);
+    const yearOptions = Array.from(new Set(['2026', '2027', '2028', '2029', ...siblingYears.map((s) => String(s.tahun_anggaran || '2027'))])).sort();
 
     const rowTemplate = (c = { item: '', volume: '', harga_satuan: 0, jumlah: 0 }) => `
       <tr class="rkkl-comp-row border-b border-slate-100">
@@ -1531,9 +1570,17 @@ window.AdmisiModules.keuangan = {
             <div class="font-bold text-indigo-700">${escapeHtml(rkkl.kode_akun)} &mdash; ${escapeHtml(rkkl.nama_akun)}</div>
             <div class="text-slate-500 mt-0.5">${escapeHtml(rkkl.program_output)}</div>
           </div>
-          <div class="text-right shrink-0">
-            <div class="text-[11px] text-slate-400">Total Komponen</div>
-            <div id="rkkl-comp-total" class="text-sm font-extrabold text-emerald-600">${formatRupiah(rkkl.pagu_awal)}</div>
+          <div class="flex items-center gap-3 shrink-0">
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400">Tahun Komponen</label>
+              <select onchange="AdmisiModules.keuangan.switchRkklDetailYear('${escapeHtml(rkkl.kode_akun)}', this.value)" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-800">
+                ${yearOptions.map((y) => `<option value="${escapeHtml(y)}" ${String(rkkl.tahun_anggaran || '2027') === y ? 'selected' : ''}>TA ${escapeHtml(y)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-slate-400">Total Komponen</div>
+              <div id="rkkl-comp-total" class="text-sm font-extrabold text-emerald-600">${formatRupiah(rkkl.pagu_awal)}</div>
+            </div>
           </div>
         </div>
 
