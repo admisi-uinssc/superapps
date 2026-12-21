@@ -2443,10 +2443,10 @@ window.AdmisiModules.keuangan = {
     }
     const state = this.getRpdState();
     const yearFilter = this.rpdFilterYear;
-    const monthFilter = this.rpdFilterMonth === 'Semua' ? 'Mei' : this.rpdFilterMonth;
+    const monthFilter = this.rpdFilterMonth === 'Semua' ? 'Januari' : this.rpdFilterMonth;
     const viewFilter = this.rpdFilterView;
-    const accounts = (state.accounts || []).filter((a) => yearFilter === 'Semua' || String(a.tahun || '2026') === yearFilter);
-    const kegiatan = (state.kegiatan || []).filter((k) => (yearFilter === 'Semua' || String(k.tahun || '2026') === yearFilter) && (this.rpdFilterMonth === 'Semua' || k.bulan === this.rpdFilterMonth));
+    const accounts = (state.accounts || []).filter((a) => yearFilter === 'Semua' || String(a.tahun || '2027') === yearFilter);
+    const kegiatan = (state.kegiatan || []).filter((k) => (yearFilter === 'Semua' || String(k.tahun || '2027') === yearFilter) && (this.rpdFilterMonth === 'Semua' || k.bulan === this.rpdFilterMonth));
 
     const wb = window.XLSX.utils.book_new();
     const totPagu = accounts.reduce((s, a) => s + (Number(a.pagu) || 0), 0);
@@ -2525,10 +2525,10 @@ window.AdmisiModules.keuangan = {
     const { escapeHtml, buildPrintSignatureHtml } = window.AdmisiUtils;
     const fmtNum = (n) => (Number(n) || 0).toLocaleString('id-ID');
     const yearFilter = this.rpdFilterYear;
-    const monthFilter = this.rpdFilterMonth === 'Semua' ? 'Mei' : this.rpdFilterMonth;
+    const monthFilter = this.rpdFilterMonth === 'Semua' ? 'Januari' : this.rpdFilterMonth;
     const viewFilter = this.rpdFilterView;
-    const accounts = (state.accounts || []).filter((a) => yearFilter === 'Semua' || String(a.tahun || '2026') === yearFilter);
-    const kegiatan = (state.kegiatan || []).filter((k) => (yearFilter === 'Semua' || String(k.tahun || '2026') === yearFilter) && (this.rpdFilterMonth === 'Semua' || k.bulan === this.rpdFilterMonth));
+    const accounts = (state.accounts || []).filter((a) => yearFilter === 'Semua' || String(a.tahun || '2027') === yearFilter);
+    const kegiatan = (state.kegiatan || []).filter((k) => (yearFilter === 'Semua' || String(k.tahun || '2027') === yearFilter) && (this.rpdFilterMonth === 'Semua' || k.bulan === this.rpdFilterMonth));
     const sigHtml = typeof buildPrintSignatureHtml === 'function' ? buildPrintSignatureHtml() : '';
 
     const totPagu = accounts.reduce((s, a) => s + (Number(a.pagu) || 0), 0);
@@ -2611,12 +2611,19 @@ window.AdmisiModules.keuangan = {
         th,td{border:1px solid #94a3b8;padding:4px 5px;text-align:left;}
         th{background:#f1f5f9;font-weight:700;text-transform:uppercase;}
         .num{text-align:right;white-space:nowrap;}
+        @media print { .no-print { display:none !important; } }
       </style></head><body>
       ${kopHtml}
       ${bodySections}
       ${sigHtml}
-      <script>window.onload=()=>window.print();</script>
+      <div class="no-print" style="margin-top:16px;text-align:center;">
+        <button onclick="window.print()" style="padding:8px 18px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">Cetak Dokumen</button>
+      </div>
       </body></html>`);
     w.document.close();
+    w.focus();
+    setTimeout(() => {
+      try { w.print(); } catch (_) {}
+    }, 300);
   }
 };
