@@ -2597,13 +2597,7 @@ window.AdmisiModules.keuangan = {
       `;
     }
 
-    const w = window.open('', '_blank', 'width=1100,height=780');
-    if (!w) {
-      window.AdmisiApp.toast('Popup diblokir browser. Izinkan popup untuk mencetak.', 'error');
-      return;
-    }
-    w.document.open();
-    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>RPD &amp; Form Kegiatan TA ${escapeHtml(yearFilter)}</title>
+    const htmlDoc = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>RPD &amp; Form Kegiatan TA ${escapeHtml(yearFilter)}</title>
       <style>
         @page{margin:0; size:landscape;}
         body{font-family:Arial,sans-serif;font-size:10px;color:#0f172a;margin:0;padding:12mm 14mm;}
@@ -2611,19 +2605,25 @@ window.AdmisiModules.keuangan = {
         th,td{border:1px solid #94a3b8;padding:4px 5px;text-align:left;}
         th{background:#f1f5f9;font-weight:700;text-transform:uppercase;}
         .num{text-align:right;white-space:nowrap;}
-        @media print { .no-print { display:none !important; } }
       </style></head><body>
       ${kopHtml}
       ${bodySections}
       ${sigHtml}
-      <div class="no-print" style="margin-top:16px;text-align:center;">
-        <button onclick="window.print()" style="padding:8px 18px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">Cetak Dokumen</button>
-      </div>
-      </body></html>`);
-    w.document.close();
-    w.focus();
+      </body></html>`;
+
+    const oldFrame = document.getElementById('rpd-print-frame');
+    if (oldFrame) oldFrame.remove();
+    const iframe = document.createElement('iframe');
+    iframe.id = 'rpd-print-frame';
+    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+    document.body.appendChild(iframe);
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(htmlDoc);
+    doc.close();
     setTimeout(() => {
-      try { w.print(); } catch (_) {}
-    }, 300);
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    }, 250);
   }
 };
