@@ -106,12 +106,12 @@ window.AdmisiModules.keuangan = {
     const fin = window.AdmisiStore.getTotalKeuanganSummary();
     const { formatRupiah, escapeHtml } = window.AdmisiUtils;
 
-    // Sumber dana breakdown from master_rkkl
+    // Sumber dana breakdown from master_rkkl (2027)
     const paguRM = db.master_rkkl
-      .filter((r) => (r.sumber_dana || '').toUpperCase() !== 'BLU')
+      .filter((r) => String(r.tahun_anggaran || '2027') === '2027' && (r.sumber_dana || '').toUpperCase() !== 'BLU')
       .reduce((s, r) => s + (Number(r.pagu_awal) || 0), 0);
     const paguBLU = db.master_rkkl
-      .filter((r) => (r.sumber_dana || '').toUpperCase() === 'BLU')
+      .filter((r) => String(r.tahun_anggaran || '2027') === '2027' && (r.sumber_dana || '').toUpperCase() === 'BLU')
       .reduce((s, r) => s + (Number(r.pagu_awal) || 0), 0);
 
     // Kegiatan breakdowns
@@ -456,6 +456,9 @@ window.AdmisiModules.keuangan = {
   },
 
   renderMasterTab() {
+    if (typeof window.AdmisiStore.ensureRkkl2026Master === 'function') {
+      window.AdmisiStore.ensureRkkl2026Master();
+    }
     const db = window.AdmisiStore.getDB();
     const roleCfg = window.AdmisiStore.getRoleConfig();
     const { formatRupiah, escapeHtml } = window.AdmisiUtils;

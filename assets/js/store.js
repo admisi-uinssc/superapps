@@ -992,13 +992,14 @@ window.AdmisiStore = (function () {
     };
   }
 
-  function getTotalKeuanganSummary() {
+  function getTotalKeuanganSummary(tahun = '2027') {
     let totalPagu = 0;
     let totalKomitmen = 0;
     let totalRealisasi = 0;
     let totalSisa = 0;
 
-    db.master_rkkl.forEach((r) => {
+    (db.master_rkkl || []).forEach((r) => {
+      if (tahun !== 'Semua' && String(r.tahun_anggaran || '2027') !== String(tahun)) return;
       const m = getRkklMetrics(r.id);
       totalPagu += m.paguAwal;
       totalKomitmen += m.komitmenRab;
@@ -1008,6 +1009,94 @@ window.AdmisiStore = (function () {
 
     const serapanPct = totalPagu > 0 ? Math.round((totalRealisasi / totalPagu) * 100) : 0;
     return { totalPagu, totalKomitmen, totalRealisasi, totalSisa, serapanPct };
+  }
+
+  function ensureRkkl2026Master() {
+    if (!Array.isArray(db.master_rkkl)) db.master_rkkl = [];
+    const has2026 = db.master_rkkl.some((r) => String(r.tahun_anggaran) === '2026');
+    if (has2026) return false;
+    const prog = '2132.BGC.001 (KD) — Operasional Rutin Perkantoran & Layanan Pusat Admisi dan Promosi';
+    const items2026 = [
+      {
+        id: 'rkkl-2026-525112',
+        kode_akun: '525112',
+        nama_akun: 'Belanja Barang',
+        program_output: prog,
+        sumber_dana: 'BLU',
+        pagu_awal: 95114000,
+        tahun_anggaran: 2026,
+        detail_komponen: [
+          { item: 'Banner Sosialisasi MABA', volume: '', harga_satuan: 250000, jumlah: 1000000 },
+          { item: 'Brosur Sosialisasi MABA', volume: '', harga_satuan: 2500, jumlah: 12500000 },
+          { item: 'Leafleat Sosialisasi MABA', volume: '', harga_satuan: 6000, jumlah: 3000000 },
+          { item: 'Spanduk Sosialisasi MABA', volume: '', harga_satuan: 300000, jumlah: 15000000 },
+          { item: 'Konsumsi Pelatihan/ Bimtek', volume: '600,00 KTK', harga_satuan: 45000, jumlah: 27000000 },
+          { item: 'ATK dan Bahan Cetakan Baner/ Brosur/ leafleat/ Spanduk keg. Sosialisasi MABA', volume: '1,00 THN', harga_satuan: 29650000, jumlah: 29650000 },
+          { item: 'ATK/ Perlengkapan/ Brosur Sosialisasi MABA', volume: '', harga_satuan: 3482000, jumlah: 6964000 }
+        ]
+      },
+      {
+        id: 'rkkl-2026-525113',
+        kode_akun: '525113',
+        nama_akun: 'Belanja Jasa',
+        program_output: prog,
+        sumber_dana: 'BLU',
+        pagu_awal: 55600000,
+        tahun_anggaran: 2026,
+        detail_komponen: [
+          { item: 'Honorarium Narasumber Pelatihan/ Bimtek', volume: '', harga_satuan: 32400000, jumlah: 32400000 },
+          { item: 'Honorarium Narasumber Pelatihan/ Bimtek', volume: '18,00 OJ', harga_satuan: 900000, jumlah: 16200000 },
+          { item: 'Biaya Jasa Pembuatan Vidio dan Konten Sosialisasi MABA', volume: '2,00 PKT', harga_satuan: 3500000, jumlah: 7000000 }
+        ]
+      },
+      {
+        id: 'rkkl-2026-525115',
+        kode_akun: '525115',
+        nama_akun: 'Belanja Perjalanan',
+        program_output: prog,
+        sumber_dana: 'BLU',
+        pagu_awal: 91200000,
+        tahun_anggaran: 2026,
+        detail_komponen: [
+          { item: 'Transportasi', volume: '24,00 THN', harga_satuan: 750000, jumlah: 18000000 },
+          { item: 'Penginapan 2 ORG x 2 HR x 12 KEG', volume: '48,00 THN', harga_satuan: 730000, jumlah: 35040000 },
+          { item: 'Uang Harian', volume: '72,00 THN', harga_satuan: 530000, jumlah: 38160000 }
+        ]
+      },
+      {
+        id: 'rkkl-2026-525119',
+        kode_akun: '525119',
+        nama_akun: 'Belanja Penyediaan Barang dan Jasa BLU Lainnya',
+        program_output: prog,
+        sumber_dana: 'BLU',
+        pagu_awal: 84750000,
+        tahun_anggaran: 2026,
+        detail_komponen: [
+          { item: 'Biaya Iklan dan langganan pada Media Elektronik dan Media Sosial', volume: '3,00 BLN', harga_satuan: 7500000, jumlah: 22500000 },
+          { item: 'Biaya Pelatihan dan Diklat Peningkatan Kompetensi SDM', volume: '', harga_satuan: 47250000, jumlah: 47250000 },
+          { item: 'Biaya Pelatihan dan Diklat Peningkatan Kompetensi SDM', volume: '3,00 OK', harga_satuan: 5000000, jumlah: 15000000 }
+        ]
+      },
+      {
+        id: 'rkkl-2026-525171',
+        kode_akun: '525171',
+        nama_akun: 'Belanja Imbalan Kerja untuk Pegawai BLU - Nonremunerasi BLU',
+        program_output: prog,
+        sumber_dana: 'BLU',
+        pagu_awal: 73336000,
+        tahun_anggaran: 2026,
+        detail_komponen: [
+          { item: 'Ketua', volume: '12,00 OB', harga_satuan: 1480000, jumlah: 17760000 },
+          { item: 'Sekretaris', volume: '12,00 OB', harga_satuan: 750000, jumlah: 9000000 },
+          { item: 'Uang Lembur ASN Gol. III', volume: '864,00 OH', harga_satuan: 30000, jumlah: 25920000 },
+          { item: 'Uang Makan ASN Gol. III', volume: '288,00 OH', harga_satuan: 37000, jumlah: 10656000 },
+          { item: 'Honorarium Penulis Artikel Website', volume: '100,00 OH', harga_satuan: 100000, jumlah: 10000000 }
+        ]
+      }
+    ];
+    db.master_rkkl.push(...items2026);
+    save();
+    return true;
   }
 
   function addMasterRkkl(payload) {
@@ -2174,6 +2263,7 @@ window.AdmisiStore = (function () {
     markAllNotificationsRead,
     getRkklMetrics,
     getTotalKeuanganSummary,
+    ensureRkkl2026Master,
     getRpdData,
     saveRpdData,
     getRkklRevisiData,
