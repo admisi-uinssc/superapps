@@ -2994,11 +2994,17 @@ window.AdmisiModules.keuangan = {
             </button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="AdmisiModules.keuangan.exportRkklRevisiExcel()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-              <i class="fa-solid fa-file-excel mr-1"></i>Ekspor Excel (.xlsx)
+            <button type="button" onclick="AdmisiModules.keuangan.exportRkklRevisiExcel('revisi_only')" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-excel mr-1"></i>Ekspor Revisi Saja (.xlsx)
             </button>
-            <button type="button" onclick="AdmisiModules.keuangan.printRkklRevisiReport()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
-              <i class="fa-solid fa-print mr-1"></i>Cetak KOP Resmi
+            <button type="button" onclick="AdmisiModules.keuangan.printRkklRevisiReport('revisi_only')" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-print mr-1"></i>Cetak Revisi Saja
+            </button>
+            <button type="button" onclick="AdmisiModules.keuangan.exportRkklRevisiExcel('perbandingan')" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-excel mr-1"></i>Ekspor Perbandingan (.xlsx)
+            </button>
+            <button type="button" onclick="AdmisiModules.keuangan.printRkklRevisiReport('perbandingan')" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-print mr-1"></i>Cetak Perbandingan
             </button>
           </div>
         </div>
@@ -3226,7 +3232,7 @@ window.AdmisiModules.keuangan = {
     }
   },
 
-  exportRkklRevisiExcel() {
+  exportRkklRevisiExcel(mode = 'perbandingan') {
     if (typeof window.XLSX === 'undefined') {
       window.AdmisiApp.toast('Library Excel belum termuat.', 'error');
       return;
@@ -3234,6 +3240,36 @@ window.AdmisiModules.keuangan = {
     const state = this.getRkklRevisiState();
     const cur = state.years[this.rkklRevisiYear];
     const wb = window.XLSX.utils.book_new();
+
+    if (mode === 'revisi_only') {
+      const totRevisi = this.calcRkklGroupTotal(cur.revisi);
+      const rows = [
+        ['RKKL REVISI — PUSAT ADMISI DAN PROMOSI'],
+        ['UNIVERSITAS ISLAM NEGERI SIBER SYEKH NURJATI CIREBON'],
+        [`TAHUN ANGGARAN ${cur.tahun}`],
+        [cur.program],
+        [cur.kegiatan],
+        [cur.kro],
+        [cur.ro],
+        [cur.komponen, '', '', '', totRevisi, 'BLU'],
+        [],
+        ['KODE / AKUN', 'URAIAN', 'VOLUME', 'HARGA SATUAN', 'JUMLAH', 'SUMBER DANA']
+      ];
+      (cur.revisi || []).forEach((g) => {
+        const tot = (g.items || []).reduce((s, i) => s + (Number(i.jumlah) || 0), 0);
+        rows.push([g.akun, g.nama_akun, '', '', tot, g.sumber_dana || 'BLU']);
+        (g.items || []).forEach((it) => {
+          rows.push(['', `- ${it.uraian}`, it.vol || '', Number(it.harga) || 0, Number(it.jumlah) || 0, '']);
+        });
+      });
+      rows.push(['', 'TOTAL RKKL REVISI', '', '', totRevisi, '']);
+      const ws = window.XLSX.utils.aoa_to_sheet(rows);
+      window.XLSX.utils.book_append_sheet(wb, ws, `RKKL Revisi ${cur.tahun}`);
+      window.XLSX.writeFile(wb, `RKKL_Revisi_TA_${cur.tahun}.xlsx`);
+      window.AdmisiApp.toast(`File Excel RKKL Revisi TA ${cur.tahun} berhasil diunduh.`, 'success');
+      return;
+    }
+
     const rows1 = [
       ['PERBANDINGAN RKKL AWAL (SEMULA) VS REVISI (MENJADI)'],
       [`TAHUN ANGGARAN ${cur.tahun} — PUSAT ADMISI DAN PROMOSI`],
@@ -3271,12 +3307,13 @@ window.AdmisiModules.keuangan = {
     window.AdmisiApp.toast('File Excel RKKL Awal vs Revisi berhasil diunduh.', 'success');
   },
 
-  printRkklRevisiReport() {
+  printRkklRevisiReport(mode = 'perbandingan') {
     const state = this.getRkklRevisiState();
     const cur = state.years[this.rkklRevisiYear];
     const { escapeHtml } = window.AdmisiUtils;
     const fmtNum = (n) => (Number(n) || 0).toLocaleString('id-ID');
     const sigHtml = typeof window.AdmisiUtils.buildPrintSignatureHtml === 'function' ? window.AdmisiUtils.buildPrintSignatureHtml() : '';
+    const isRevisiOnly = mode === 'revisi_only';
 
     const buildRows = (groups) => (groups || []).map((g) => {
       const tot = (g.items || []).reduce((s, it) => s + (Number(it.jumlah) || 0), 0);
@@ -3294,10 +3331,20 @@ window.AdmisiModules.keuangan = {
         <div style="font-size:15px;font-weight:800;">UNIVERSITAS ISLAM NEGERI SIBER SYEKH NURJATI CIREBON</div>
         <div style="font-size:11px;font-weight:700;">PUSAT ADMISI DAN PROMOSI</div>
       </div>
-      <h3 style="text-align:center;margin:6px 0 10px;">PERBANDINGAN RKKL AWAL VS REVISI — TAHUN ANGGARAN ${escapeHtml(cur.tahun)}</h3>
+      <h3 style="text-align:center;margin:6px 0 4px;">${isRevisiOnly ? 'RENCANA KERJA DAN ANGGARAN (RKKL REVISI)' : 'PERBANDINGAN RKKL AWAL VS REVISI'} — TAHUN ANGGARAN ${escapeHtml(cur.tahun)}</h3>
+      <div style="font-size:9px;color:#334155;margin-bottom:8px;">
+        <div><strong>${escapeHtml(cur.program)}</strong></div>
+        <div>${escapeHtml(cur.kegiatan)} &bull; ${escapeHtml(cur.ro)}</div>
+        <div><strong>${escapeHtml(cur.komponen)}</strong></div>
+      </div>
     `;
 
-    const tablesHtml = `
+    const tablesHtml = isRevisiOnly ? `
+      <div>
+        <div style="font-weight:bold;margin-bottom:4px;">RKKL REVISI (MENJADI) — Total Pagu: Rp ${fmtNum(this.calcRkklGroupTotal(cur.revisi))}</div>
+        <table><thead><tr><th>Akun</th><th>Uraian</th><th>Vol</th><th class="num">Harga</th><th class="num">Jumlah</th><th>SD</th></tr></thead><tbody>${buildRows(cur.revisi)}</tbody></table>
+      </div>
+    ` : `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
         <div>
           <div style="font-weight:bold;margin-bottom:4px;">RKKL AWAL (PERENCANAAN) — Total: Rp ${fmtNum(this.calcRkklGroupTotal(cur.awal))}</div>
