@@ -12,6 +12,9 @@ window.AdmisiModules.keuangan = {
   },
   lraDateFrom: '',
   lraDateTo: '',
+  rpdFilterView: 'Semua', // 'Semua' | 'Tahunan' | 'Bulanan' | 'Kegiatan'
+  rpdFilterYear: '2026',
+  rpdFilterMonth: 'Mei',
 
   setLraDateFilter(field, val) {
     this[field] = val;
@@ -37,7 +40,8 @@ window.AdmisiModules.keuangan = {
       { id: 'dashboard', label: 'Dashboard RKKL', icon: 'fa-gauge-high' },
       { id: 'master', label: 'Master RKKL & Pagu', icon: 'fa-layer-group' },
       { id: 'rab', label: 'Pengajuan Kegiatan & RAB', icon: 'fa-file-invoice-dollar' },
-      { id: 'lra', label: 'Laporan Realisasi (LRA)', icon: 'fa-chart-line' }
+      { id: 'lra', label: 'Laporan Realisasi (LRA)', icon: 'fa-chart-line' },
+      { id: 'rpd', label: 'RPD & Kegiatan', icon: 'fa-calendar-check' }
     ];
 
     const html = `
@@ -78,6 +82,7 @@ window.AdmisiModules.keuangan = {
           ${this.activeTab === 'master' ? this.renderMasterTab() : ''}
           ${this.activeTab === 'rab' ? this.renderRabTab() : ''}
           ${this.activeTab === 'lra' ? this.renderLraTab() : ''}
+          ${this.activeTab === 'rpd' ? this.renderRpdTab() : ''}
         </div>
       </div>
     `;
@@ -1753,5 +1758,808 @@ window.AdmisiModules.keuangan = {
       w.focus();
       setTimeout(() => w.print(), 300);
     }
+  },
+
+  RPD_MONTHS: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
+
+  getDefaultRpdData() {
+    return {
+      accounts: [
+        {
+          id: 'rpd_acc_525112',
+          tahun: '2026',
+          kode: 'KD',
+          akun: '525112',
+          uraian: 'Belanja Barang',
+          pagu: 95114000,
+          blokir: 1548000,
+          realisasi_sd: 6250000,
+          months: { Januari: 0, Februari: 6250000, Maret: 0, April: 7275000, Mei: 0, Juni: 5250000, Juli: 6000000, Agustus: 9250000, September: 3000000, Oktober: 4500000, November: 8122500, Desember: 5327000 }
+        },
+        {
+          id: 'rpd_acc_525113',
+          tahun: '2026',
+          kode: 'KD',
+          akun: '525113',
+          uraian: 'Belanja Jasa',
+          pagu: 55600000,
+          blokir: 0,
+          realisasi_sd: 0,
+          months: { Januari: 0, Februari: 0, Maret: 0, April: 0, Mei: 0, Juni: 0, Juli: 3500000, Agustus: 5400000, September: 3500000, Oktober: 10800000, November: 0, Desember: 0 }
+        },
+        {
+          id: 'rpd_acc_525115',
+          tahun: '2026',
+          kode: 'KD',
+          akun: '525115',
+          uraian: 'Belanja Perjalanan',
+          pagu: 91200000,
+          blokir: 7600000,
+          realisasi_sd: 52866160,
+          months: { Januari: 0, Februari: 8957500, Maret: 12820688, April: 0, Mei: 9632836, Juni: 14140000, Juli: 0, Agustus: 5118000, September: 0, Oktober: 8350000, November: 9940000, Desember: 0 }
+        },
+        {
+          id: 'rpd_acc_525119',
+          tahun: '2026',
+          kode: 'KD',
+          akun: '525119',
+          uraian: 'Belanja Penyediaan Barang dan Jasa BLU Lainnya',
+          pagu: 84750000,
+          blokir: 0,
+          realisasi_sd: 3485000,
+          months: { Januari: 0, Februari: 3485000, Maret: 0, April: 0, Mei: 0, Juni: 0, Juli: 7500000, Agustus: 7500000, September: 15000000, Oktober: 0, November: 0, Desember: 0 }
+        },
+        {
+          id: 'rpd_acc_525171',
+          tahun: '2026',
+          kode: 'KD',
+          akun: '525171',
+          uraian: 'Belanja Imbalan Kerja untuk Pegawai BLU - Nonremunerasi BLU',
+          pagu: 73336000,
+          blokir: 20852000,
+          realisasi_sd: 0,
+          months: { Januari: 0, Februari: 0, Maret: 0, April: 0, Mei: 8920000, Juni: 4112000, Juli: 4112000, Agustus: 4112000, September: 4112000, Oktober: 4112000, November: 4112000, Desember: 6442000 }
+        }
+      ],
+      kegiatan: [
+        { id: 'rpd_keg_1', tahun: '2026', bulan: 'Mei', akun: '525115', uraian: 'Perjalanan Dinas dalam Negeri', pagu: 4952836, tanggal: '27-28 April 2026', pic: 'Ketua Admisi', tempat: 'Purwokerto', ket: '', applied_pagu: 0 },
+        { id: 'rpd_keg_2', tahun: '2026', bulan: 'Mei', akun: '525115', uraian: 'Perjalanan Dinas dalam Negeri', pagu: 3090000, tanggal: '11-13 Mei 2026', pic: 'Ketua Admisi', tempat: 'The Grand Platinum Jakarta Pusat', ket: '', applied_pagu: 0 },
+        { id: 'rpd_keg_3', tahun: '2026', bulan: 'Mei', akun: '525112', uraian: 'Belanja Barang', pagu: 4005000, tanggal: '21 Mei 2026', pic: 'Sekretaris Admisi', tempat: 'UIN Siber Syekh Nurjati Cirebon', ket: '', applied_pagu: 0 },
+        { id: 'rpd_keg_4', tahun: '2026', bulan: 'Mei', akun: '525119', uraian: 'Belanja Imbalan Kerja untuk Pegawai BLU - Nonremunerasi BLU', pagu: 8920000, tanggal: 'Januari-April 2026', pic: 'Ketua Admisi', tempat: 'UIN Siber Syekh Nurjati Cirebon', ket: '', applied_pagu: 0 }
+      ]
+    };
+  },
+
+  getRpdState() {
+    let data = window.AdmisiStore.getRpdData();
+    if (!data || !Array.isArray(data.accounts)) {
+      data = this.getDefaultRpdData();
+      window.AdmisiStore.saveRpdData(data);
+    }
+    return data;
+  },
+
+  saveRpdState(data) {
+    window.AdmisiStore.saveRpdData(data);
+  },
+
+  getRpdAccountMetrics(acc) {
+    const months = acc.months || {};
+    const jumlahTahunan = this.RPD_MONTHS.reduce((s, m) => s + (Number(months[m]) || 0), 0);
+    const pagu = Number(acc.pagu) || 0;
+    const blokir = Number(acc.blokir) || 0;
+    const sisaTahunan = pagu - blokir - jumlahTahunan;
+    const pct = pagu > 0 ? Math.round((jumlahTahunan / pagu) * 1000) / 10 : 0;
+    const realisasiSd = Number(acc.realisasi_sd) || 0;
+    const rpdBulan = Number(months[this.rpdFilterMonth]) || 0;
+    const sisaBulanan = pagu - blokir - realisasiSd;
+    return { jumlahTahunan, pagu, blokir, sisaTahunan, pct, realisasiSd, rpdBulan, sisaBulanan };
+  },
+
+  renderRpdTab() {
+    const state = this.getRpdState();
+    const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+    const fmtNum = (n) => (Number(n) || 0).toLocaleString('id-ID');
+    const yearFilter = this.rpdFilterYear;
+    const monthFilter = this.rpdFilterMonth;
+    const viewFilter = this.rpdFilterView;
+
+    const accounts = (state.accounts || []).filter((a) => yearFilter === 'Semua' || String(a.tahun || '2026') === yearFilter);
+    const kegiatan = (state.kegiatan || []).filter((k) => {
+      const matchYear = yearFilter === 'Semua' || String(k.tahun || '2026') === yearFilter;
+      const matchMonth = monthFilter === 'Semua' || k.bulan === monthFilter;
+      return matchYear && matchMonth;
+    });
+
+    // Totals
+    const totPagu = accounts.reduce((s, a) => s + (Number(a.pagu) || 0), 0);
+    const totBlokir = accounts.reduce((s, a) => s + (Number(a.blokir) || 0), 0);
+    const totMonths = {};
+    this.RPD_MONTHS.forEach((m) => {
+      totMonths[m] = accounts.reduce((s, a) => s + (Number((a.months || {})[m]) || 0), 0);
+    });
+    const totJumlah = accounts.reduce((s, a) => s + this.getRpdAccountMetrics(a).jumlahTahunan, 0);
+    const totSisaTahunan = accounts.reduce((s, a) => s + this.getRpdAccountMetrics(a).sisaTahunan, 0);
+    const totRealSd = accounts.reduce((s, a) => s + (Number(a.realisasi_sd) || 0), 0);
+    const totRpdBulan = monthFilter === 'Semua'
+      ? totJumlah
+      : accounts.reduce((s, a) => s + (Number((a.months || {})[monthFilter]) || 0), 0);
+    const totSisaBulanan = accounts.reduce((s, a) => s + this.getRpdAccountMetrics(a).sisaBulanan, 0);
+    const totKegPagu = kegiatan.reduce((s, k) => s + (Number(k.pagu) || 0), 0);
+
+    const showTahunan = viewFilter === 'Semua' || viewFilter === 'Tahunan';
+    const showBulanan = viewFilter === 'Semua' || viewFilter === 'Bulanan';
+    const showKegiatan = viewFilter === 'Semua' || viewFilter === 'Kegiatan';
+
+    return `
+      <div class="space-y-5">
+        <!-- Toolbar Filter & Aksi -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <select onchange="AdmisiModules.keuangan.rpdFilterView=this.value; AdmisiModules.keuangan.render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50">
+              <option value="Semua" ${viewFilter === 'Semua' ? 'selected' : ''}>Tampilkan: Semuanya (3 Sheet)</option>
+              <option value="Tahunan" ${viewFilter === 'Tahunan' ? 'selected' : ''}>Form RPD Tahunan</option>
+              <option value="Bulanan" ${viewFilter === 'Bulanan' ? 'selected' : ''}>Form RPD Bulanan</option>
+              <option value="Kegiatan" ${viewFilter === 'Kegiatan' ? 'selected' : ''}>Form Kegiatan</option>
+            </select>
+            <select onchange="AdmisiModules.keuangan.rpdFilterYear=this.value; AdmisiModules.keuangan.render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+              <option value="2026" ${yearFilter === '2026' ? 'selected' : ''}>TA 2026</option>
+              <option value="2027" ${yearFilter === '2027' ? 'selected' : ''}>TA 2027</option>
+              <option value="Semua" ${yearFilter === 'Semua' ? 'selected' : ''}>Semua Tahun</option>
+            </select>
+            <select onchange="AdmisiModules.keuangan.rpdFilterMonth=this.value; AdmisiModules.keuangan.render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+              <option value="Semua" ${monthFilter === 'Semua' ? 'selected' : ''}>Semua Bulan</option>
+              ${this.RPD_MONTHS.map((m) => `<option value="${m}" ${monthFilter === m ? 'selected' : ''}>Bulan ${m}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="AdmisiModules.keuangan.openRpdAccountModal()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-plus mr-1"></i>Akun RPD
+            </button>
+            <button type="button" onclick="AdmisiModules.keuangan.openRpdKegiatanModal()" class="px-3 py-2 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-calendar-plus mr-1"></i>Input Kegiatan
+            </button>
+            <button type="button" onclick="AdmisiModules.keuangan.exportRpdExcel()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-excel mr-1"></i>Ekspor Excel (3 Sheet)
+            </button>
+            <button type="button" onclick="AdmisiModules.keuangan.printRpdReport()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-print mr-1"></i>Cetak KOP Resmi
+            </button>
+          </div>
+        </div>
+
+        <!-- Ringkasan Pagu RPD -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Total Pagu RPD</div>
+            <div class="text-lg font-extrabold text-slate-900 mt-1">${formatRupiah(totPagu)}</div>
+            <div class="text-[11px] text-amber-600 mt-0.5">Blokir: ${formatRupiah(totBlokir)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">RPD Tahunan (Jan–Des)</div>
+            <div class="text-lg font-extrabold text-indigo-700 mt-1">${formatRupiah(totJumlah)}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Sisa Pagu: ${formatRupiah(totSisaTahunan)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">RPD Bulan ${escapeHtml(monthFilter)}</div>
+            <div class="text-lg font-extrabold text-emerald-700 mt-1">${formatRupiah(totRpdBulan)}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Realisasi s.d. ini: ${formatRupiah(totRealSd)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Total Pagu Kegiatan</div>
+            <div class="text-lg font-extrabold text-slate-900 mt-1">${formatRupiah(totKegPagu)}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${kegiatan.length} kegiatan (${escapeHtml(monthFilter)})</div>
+          </div>
+        </div>
+
+        ${showTahunan ? `
+        <!-- Sheet 1: Form RPD Tahunan -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">1. Form RPD Tahunan (Rencana Penarikan Dana &amp; Kas Bulanan)</h3>
+              <p class="text-xs text-slate-500">Tahun Anggaran ${escapeHtml(yearFilter)} &bull; Otomatis mengurangi sisa pagu saat ada input/edit RPD atau Kegiatan.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[11px]">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-200 font-bold text-slate-700 uppercase">
+                  <th class="p-2">Kode</th>
+                  <th class="p-2">Akun</th>
+                  <th class="p-2 min-w-[180px]">Uraian</th>
+                  <th class="p-2 text-right">Pagu</th>
+                  <th class="p-2 text-right">Blokir</th>
+                  ${this.RPD_MONTHS.map((m) => `<th class="p-2 text-right">${m.slice(0, 3)}</th>`).join('')}
+                  <th class="p-2 text-right">Jumlah</th>
+                  <th class="p-2 text-right">Sisa</th>
+                  <th class="p-2 text-right">%</th>
+                  <th class="p-2 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr class="bg-amber-50/90 font-extrabold text-slate-900">
+                  <td class="p-2"></td>
+                  <td class="p-2"></td>
+                  <td class="p-2">PUSAT ADMISI DAN PROMOSI</td>
+                  <td class="p-2 text-right">${fmtNum(totPagu)}</td>
+                  <td class="p-2 text-right">${fmtNum(totBlokir)}</td>
+                  ${this.RPD_MONTHS.map((m) => `<td class="p-2 text-right">${fmtNum(totMonths[m])}</td>`).join('')}
+                  <td class="p-2 text-right">${fmtNum(totJumlah)}</td>
+                  <td class="p-2 text-right">${fmtNum(totSisaTahunan)}</td>
+                  <td class="p-2 text-right">${totPagu > 0 ? Math.round((totJumlah / totPagu) * 1000) / 10 : 0}%</td>
+                  <td class="p-2"></td>
+                </tr>
+                ${accounts.length === 0 ? '<tr><td colspan="21" class="py-8 text-center text-slate-400">Belum ada data akun RPD pada tahun ini.</td></tr>' : accounts.map((a) => {
+                  const m = this.getRpdAccountMetrics(a);
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="p-2 font-mono">${escapeHtml(a.kode || 'KD')}</td>
+                      <td class="p-2 font-mono font-bold text-indigo-700">${escapeHtml(a.akun)}</td>
+                      <td class="p-2 font-semibold text-slate-800">${escapeHtml(a.uraian)}</td>
+                      <td class="p-2 text-right font-semibold">${fmtNum(m.pagu)}</td>
+                      <td class="p-2 text-right text-amber-700">${fmtNum(m.blokir)}</td>
+                      ${this.RPD_MONTHS.map((mon) => `<td class="p-2 text-right">${(Number((a.months || {})[mon]) || 0) > 0 ? fmtNum(a.months[mon]) : '-'}</td>`).join('')}
+                      <td class="p-2 text-right font-bold text-indigo-700">${fmtNum(m.jumlahTahunan)}</td>
+                      <td class="p-2 text-right font-bold ${m.sisaTahunan < 0 ? 'text-rose-600' : 'text-emerald-700'}">${fmtNum(m.sisaTahunan)}</td>
+                      <td class="p-2 text-right">${m.pct}%</td>
+                      <td class="p-2 text-right whitespace-nowrap">
+                        <button type="button" onclick="AdmisiModules.keuangan.openRpdAccountModal('${a.id}')" class="px-1.5 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button type="button" onclick="AdmisiModules.keuangan.deleteRpdAccount('${a.id}')" class="px-1.5 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>` : ''}
+
+        ${showBulanan ? `
+        <!-- Sheet 2: Form RPD Bulanan -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">2. Form RPD Bulanan (Periode: ${escapeHtml(monthFilter)} ${escapeHtml(yearFilter)})</h3>
+            <p class="text-xs text-slate-500">Kode Kegiatan: <span class="font-mono">25 . 423532 . 4 . DK . 2132 . BGC . 1 . 62 . KD</span></p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase">
+                  <th class="p-2">Kode</th>
+                  <th class="p-2">Akun</th>
+                  <th class="p-2">Uraian</th>
+                  <th class="p-2 text-right">Pagu</th>
+                  <th class="p-2 text-right">Blokir</th>
+                  <th class="p-2 text-right">Realisasi s.d. Saat Ini</th>
+                  <th class="p-2 text-right">RPD Bulan ${escapeHtml(monthFilter)}</th>
+                  <th class="p-2 text-right">Sisa</th>
+                  <th class="p-2 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr class="bg-amber-50/90 font-extrabold text-slate-900">
+                  <td class="p-2 font-mono text-[10px]">25.423532.4.DK.2132.BGC.1.62.KD</td>
+                  <td class="p-2"></td>
+                  <td class="p-2">PUSAT ADMISI DAN PROMOSI</td>
+                  <td class="p-2 text-right">${fmtNum(totPagu)}</td>
+                  <td class="p-2 text-right">${fmtNum(totBlokir)}</td>
+                  <td class="p-2 text-right">${fmtNum(totRealSd)}</td>
+                  <td class="p-2 text-right text-indigo-700">${fmtNum(totRpdBulan)}</td>
+                  <td class="p-2 text-right text-emerald-700">${fmtNum(totSisaBulanan)}</td>
+                  <td class="p-2"></td>
+                </tr>
+                ${accounts.map((a) => {
+                  const m = this.getRpdAccountMetrics(a);
+                  const rpdBln = monthFilter === 'Semua' ? m.jumlahTahunan : (Number((a.months || {})[monthFilter]) || 0);
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="p-2 font-mono text-[10px]">25.423532.4.DK.2132.BGC.1.62.${escapeHtml(a.kode || 'KD')}</td>
+                      <td class="p-2 font-mono font-bold text-indigo-700">${escapeHtml(a.akun)}</td>
+                      <td class="p-2 font-semibold text-slate-800">${escapeHtml(a.uraian)}</td>
+                      <td class="p-2 text-right">${fmtNum(m.pagu)}</td>
+                      <td class="p-2 text-right">${fmtNum(m.blokir)}</td>
+                      <td class="p-2 text-right">${fmtNum(m.realisasiSd)}</td>
+                      <td class="p-2 text-right font-bold text-indigo-700">${rpdBln > 0 ? fmtNum(rpdBln) : '-'}</td>
+                      <td class="p-2 text-right font-bold ${m.sisaBulanan < 0 ? 'text-rose-600' : 'text-emerald-700'}">${fmtNum(m.sisaBulanan)}</td>
+                      <td class="p-2 text-right whitespace-nowrap">
+                        <button type="button" onclick="AdmisiModules.keuangan.openRpdAccountModal('${a.id}')" class="px-1.5 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button type="button" onclick="AdmisiModules.keuangan.deleteRpdAccount('${a.id}')" class="px-1.5 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>` : ''}
+
+        ${showKegiatan ? `
+        <!-- Sheet 3: Form Kegiatan -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">3. Form Kegiatan (Jadwal Program Kegiatan — ${escapeHtml(monthFilter)} ${escapeHtml(yearFilter)})</h3>
+              <p class="text-xs text-slate-500">Setiap input kegiatan yang ditautkan ke Akun &amp; Bulan otomatis memperbarui RPD dan mengurangi Sisa Pagu.</p>
+            </div>
+            <button type="button" onclick="AdmisiModules.keuangan.openRpdKegiatanModal()" class="px-3 py-1.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-plus mr-1"></i>Tambah Kegiatan
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase">
+                  <th class="p-2 w-10">No</th>
+                  <th class="p-2">Uraian Kegiatan</th>
+                  <th class="p-2">Akun / Bulan</th>
+                  <th class="p-2 text-right">Pagu</th>
+                  <th class="p-2">Tanggal Pelaksanaan</th>
+                  <th class="p-2">PIC</th>
+                  <th class="p-2">Tempat</th>
+                  <th class="p-2">Ket</th>
+                  <th class="p-2 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr class="bg-amber-50/90 font-extrabold text-slate-900">
+                  <td class="p-2"></td>
+                  <td class="p-2" colspan="2">PUSAT ADMISI DAN PROMOSI</td>
+                  <td class="p-2 text-right">${fmtNum(totKegPagu)}</td>
+                  <td class="p-2" colspan="5"></td>
+                </tr>
+                ${kegiatan.length === 0 ? '<tr><td colspan="9" class="py-8 text-center text-slate-400">Belum ada jadwal kegiatan pada periode ini.</td></tr>' : kegiatan.map((k, idx) => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-2 font-bold">${idx + 1}</td>
+                    <td class="p-2 font-semibold text-slate-800">${escapeHtml(k.uraian)}</td>
+                    <td class="p-2 text-[11px]"><span class="font-mono font-bold text-indigo-700">${escapeHtml(k.akun || '-')}</span> &bull; ${escapeHtml(k.bulan || '-')}</td>
+                    <td class="p-2 text-right font-bold text-slate-900">${fmtNum(k.pagu)}</td>
+                    <td class="p-2">${escapeHtml(k.tanggal || '-')}</td>
+                    <td class="p-2">${escapeHtml(k.pic || '-')}</td>
+                    <td class="p-2">${escapeHtml(k.tempat || '-')}</td>
+                    <td class="p-2 text-slate-500">${escapeHtml(k.ket || '-')}</td>
+                    <td class="p-2 text-right whitespace-nowrap">
+                      <button type="button" onclick="AdmisiModules.keuangan.openRpdKegiatanModal('${k.id}')" class="px-1.5 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                      <button type="button" onclick="AdmisiModules.keuangan.deleteRpdKegiatan('${k.id}')" class="px-1.5 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>` : ''}
+      </div>
+    `;
+  },
+
+  openRpdAccountModal(id = null) {
+    const state = this.getRpdState();
+    const acc = id ? (state.accounts || []).find((a) => a.id === id) : null;
+    const { escapeHtml } = window.AdmisiUtils;
+    const months = acc?.months || {};
+    window.AdmisiApp.openModal(
+      acc ? `Edit Akun RPD: ${acc.akun}` : 'Tambah Akun RPD Baru',
+      `
+      <form onsubmit="AdmisiModules.keuangan.submitRpdAccount(event, '${id || ''}')" class="space-y-3 text-xs">
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tahun *</label>
+            <input name="tahun" required value="${escapeHtml(acc?.tahun || (this.rpdFilterYear === 'Semua' ? '2026' : this.rpdFilterYear))}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Kode *</label>
+            <input name="kode" required value="${escapeHtml(acc?.kode || 'KD')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Akun *</label>
+            <input name="akun" required value="${escapeHtml(acc?.akun || '')}" placeholder="525112" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Uraian Akun *</label>
+          <input name="uraian" required value="${escapeHtml(acc?.uraian || '')}" placeholder="Contoh: Belanja Barang" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Pagu (Rp) *</label>
+            <input type="number" name="pagu" required value="${Number(acc?.pagu || 0)}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Blokir (Rp)</label>
+            <input type="number" name="blokir" value="${Number(acc?.blokir || 0)}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Realisasi s.d. Ini</label>
+            <input type="number" name="realisasi_sd" value="${Number(acc?.realisasi_sd || 0)}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="pt-2 border-t border-slate-100">
+          <div class="font-bold text-slate-700 mb-2">Rincian RPD Bulanan (Januari – Desember)</div>
+          <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
+            ${this.RPD_MONTHS.map((m) => `
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">${m}</label>
+                <input type="number" name="m_${m}" value="${Number(months[m] || 0)}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+          <i class="fa-solid fa-floppy-disk mr-1"></i>Simpan Akun RPD
+        </button>
+      </form>
+      `
+    );
+  },
+
+  submitRpdAccount(e, id) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const state = this.getRpdState();
+    const months = {};
+    this.RPD_MONTHS.forEach((m) => {
+      months[m] = Number(fd.get(`m_${m}`) || 0);
+    });
+    const payload = {
+      id: id || `rpd_acc_${Date.now()}`,
+      tahun: String(fd.get('tahun') || '2026').trim(),
+      kode: String(fd.get('kode') || 'KD').trim(),
+      akun: String(fd.get('akun') || '').trim(),
+      uraian: String(fd.get('uraian') || '').trim(),
+      pagu: Number(fd.get('pagu') || 0),
+      blokir: Number(fd.get('blokir') || 0),
+      realisasi_sd: Number(fd.get('realisasi_sd') || 0),
+      months
+    };
+    if (id) {
+      const idx = state.accounts.findIndex((a) => a.id === id);
+      if (idx >= 0) state.accounts[idx] = payload;
+    } else {
+      state.accounts.push(payload);
+    }
+    this.saveRpdState(state);
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Data Akun RPD berhasil disimpan.', 'success');
+    this.render();
+  },
+
+  deleteRpdAccount(id) {
+    if (!confirm('Hapus akun RPD ini?')) return;
+    const state = this.getRpdState();
+    state.accounts = (state.accounts || []).filter((a) => a.id !== id);
+    this.saveRpdState(state);
+    window.AdmisiApp.toast('Akun RPD dihapus.', 'info');
+    this.render();
+  },
+
+  openRpdKegiatanModal(id = null) {
+    const state = this.getRpdState();
+    const keg = id ? (state.kegiatan || []).find((k) => k.id === id) : null;
+    const { escapeHtml } = window.AdmisiUtils;
+    const activeYear = keg?.tahun || (this.rpdFilterYear === 'Semua' ? '2026' : this.rpdFilterYear);
+    const activeMonth = keg?.bulan || (this.rpdFilterMonth === 'Semua' ? 'Mei' : this.rpdFilterMonth);
+    const accounts = (state.accounts || []).filter((a) => String(a.tahun || '2026') === String(activeYear));
+
+    window.AdmisiApp.openModal(
+      keg ? 'Edit Kegiatan RPD' : 'Tambah Kegiatan RPD (Otomatis Mengurangi Pagu)',
+      `
+      <form onsubmit="AdmisiModules.keuangan.submitRpdKegiatan(event, '${id || ''}')" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tahun Anggaran *</label>
+            <input name="tahun" required value="${escapeHtml(activeYear)}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Bulan RPD *</label>
+            <select name="bulan" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+              ${this.RPD_MONTHS.map((m) => `<option value="${m}" ${activeMonth === m ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Akun Anggaran (Otomatis Kurangi Pagu) *</label>
+          <select name="akun" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+            ${(accounts.length ? accounts : state.accounts).map((a) => `<option value="${escapeHtml(a.akun)}" ${keg?.akun === a.akun ? 'selected' : ''}>${escapeHtml(a.akun)} - ${escapeHtml(a.uraian)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Uraian Kegiatan *</label>
+          <input name="uraian" required value="${escapeHtml(keg?.uraian || '')}" placeholder="Contoh: Perjalanan Dinas dalam Negeri" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Pagu / Biaya Kegiatan (Rp) *</label>
+            <input type="number" min="0" name="pagu" required value="${Number(keg?.pagu || 0)}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tanggal Pelaksanaan *</label>
+            <input name="tanggal" required value="${escapeHtml(keg?.tanggal || '')}" placeholder="Contoh: 21 Mei 2026" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">PIC *</label>
+            <input name="pic" required value="${escapeHtml(keg?.pic || 'Ketua Admisi')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tempat</label>
+            <input name="tempat" value="${escapeHtml(keg?.tempat || 'UIN Siber Syekh Nurjati Cirebon')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Keterangan</label>
+          <input name="ket" value="${escapeHtml(keg?.ket || '')}" placeholder="Catatan tambahan (opsional)" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">
+          <i class="fa-solid fa-floppy-disk mr-1"></i>Simpan &amp; Kurangi Pagu Otomatis
+        </button>
+      </form>
+      `
+    );
+  },
+
+  applyRpdDeduction(state, akun, bulan, tahun, delta) {
+    if (!delta) return;
+    const acc = (state.accounts || []).find((a) => a.akun === akun && String(a.tahun || '2026') === String(tahun || '2026'))
+      || (state.accounts || []).find((a) => a.akun === akun);
+    if (!acc) return;
+    if (!acc.months) acc.months = {};
+    acc.months[bulan] = Math.max(0, (Number(acc.months[bulan]) || 0) + delta);
+    acc.realisasi_sd = Math.max(0, (Number(acc.realisasi_sd) || 0) + delta);
+  },
+
+  submitRpdKegiatan(e, id) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const state = this.getRpdState();
+    const newPagu = Number(fd.get('pagu') || 0);
+    const newAkun = String(fd.get('akun') || '').trim();
+    const newBulan = String(fd.get('bulan') || 'Mei').trim();
+    const newTahun = String(fd.get('tahun') || '2026').trim();
+
+    if (id) {
+      const idx = (state.kegiatan || []).findIndex((k) => k.id === id);
+      if (idx >= 0) {
+        const old = state.kegiatan[idx];
+        const prevApplied = old.applied_pagu !== undefined ? Number(old.applied_pagu) : Number(old.pagu || 0);
+        if (prevApplied) {
+          this.applyRpdDeduction(state, old.akun, old.bulan, old.tahun, -prevApplied);
+        }
+        this.applyRpdDeduction(state, newAkun, newBulan, newTahun, newPagu);
+        state.kegiatan[idx] = {
+          id,
+          tahun: newTahun,
+          bulan: newBulan,
+          akun: newAkun,
+          uraian: String(fd.get('uraian') || '').trim(),
+          pagu: newPagu,
+          tanggal: String(fd.get('tanggal') || '').trim(),
+          pic: String(fd.get('pic') || '').trim(),
+          tempat: String(fd.get('tempat') || '').trim(),
+          ket: String(fd.get('ket') || '').trim(),
+          applied_pagu: newPagu
+        };
+      }
+    } else {
+      this.applyRpdDeduction(state, newAkun, newBulan, newTahun, newPagu);
+      state.kegiatan.push({
+        id: `rpd_keg_${Date.now()}`,
+        tahun: newTahun,
+        bulan: newBulan,
+        akun: newAkun,
+        uraian: String(fd.get('uraian') || '').trim(),
+        pagu: newPagu,
+        tanggal: String(fd.get('tanggal') || '').trim(),
+        pic: String(fd.get('pic') || '').trim(),
+        tempat: String(fd.get('tempat') || '').trim(),
+        ket: String(fd.get('ket') || '').trim(),
+        applied_pagu: newPagu
+      });
+    }
+
+    this.saveRpdState(state);
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Kegiatan disimpan & sisa pagu RPD otomatis diperbarui.', 'success');
+    this.render();
+  },
+
+  deleteRpdKegiatan(id) {
+    if (!confirm('Hapus kegiatan ini? Pagu yang terpotong akan dikembalikan otomatis.')) return;
+    const state = this.getRpdState();
+    const old = (state.kegiatan || []).find((k) => k.id === id);
+    if (old) {
+      const prevApplied = old.applied_pagu !== undefined ? Number(old.applied_pagu) : Number(old.pagu || 0);
+      if (prevApplied) {
+        this.applyRpdDeduction(state, old.akun, old.bulan, old.tahun, -prevApplied);
+      }
+    }
+    state.kegiatan = (state.kegiatan || []).filter((k) => k.id !== id);
+    this.saveRpdState(state);
+    window.AdmisiApp.toast('Kegiatan dihapus & sisa pagu dikembalikan.', 'info');
+    this.render();
+  },
+
+  exportRpdExcel() {
+    if (typeof window.XLSX === 'undefined') {
+      window.AdmisiApp.toast('Library Excel belum termuat.', 'error');
+      return;
+    }
+    const state = this.getRpdState();
+    const yearFilter = this.rpdFilterYear;
+    const monthFilter = this.rpdFilterMonth === 'Semua' ? 'Mei' : this.rpdFilterMonth;
+    const viewFilter = this.rpdFilterView;
+    const accounts = (state.accounts || []).filter((a) => yearFilter === 'Semua' || String(a.tahun || '2026') === yearFilter);
+    const kegiatan = (state.kegiatan || []).filter((k) => (yearFilter === 'Semua' || String(k.tahun || '2026') === yearFilter) && (this.rpdFilterMonth === 'Semua' || k.bulan === this.rpdFilterMonth));
+
+    const wb = window.XLSX.utils.book_new();
+    const totPagu = accounts.reduce((s, a) => s + (Number(a.pagu) || 0), 0);
+    const totBlokir = accounts.reduce((s, a) => s + (Number(a.blokir) || 0), 0);
+    const totJumlah = accounts.reduce((s, a) => s + this.getRpdAccountMetrics(a).jumlahTahunan, 0);
+    const totSisaTahunan = accounts.reduce((s, a) => s + this.getRpdAccountMetrics(a).sisaTahunan, 0);
+
+    if (viewFilter === 'Semua' || viewFilter === 'Tahunan') {
+      const rows1 = [
+        ['RENCANA PENARIKAN DANA DAN KAS BULANAN'],
+        ['UNIVERSITAS ISLAM NEGERI SIBER SYEKH NURJATI CIREBON'],
+        [`TAHUN ANGGARAN ${yearFilter}`],
+        [],
+        ['KODE', 'AKUN', 'URAIAN', 'PAGU', 'BLOKIR', ...this.RPD_MONTHS.map((m) => m.toUpperCase()), 'JUMLAH', 'SISA', '%'],
+        ['', '', 'PUSAT ADMISI DAN PROMOSI', totPagu, totBlokir, ...this.RPD_MONTHS.map((m) => accounts.reduce((s, a) => s + (Number((a.months || {})[m]) || 0), 0)), totJumlah, totSisaTahunan, totPagu > 0 ? Math.round((totJumlah / totPagu) * 1000) / 10 : 0],
+        ['KD', '', 'KEGIATAN OPERASIONAL RUTIN PERKANTORAN DAN LAYANAN PADA PUSAT ADMISI DAN PROMOSI UIN SIBER SYEKH NURJATI CIREBON', totPagu, totBlokir, ...this.RPD_MONTHS.map((m) => accounts.reduce((s, a) => s + (Number((a.months || {})[m]) || 0), 0)), totJumlah, totSisaTahunan, '']
+      ];
+      accounts.forEach((a) => {
+        const m = this.getRpdAccountMetrics(a);
+        rows1.push([a.kode || 'KD', a.akun, a.uraian, m.pagu, m.blokir, ...this.RPD_MONTHS.map((mon) => Number((a.months || {})[mon]) || 0), m.jumlahTahunan, m.sisaTahunan, `${m.pct}%`]);
+      });
+      const ws1 = window.XLSX.utils.aoa_to_sheet(rows1);
+      window.XLSX.utils.book_append_sheet(wb, ws1, 'Form RPD Tahunan');
+    }
+
+    if (viewFilter === 'Semua' || viewFilter === 'Bulanan') {
+      const totRealSd = accounts.reduce((s, a) => s + (Number(a.realisasi_sd) || 0), 0);
+      const totRpdBln = accounts.reduce((s, a) => s + (Number((a.months || {})[monthFilter]) || 0), 0);
+      const totSisaBln = accounts.reduce((s, a) => s + this.getRpdAccountMetrics(a).sisaBulanan, 0);
+      const rows2 = [
+        ['RENCANA PENARIKAN DANA DAN KAS BULANAN'],
+        ['UNIVERSITAS ISLAM NEGERI SIBER SYEKH NURJATI CIREBON'],
+        [`TAHUN ANGGARAN ${yearFilter}`],
+        [],
+        ['Lembaga', ': PUSAT ADMISI DAN PROMOSI'],
+        ['Periode', `: ${monthFilter} ${yearFilter}`],
+        ['KODE', 'AKUN', 'URAIAN', 'PAGU', 'BLOKIR', 'REALISASI SD SAAT INI', `RPD BULAN ${monthFilter.toUpperCase()}`, 'SISA'],
+        ['', '', 'PUSAT ADMISI DAN PROMOSI', totPagu, totBlokir, totRealSd, totRpdBln, totSisaBln],
+        ['25.423532.4.DK.2132.BGC.1.62.KD', '', 'KEGIATAN OPERASIONAL RUTIN PERKANTORAN DAN LAYANAN PADA PUSAT ADMISI DAN PROMOSI UIN SIBER SYEKH NURJATI CIREBON', totPagu, totBlokir, totRealSd, totRpdBln, totSisaBln]
+      ];
+      accounts.forEach((a) => {
+        const m = this.getRpdAccountMetrics(a);
+        rows2.push([`25.423532.4.DK.2132.BGC.1.62.${a.kode || 'KD'}`, a.akun, a.uraian, m.pagu, m.blokir, m.realisasiSd, Number((a.months || {})[monthFilter]) || 0, m.sisaBulanan]);
+      });
+      rows2.push([], ['', '', '', '', '', `Cirebon, ${monthFilter} ${yearFilter}`], ['', '', '', '', '', 'Kepala Pusat Admisi dan Promosi'], [], ['', '', '', '', '', 'Basiran, MA'], ['', '', '', '', '', 'NIP. 197109192002121001']);
+      const ws2 = window.XLSX.utils.aoa_to_sheet(rows2);
+      window.XLSX.utils.book_append_sheet(wb, ws2, 'Form RPD bulanan');
+    }
+
+    if (viewFilter === 'Semua' || viewFilter === 'Kegiatan') {
+      const totKeg = kegiatan.reduce((s, k) => s + (Number(k.pagu) || 0), 0);
+      const rows3 = [
+        ['JADWAL PROGRAM KEGIATAN'],
+        ['UNIVERSITAS ISLAM NEGERI SIBER SYEKH NURJATI CIREBON'],
+        [`TAHUN ANGGARAN ${yearFilter}`],
+        [],
+        ['Lembaga', ': PUSAT ADMISI DAN PROMOSI'],
+        ['Periode', `: ${this.rpdFilterMonth === 'Semua' ? 'Semua Bulan' : this.rpdFilterMonth} ${yearFilter}`],
+        ['NO', 'URAIAN KEGIATAN', 'PAGU', 'TANGGAL PELAKSANAAN', 'PIC', 'TEMPAT', 'KET'],
+        ['', 'PUSAT ADMISI DAN PROMOSI', totKeg, '', '', '', '']
+      ];
+      kegiatan.forEach((k, idx) => {
+        rows3.push([idx + 1, k.uraian, Number(k.pagu) || 0, k.tanggal || '', k.pic || '', k.tempat || '', k.ket || '']);
+      });
+      rows3.push([], ['', '', '', '', `Cirebon, ${monthFilter} ${yearFilter}`], ['', '', '', '', 'Kepala Pusat Admisi dan Promosi'], [], ['', '', '', '', 'Basiran, MA'], ['', '', '', '', 'NIP. 197109192002121001']);
+      const ws3 = window.XLSX.utils.aoa_to_sheet(rows3);
+      window.XLSX.utils.book_append_sheet(wb, ws3, 'Form Kegiatan');
+    }
+
+    window.XLSX.writeFile(wb, `Lampiran_RPD_dan_Kegiatan_TA_${yearFilter}_${viewFilter}.xlsx`);
+    window.AdmisiApp.toast('File Excel RPD & Kegiatan berhasil diunduh.', 'success');
+  },
+
+  printRpdReport() {
+    const state = this.getRpdState();
+    const { escapeHtml, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const fmtNum = (n) => (Number(n) || 0).toLocaleString('id-ID');
+    const yearFilter = this.rpdFilterYear;
+    const monthFilter = this.rpdFilterMonth === 'Semua' ? 'Mei' : this.rpdFilterMonth;
+    const viewFilter = this.rpdFilterView;
+    const accounts = (state.accounts || []).filter((a) => yearFilter === 'Semua' || String(a.tahun || '2026') === yearFilter);
+    const kegiatan = (state.kegiatan || []).filter((k) => (yearFilter === 'Semua' || String(k.tahun || '2026') === yearFilter) && (this.rpdFilterMonth === 'Semua' || k.bulan === this.rpdFilterMonth));
+    const sigHtml = typeof buildPrintSignatureHtml === 'function' ? buildPrintSignatureHtml() : '';
+
+    const totPagu = accounts.reduce((s, a) => s + (Number(a.pagu) || 0), 0);
+    const totBlokir = accounts.reduce((s, a) => s + (Number(a.blokir) || 0), 0);
+    const totJumlah = accounts.reduce((s, a) => s + this.getRpdAccountMetrics(a).jumlahTahunan, 0);
+    const totSisaTahunan = accounts.reduce((s, a) => s + this.getRpdAccountMetrics(a).sisaTahunan, 0);
+    const totRealSd = accounts.reduce((s, a) => s + (Number(a.realisasi_sd) || 0), 0);
+    const totRpdBln = accounts.reduce((s, a) => s + (Number((a.months || {})[monthFilter]) || 0), 0);
+    const totSisaBln = accounts.reduce((s, a) => s + this.getRpdAccountMetrics(a).sisaBulanan, 0);
+    const totKeg = kegiatan.reduce((s, k) => s + (Number(k.pagu) || 0), 0);
+
+    const kopHtml = `
+      <div style="text-align:center;border-bottom:3px double #0f172a;padding-bottom:8px;margin-bottom:14px;">
+        <div style="font-size:12px;font-weight:700;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+        <div style="font-size:15px;font-weight:800;">UNIVERSITAS ISLAM NEGERI SIBER SYEKH NURJATI CIREBON</div>
+        <div style="font-size:11px;font-weight:700;">PUSAT ADMISI DAN PROMOSI</div>
+      </div>
+    `;
+
+    let bodySections = '';
+    if (viewFilter === 'Semua' || viewFilter === 'Tahunan') {
+      bodySections += `
+        <h3 style="text-align:center;margin:8px 0 2px;">RENCANA PENARIKAN DANA DAN KAS BULANAN (TAHUNAN)</h3>
+        <div style="text-align:center;font-size:11px;margin-bottom:10px;">TAHUN ANGGARAN ${escapeHtml(yearFilter)}</div>
+        <table>
+          <thead><tr><th>Kode</th><th>Akun</th><th>Uraian</th><th class="num">Pagu</th><th class="num">Blokir</th>${this.RPD_MONTHS.map((m) => `<th class="num">${m.slice(0, 3)}</th>`).join('')}<th class="num">Jumlah</th><th class="num">Sisa</th><th class="num">%</th></tr></thead>
+          <tbody>
+            <tr style="background:#fef08a;font-weight:bold;"><td></td><td></td><td>PUSAT ADMISI DAN PROMOSI</td><td class="num">${fmtNum(totPagu)}</td><td class="num">${fmtNum(totBlokir)}</td>${this.RPD_MONTHS.map((m) => `<td class="num">${fmtNum(accounts.reduce((s, a) => s + (Number((a.months || {})[m]) || 0), 0))}</td>`).join('')}<td class="num">${fmtNum(totJumlah)}</td><td class="num">${fmtNum(totSisaTahunan)}</td><td class="num">${totPagu > 0 ? Math.round((totJumlah / totPagu) * 1000) / 10 : 0}%</td></tr>
+            ${accounts.map((a) => {
+              const m = this.getRpdAccountMetrics(a);
+              return `<tr><td>${escapeHtml(a.kode || 'KD')}</td><td>${escapeHtml(a.akun)}</td><td>${escapeHtml(a.uraian)}</td><td class="num">${fmtNum(m.pagu)}</td><td class="num">${fmtNum(m.blokir)}</td>${this.RPD_MONTHS.map((mon) => `<td class="num">${(Number((a.months || {})[mon]) || 0) > 0 ? fmtNum(a.months[mon]) : '-'}</td>`).join('')}<td class="num">${fmtNum(m.jumlahTahunan)}</td><td class="num">${fmtNum(m.sisaTahunan)}</td><td class="num">${m.pct}%</td></tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    if (viewFilter === 'Semua' || viewFilter === 'Bulanan') {
+      bodySections += `
+        <h3 style="text-align:center;margin:16px 0 2px;">RENCANA PENARIKAN DANA DAN KAS BULANAN</h3>
+        <div style="text-align:center;font-size:11px;margin-bottom:8px;">Lembaga: PUSAT ADMISI DAN PROMOSI &bull; Periode: ${escapeHtml(monthFilter)} ${escapeHtml(yearFilter)}</div>
+        <table>
+          <thead><tr><th>Kode</th><th>Akun</th><th>Uraian</th><th class="num">Pagu</th><th class="num">Blokir</th><th class="num">Realisasi s.d. Saat Ini</th><th class="num">RPD Bulan ${escapeHtml(monthFilter)}</th><th class="num">Sisa</th></tr></thead>
+          <tbody>
+            <tr style="background:#fde68a;font-weight:bold;"><td>25.423532.4.DK.2132.BGC.1.62.KD</td><td></td><td>PUSAT ADMISI DAN PROMOSI</td><td class="num">${fmtNum(totPagu)}</td><td class="num">${fmtNum(totBlokir)}</td><td class="num">${fmtNum(totRealSd)}</td><td class="num">${fmtNum(totRpdBln)}</td><td class="num">${fmtNum(totSisaBln)}</td></tr>
+            ${accounts.map((a) => {
+              const m = this.getRpdAccountMetrics(a);
+              return `<tr><td>25.423532.4.DK.2132.BGC.1.62.${escapeHtml(a.kode || 'KD')}</td><td>${escapeHtml(a.akun)}</td><td>${escapeHtml(a.uraian)}</td><td class="num">${fmtNum(m.pagu)}</td><td class="num">${fmtNum(m.blokir)}</td><td class="num">${fmtNum(m.realisasiSd)}</td><td class="num">${(Number((a.months || {})[monthFilter]) || 0) > 0 ? fmtNum(a.months[monthFilter]) : '-'}</td><td class="num">${fmtNum(m.sisaBulanan)}</td></tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    if (viewFilter === 'Semua' || viewFilter === 'Kegiatan') {
+      bodySections += `
+        <h3 style="text-align:center;margin:16px 0 2px;">JADWAL PROGRAM KEGIATAN</h3>
+        <div style="text-align:center;font-size:11px;margin-bottom:8px;">Lembaga: PUSAT ADMISI DAN PROMOSI &bull; Periode: ${escapeHtml(this.rpdFilterMonth)} ${escapeHtml(yearFilter)}</div>
+        <table>
+          <thead><tr><th style="width:30px;">No</th><th>Uraian Kegiatan</th><th class="num">Pagu</th><th>Tanggal Pelaksanaan</th><th>PIC</th><th>Tempat</th><th>Ket</th></tr></thead>
+          <tbody>
+            <tr style="background:#fde68a;font-weight:bold;"><td></td><td>PUSAT ADMISI DAN PROMOSI</td><td class="num">${fmtNum(totKeg)}</td><td colspan="4"></td></tr>
+            ${kegiatan.map((k, idx) => `<tr><td>${idx + 1}</td><td>${escapeHtml(k.uraian)}</td><td class="num">${fmtNum(k.pagu)}</td><td>${escapeHtml(k.tanggal || '-')}</td><td>${escapeHtml(k.pic || '-')}</td><td>${escapeHtml(k.tempat || '-')}</td><td>${escapeHtml(k.ket || '')}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    const w = window.open('', '_blank', 'width=1100,height=780');
+    if (!w) {
+      window.AdmisiApp.toast('Popup diblokir browser. Izinkan popup untuk mencetak.', 'error');
+      return;
+    }
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>RPD &amp; Form Kegiatan TA ${escapeHtml(yearFilter)}</title>
+      <style>
+        @page{margin:0; size:landscape;}
+        body{font-family:Arial,sans-serif;font-size:10px;color:#0f172a;margin:0;padding:12mm 14mm;}
+        table{width:100%;border-collapse:collapse;margin-bottom:12px;}
+        th,td{border:1px solid #94a3b8;padding:4px 5px;text-align:left;}
+        th{background:#f1f5f9;font-weight:700;text-transform:uppercase;}
+        .num{text-align:right;white-space:nowrap;}
+      </style></head><body>
+      ${kopHtml}
+      ${bodySections}
+      ${sigHtml}
+      <script>window.onload=()=>window.print();</script>
+      </body></html>`);
+    w.document.close();
   }
 };
