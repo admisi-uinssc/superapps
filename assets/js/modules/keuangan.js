@@ -1860,6 +1860,9 @@ window.AdmisiModules.keuangan = {
             </select>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="AdmisiModules.keuangan.syncRpdFromMasterRkkl()" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer" title="Tarik semua akun &amp; pagu dari Master RKKL">
+              <i class="fa-solid fa-arrows-rotate mr-1"></i>Ambil dari Master RKKL
+            </button>
             <button type="button" onclick="AdmisiModules.keuangan.openRpdAccountModal()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-plus mr-1"></i>Akun RPD
             </button>
@@ -2079,15 +2082,100 @@ window.AdmisiModules.keuangan = {
     `;
   },
 
+  getAllRkklCatalog() {
+    const db = window.AdmisiStore.getDB();
+    const map = new Map();
+    (db.master_rkkl || []).forEach((r) => {
+      const kode = String(r.kode_akun || '').trim();
+      if (!kode) return;
+      map.set(kode, {
+        kode: 'KD',
+        akun: kode,
+        uraian: String(r.nama_akun || '').trim(),
+        pagu: Number(r.pagu_awal) || 0,
+        tahun: String(r.tahun_anggaran || '2027')
+      });
+    });
+    const defaults = [
+      { kode: 'KD', akun: '525112', uraian: 'Belanja Barang', pagu: 0, tahun: '2027' },
+      { kode: 'KD', akun: '525113', uraian: 'Belanja Jasa', pagu: 0, tahun: '2027' },
+      { kode: 'KD', akun: '525115', uraian: 'Belanja Perjalanan', pagu: 0, tahun: '2027' },
+      { kode: 'KD', akun: '525119', uraian: 'Belanja Penyediaan Barang dan Jasa BLU Lainnya', pagu: 0, tahun: '2027' },
+      { kode: 'KD', akun: '525171', uraian: 'Belanja Imbalan Kerja untuk Pegawai BLU - Nonremunerasi BLU', pagu: 0, tahun: '2027' }
+    ];
+    defaults.forEach((d) => {
+      if (!map.has(d.akun)) map.set(d.akun, d);
+    });
+    return Array.from(map.values());
+  },
+
+  syncRpdFromMasterRkkl() {
+    const db = window.AdmisiStore.getDB();
+    const state = this.getRpdState();
+    const targetYear = this.rpdFilterYear === 'Semua' ? '2027' : this.rpdFilterYear;
+    const emptyMonths = () => ({ Januari: 0, Februari: 0, Maret: 0, April: 0, Mei: 0, Juni: 0, Juli: 0, Agustus: 0, September: 0, Oktober: 0, November: 0, Desember: 0 });
+    let added = 0;
+    let updated = 0;
+    (db.master_rkkl || []).forEach((r) => {
+      const akun = String(r.kode_akun || '').trim();
+      if (!akun) return;
+      const existing = (state.accounts || []).find((a) => a.akun === akun && String(a.tahun || '2027') === String(targetYear));
+      if (existing) {
+        if (!existing.pagu && Number(r.pagu_awal) > 0) {
+          existing.pagu = Number(r.pagu_awal);
+          updated++;
+        }
+        if (!existing.uraian && r.nama_akun) existing.uraian = r.nama_akun;
+      } else {
+        state.accounts.push({
+          id: `rpd_acc_${akun}_${Date.now()}_${added}`,
+          tahun: String(r.tahun_anggaran || targetYear),
+          kode: 'KD',
+          akun,
+          uraian: String(r.nama_akun || '').trim(),
+          pagu: Number(r.pagu_awal) || 0,
+          blokir: 0,
+          realisasi_sd: 0,
+          months: emptyMonths()
+        });
+        added++;
+      }
+    });
+    this.saveRpdState(state);
+    window.AdmisiApp.toast(`Sinkronisasi RKKL selesai: ${added} akun baru, ${updated} pagu diperbarui.`, 'success');
+    this.render();
+  },
+
+  onSelectRpdMasterRkkl(selectEl) {
+    const opt = selectEl.options[selectEl.selectedIndex];
+    if (!opt || !opt.value) return;
+    const form = selectEl.closest('form');
+    if (!form) return;
+    form.querySelector('[name="akun"]').value = opt.value;
+    form.querySelector('[name="uraian"]').value = opt.getAttribute('data-uraian') || '';
+    const pagu = Number(opt.getAttribute('data-pagu') || 0);
+    if (pagu > 0) form.querySelector('[name="pagu"]').value = pagu;
+    const thn = opt.getAttribute('data-tahun');
+    if (thn) form.querySelector('[name="tahun"]').value = thn;
+  },
+
   openRpdAccountModal(id = null) {
     const state = this.getRpdState();
     const acc = id ? (state.accounts || []).find((a) => a.id === id) : null;
-    const { escapeHtml } = window.AdmisiUtils;
+    const { escapeHtml, formatRupiah } = window.AdmisiUtils;
     const months = acc?.months || {};
+    const catalog = this.getAllRkklCatalog();
     window.AdmisiApp.openModal(
       acc ? `Edit Akun RPD: ${acc.akun}` : 'Tambah Akun RPD Baru',
       `
       <form onsubmit="AdmisiModules.keuangan.submitRpdAccount(event, '${id || ''}')" class="space-y-3 text-xs">
+        <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200">
+          <label class="block font-bold text-indigo-900 mb-1"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Pilih Kode &amp; Nama Akun dari Master RKKL (Otomatis)</label>
+          <select onchange="AdmisiModules.keuangan.onSelectRpdMasterRkkl(this)" class="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white font-semibold text-slate-800">
+            <option value="">-- Pilih Akun RKKL (atau ketik manual di bawah) --</option>
+            ${catalog.map((c) => `<option value="${escapeHtml(c.akun)}" data-uraian="${escapeHtml(c.uraian)}" data-pagu="${c.pagu}" data-tahun="${escapeHtml(c.tahun)}" ${acc?.akun === c.akun ? 'selected' : ''}>${escapeHtml(c.akun)} — ${escapeHtml(c.uraian)}${c.pagu > 0 ? ` (Pagu RKKL: ${formatRupiah(c.pagu)})` : ''}</option>`).join('')}
+          </select>
+        </div>
         <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Tahun *</label>
@@ -2185,7 +2273,14 @@ window.AdmisiModules.keuangan = {
     const { escapeHtml } = window.AdmisiUtils;
     const activeYear = keg?.tahun || (this.rpdFilterYear === 'Semua' ? '2027' : this.rpdFilterYear);
     const activeMonth = keg?.bulan || (this.rpdFilterMonth === 'Semua' ? 'Januari' : this.rpdFilterMonth);
-    const accounts = (state.accounts || []).filter((a) => String(a.tahun || '2026') === String(activeYear));
+    const accounts = (state.accounts || []).filter((a) => String(a.tahun || '2027') === String(activeYear));
+    const catalog = this.getAllRkklCatalog();
+    const mergedAccMap = new Map();
+    (accounts.length ? accounts : state.accounts || []).forEach((a) => mergedAccMap.set(a.akun, a));
+    catalog.forEach((c) => {
+      if (!mergedAccMap.has(c.akun)) mergedAccMap.set(c.akun, c);
+    });
+    const selectableAccounts = Array.from(mergedAccMap.values());
 
     window.AdmisiApp.openModal(
       keg ? 'Edit Kegiatan RPD' : 'Tambah Kegiatan RPD (Otomatis Mengurangi Pagu)',
@@ -2206,7 +2301,7 @@ window.AdmisiModules.keuangan = {
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Akun Anggaran (Otomatis Kurangi Pagu) *</label>
           <select name="akun" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-            ${(accounts.length ? accounts : state.accounts).map((a) => `<option value="${escapeHtml(a.akun)}" ${keg?.akun === a.akun ? 'selected' : ''}>${escapeHtml(a.akun)} - ${escapeHtml(a.uraian)}</option>`).join('')}
+            ${selectableAccounts.map((a) => `<option value="${escapeHtml(a.akun)}" ${keg?.akun === a.akun ? 'selected' : ''}>${escapeHtml(a.akun)} - ${escapeHtml(a.uraian)}</option>`).join('')}
           </select>
         </div>
         <div>
@@ -2247,9 +2342,24 @@ window.AdmisiModules.keuangan = {
 
   applyRpdDeduction(state, akun, bulan, tahun, delta) {
     if (!delta) return;
-    const acc = (state.accounts || []).find((a) => a.akun === akun && String(a.tahun || '2026') === String(tahun || '2026'))
+    let acc = (state.accounts || []).find((a) => a.akun === akun && String(a.tahun || '2027') === String(tahun || '2027'))
       || (state.accounts || []).find((a) => a.akun === akun);
-    if (!acc) return;
+    if (!acc) {
+      const cat = this.getAllRkklCatalog().find((c) => c.akun === akun);
+      if (!cat) return;
+      acc = {
+        id: `rpd_acc_${akun}_${Date.now()}`,
+        tahun: String(tahun || '2027'),
+        kode: 'KD',
+        akun: cat.akun,
+        uraian: cat.uraian,
+        pagu: Number(cat.pagu) || 0,
+        blokir: 0,
+        realisasi_sd: 0,
+        months: { Januari: 0, Februari: 0, Maret: 0, April: 0, Mei: 0, Juni: 0, Juli: 0, Agustus: 0, September: 0, Oktober: 0, November: 0, Desember: 0 }
+      };
+      state.accounts.push(acc);
+    }
     if (!acc.months) acc.months = {};
     acc.months[bulan] = Math.max(0, (Number(acc.months[bulan]) || 0) + delta);
     acc.realisasi_sd = Math.max(0, (Number(acc.realisasi_sd) || 0) + delta);
