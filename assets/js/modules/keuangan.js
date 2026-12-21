@@ -3265,78 +3265,265 @@ window.AdmisiModules.keuangan = {
     }
   },
 
-  exportRkklRevisiExcel(mode = 'perbandingan') {
-    if (typeof window.XLSX === 'undefined') {
-      window.AdmisiApp.toast('Library Excel belum termuat.', 'error');
+  async exportRkklRevisiExcel(mode = 'perbandingan') {
+    if (typeof window.ExcelJS === 'undefined') {
+      window.AdmisiApp.toast('Library ExcelJS belum termuat.', 'error');
       return;
     }
     const state = this.getRkklRevisiState();
     const cur = state.years[this.rkklRevisiYear];
-    const wb = window.XLSX.utils.book_new();
+    const db = window.AdmisiStore.getDB();
+    const u = db.unit_settings || {};
+    const pimpinan = u.pimpinan_unit || 'Basiran, MA';
+    const jabatan = u.ttd_jabatan || 'Kepala Pusat Admisi dan Promosi';
+    const nip = u.ttd_nip ? `NIP. ${u.ttd_nip}` : 'NIP. 197109192002121001';
+    const tglStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    const wb = new window.ExcelJS.Workbook();
+    const thinBorder = {
+      top: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      bottom: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      right: { style: 'thin', color: { argb: 'FF94A3B8' } }
+    };
+
+    const addKopHeader = (ws, lastColLetter, titleText) => {
+      ws.mergeCells(`A1:${lastColLetter}1`);
+      ws.getCell('A1').value = 'KEMENTERIAN AGAMA REPUBLIK INDONESIA';
+      ws.getCell('A1').font = { name: 'Arial', size: 11, bold: true };
+      ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+
+      ws.mergeCells(`A2:${lastColLetter}2`);
+      ws.getCell('A2').value = 'UNIVERSITAS ISLAM NEGERI SIBER SYEKH NURJATI CIREBON';
+      ws.getCell('A2').font = { name: 'Arial', size: 13, bold: true };
+      ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
+
+      ws.mergeCells(`A3:${lastColLetter}3`);
+      ws.getCell('A3').value = 'PUSAT ADMISI DAN PROMOSI';
+      ws.getCell('A3').font = { name: 'Arial', size: 10, bold: true };
+      ws.getCell('A3').alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.getRow(3).eachCell((cell) => {
+        cell.border = { bottom: { style: 'double', color: { argb: 'FF0F172A' } } };
+      });
+
+      ws.mergeCells(`A5:${lastColLetter}5`);
+      ws.getCell('A5').value = titleText;
+      ws.getCell('A5').font = { name: 'Arial', size: 11, bold: true };
+      ws.getCell('A5').alignment = { horizontal: 'center', vertical: 'middle' };
+    };
+
+    const addSignatureBlock = (ws, colLetter) => {
+      const start = ws.rowCount + 2;
+      ws.getCell(`${colLetter}${start}`).value = `Cirebon, ${tglStr}`;
+      ws.getCell(`${colLetter}${start}`).alignment = { horizontal: 'center' };
+      ws.getCell(`${colLetter}${start + 1}`).value = 'Mengetahui,';
+      ws.getCell(`${colLetter}${start + 1}`).alignment = { horizontal: 'center' };
+      ws.getCell(`${colLetter}${start + 2}`).value = jabatan;
+      ws.getCell(`${colLetter}${start + 2}`).font = { name: 'Arial', size: 10, bold: true };
+      ws.getCell(`${colLetter}${start + 2}`).alignment = { horizontal: 'center' };
+      ws.getCell(`${colLetter}${start + 6}`).value = pimpinan;
+      ws.getCell(`${colLetter}${start + 6}`).font = { name: 'Arial', size: 10, bold: true, underline: true };
+      ws.getCell(`${colLetter}${start + 6}`).alignment = { horizontal: 'center' };
+      ws.getCell(`${colLetter}${start + 7}`).value = nip;
+      ws.getCell(`${colLetter}${start + 7}`).alignment = { horizontal: 'center' };
+    };
 
     if (mode === 'revisi_only') {
-      const totRevisi = this.calcRkklGroupTotal(cur.revisi);
-      const rows = [
-        ['RKKL REVISI — PUSAT ADMISI DAN PROMOSI'],
-        ['UNIVERSITAS ISLAM NEGERI SIBER SYEKH NURJATI CIREBON'],
-        [`TAHUN ANGGARAN ${cur.tahun}`],
-        [cur.program],
-        [cur.kegiatan],
-        [cur.kro],
-        [cur.ro],
-        [cur.komponen, '', '', '', totRevisi, 'BLU'],
-        [],
-        ['KODE / AKUN', 'URAIAN', 'VOLUME', 'HARGA SATUAN', 'JUMLAH', 'SUMBER DANA']
+      const ws = wb.addWorksheet(`RKKL Revisi ${cur.tahun}`, {
+        pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+      });
+      ws.columns = [
+        { width: 14 },
+        { width: 58 },
+        { width: 16 },
+        { width: 18 },
+        { width: 20 },
+        { width: 12 }
       ];
+      addKopHeader(ws, 'F', `RENCANA KERJA DAN ANGGARAN (RKKL REVISI) — TAHUN ANGGARAN ${cur.tahun}`);
+
+      [cur.program, cur.kegiatan, cur.kro, cur.ro, cur.komponen].forEach((line, i) => {
+        const rIdx = 7 + i;
+        ws.mergeCells(`A${rIdx}:F${rIdx}`);
+        const c = ws.getCell(`A${rIdx}`);
+        c.value = line;
+        c.font = { name: 'Arial', size: 9, bold: i === 0 || i === 4 };
+      });
+
+      const hdrRow = ws.addRow(['KODE / AKUN', 'URAIAN', 'VOLUME', 'HARGA SATUAN', 'JUMLAH', 'SUMBER DANA']);
+      ws.spliceRows(12, 0);
+      hdrRow.eachCell((cell, col) => {
+        cell.font = { name: 'Arial', size: 10, bold: true };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+        cell.border = thinBorder;
+        cell.alignment = { horizontal: col === 4 || col === 5 ? 'right' : col === 6 ? 'center' : 'left', vertical: 'middle' };
+      });
+
+      const totRevisi = this.calcRkklGroupTotal(cur.revisi);
       (cur.revisi || []).forEach((g) => {
         const tot = (g.items || []).reduce((s, i) => s + (Number(i.jumlah) || 0), 0);
-        rows.push([g.akun, g.nama_akun, '', '', tot, g.sumber_dana || 'BLU']);
+        const gRow = ws.addRow([g.akun, g.nama_akun, '', '', tot, g.sumber_dana || 'BLU']);
+        gRow.eachCell((cell, col) => {
+          cell.font = { name: 'Arial', size: 10, bold: true };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+          cell.border = thinBorder;
+          if (col === 5) {
+            cell.numFmt = '#,##0';
+            cell.alignment = { horizontal: 'right', vertical: 'middle' };
+          } else if (col === 6) {
+            cell.alignment = { horizontal: 'center', vertical: 'middle' };
+          }
+        });
         (g.items || []).forEach((it) => {
-          rows.push(['', `- ${it.uraian}`, it.vol || '', Number(it.harga) || 0, Number(it.jumlah) || 0, '']);
+          const iRow = ws.addRow(['', `- ${it.uraian}`, it.vol || '', Number(it.harga) || 0, Number(it.jumlah) || 0, '']);
+          iRow.eachCell((cell, col) => {
+            cell.font = { name: 'Arial', size: 9, color: { argb: it.highlight ? 'FFBE123C' : 'FF0F172A' } };
+            cell.border = thinBorder;
+            if (col === 2) cell.alignment = { wrapText: true, vertical: 'middle' };
+            if (col === 3) cell.alignment = { horizontal: 'right', vertical: 'middle' };
+            if (col === 4 || col === 5) {
+              cell.numFmt = '#,##0';
+              cell.alignment = { horizontal: 'right', vertical: 'middle' };
+            }
+          });
         });
       });
-      rows.push(['', 'TOTAL RKKL REVISI', '', '', totRevisi, '']);
-      const ws = window.XLSX.utils.aoa_to_sheet(rows);
-      window.XLSX.utils.book_append_sheet(wb, ws, `RKKL Revisi ${cur.tahun}`);
-      window.XLSX.writeFile(wb, `RKKL_Revisi_TA_${cur.tahun}.xlsx`);
+
+      const tRow = ws.addRow(['', 'TOTAL RKKL REVISI', '', '', totRevisi, 'BLU']);
+      tRow.eachCell((cell, col) => {
+        cell.font = { name: 'Arial', size: 10, bold: true };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+        cell.border = thinBorder;
+        if (col === 5) {
+          cell.numFmt = '#,##0';
+          cell.alignment = { horizontal: 'right', vertical: 'middle' };
+        } else if (col === 6) {
+          cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        }
+      });
+
+      addSignatureBlock(ws, 'E');
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `RKKL_Revisi_TA_${cur.tahun}.xlsx`;
+      a.click();
       window.AdmisiApp.toast(`File Excel RKKL Revisi TA ${cur.tahun} berhasil diunduh.`, 'success');
       return;
     }
 
-    const rows1 = [
-      ['PERBANDINGAN RKKL AWAL (SEMULA) VS REVISI (MENJADI)'],
-      [`TAHUN ANGGARAN ${cur.tahun} — PUSAT ADMISI DAN PROMOSI`],
-      [],
-      ['AKUN / KODE', 'URAIAN AWAL (SEMULA)', 'VOL AWAL', 'HARGA AWAL', 'JUMLAH AWAL', '-->', 'AKUN / KODE', 'URAIAN REVISI (MENJADI)', 'VOL REVISI', 'HARGA REVISI', 'JUMLAH REVISI']
+    const ws1 = wb.addWorksheet(`RKKL Awal vs Revisi ${cur.tahun}`, {
+      pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+    });
+    ws1.columns = [
+      { width: 12 }, { width: 42 }, { width: 13 }, { width: 15 }, { width: 16 },
+      { width: 6 },
+      { width: 12 }, { width: 42 }, { width: 13 }, { width: 15 }, { width: 16 }
     ];
+    addKopHeader(ws1, 'K', `PERBANDINGAN RKKL AWAL (SEMULA) VS REVISI (MENJADI) — TAHUN ANGGARAN ${cur.tahun}`);
+
+    ws1.mergeCells('A7:K7');
+    ws1.getCell('A7').value = `${cur.program} | ${cur.komponen}`;
+    ws1.getCell('A7').font = { name: 'Arial', size: 9, bold: true };
+
+    const hdr1 = ws1.addRow(['AKUN', 'URAIAN AWAL (SEMULA)', 'VOL', 'HARGA', 'JUMLAH', '-->', 'AKUN', 'URAIAN REVISI (MENJADI)', 'VOL', 'HARGA', 'JUMLAH']);
+    hdr1.eachCell((cell, col) => {
+      cell.font = { name: 'Arial', size: 9, bold: true };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      cell.border = thinBorder;
+      cell.alignment = { horizontal: [4, 5, 10, 11].includes(col) ? 'right' : col === 6 ? 'center' : 'left', vertical: 'middle' };
+    });
+
     (cur.awal || []).forEach((g) => {
       const rg = (cur.revisi || []).find((x) => x.akun === g.akun) || { items: [] };
       const totA = (g.items || []).reduce((s, i) => s + (Number(i.jumlah) || 0), 0);
       const totR = (rg.items || []).reduce((s, i) => s + (Number(i.jumlah) || 0), 0);
-      rows1.push([g.akun, g.nama_akun, '', '', totA, '-->', g.akun, rg.nama_akun || g.nama_akun, '', '', totR]);
+      const gRow = ws1.addRow([g.akun, g.nama_akun, '', '', totA, '-->', g.akun, rg.nama_akun || g.nama_akun, '', '', totR]);
+      gRow.eachCell((cell, col) => {
+        cell.font = { name: 'Arial', size: 9, bold: true };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+        cell.border = thinBorder;
+        if ([5, 11].includes(col)) {
+          cell.numFmt = '#,##0';
+          cell.alignment = { horizontal: 'right', vertical: 'middle' };
+        } else if (col === 6) {
+          cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        }
+      });
       const maxLen = Math.max((g.items || []).length, (rg.items || []).length);
       for (let i = 0; i < maxLen; i++) {
         const ia = (g.items || [])[i];
         const ir = (rg.items || [])[i];
-        rows1.push(['', ia ? `- ${ia.uraian}` : '', ia?.vol || '', ia ? Number(ia.harga) || 0 : '', ia ? Number(ia.jumlah) || 0 : '', '', '', ir ? `- ${ir.uraian}` : '', ir?.vol || '', ir ? Number(ir.harga) || 0 : '', ir ? Number(ir.jumlah) || 0 : '']);
+        const r = ws1.addRow([
+          '', ia ? `- ${ia.uraian}` : '', ia?.vol || '', ia ? Number(ia.harga) || 0 : '', ia ? Number(ia.jumlah) || 0 : '',
+          '',
+          '', ir ? `- ${ir.uraian}` : '', ir?.vol || '', ir ? Number(ir.harga) || 0 : '', ir ? Number(ir.jumlah) || 0 : ''
+        ]);
+        r.eachCell((cell, col) => {
+          cell.font = { name: 'Arial', size: 9 };
+          cell.border = thinBorder;
+          if (col === 2 || col === 8) cell.alignment = { wrapText: true, vertical: 'middle' };
+          if ([4, 5, 10, 11].includes(col) && typeof cell.value === 'number') {
+            cell.numFmt = '#,##0';
+            cell.alignment = { horizontal: 'right', vertical: 'middle' };
+          }
+        });
       }
     });
-    const ws1 = window.XLSX.utils.aoa_to_sheet(rows1);
-    window.XLSX.utils.book_append_sheet(wb, ws1, `RKKL Awal vs Revisi ${cur.tahun}`);
 
-    const rows2 = [['TAHUN', 'PAGU AWAL', 'PAGU REVISI', 'REALISASI SERAPAN', 'SISA', '% SERAPAN']];
+    const totRow1 = ws1.addRow(['', 'TOTAL RKKL AWAL', '', '', this.calcRkklGroupTotal(cur.awal), '-->', '', 'TOTAL RKKL REVISI', '', '', this.calcRkklGroupTotal(cur.revisi)]);
+    totRow1.eachCell((cell, col) => {
+      cell.font = { name: 'Arial', size: 10, bold: true };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+      cell.border = thinBorder;
+      if ([5, 11].includes(col)) {
+        cell.numFmt = '#,##0';
+        cell.alignment = { horizontal: 'right', vertical: 'middle' };
+      } else if (col === 6) {
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      }
+    });
+    addSignatureBlock(ws1, 'I');
+
+    const ws2 = wb.addWorksheet('Perbandingan Serapan', {
+      pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+    });
+    ws2.columns = [{ width: 18 }, { width: 22 }, { width: 22 }, { width: 22 }, { width: 22 }, { width: 14 }];
+    addKopHeader(ws2, 'F', 'PERBANDINGAN PAGU & SERAPAN ANGGARAN LINTAS TAHUN');
+    const hdr2 = ws2.addRow(['TAHUN', 'PAGU AWAL', 'PAGU REVISI', 'REALISASI SERAPAN', 'SISA', '% SERAPAN']);
+    hdr2.eachCell((cell, col) => {
+      cell.font = { name: 'Arial', size: 10, bold: true };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      cell.border = thinBorder;
+      cell.alignment = { horizontal: col >= 2 ? 'right' : 'left', vertical: 'middle' };
+    });
     Object.keys(state.years || {}).sort().forEach((yr) => {
       const yData = state.years[yr];
       const pA = this.calcRkklGroupTotal(yData.awal);
       const pR = this.calcRkklGroupTotal(yData.revisi);
       const real = Number(yData.realisasi_serapan) || 0;
       const basis = pR > 0 ? pR : pA;
-      rows2.push([yr, pA, pR, real, basis - real, `${basis > 0 ? Math.round((real / basis) * 1000) / 10 : 0}%`]);
+      const rr = ws2.addRow([`TA ${yr}`, pA, pR, real, basis - real, `${basis > 0 ? Math.round((real / basis) * 1000) / 10 : 0}%`]);
+      rr.eachCell((cell, col) => {
+        cell.font = { name: 'Arial', size: 10 };
+        cell.border = thinBorder;
+        if (col >= 2 && col <= 5) {
+          cell.numFmt = '#,##0';
+          cell.alignment = { horizontal: 'right', vertical: 'middle' };
+        } else if (col === 6) {
+          cell.alignment = { horizontal: 'right', vertical: 'middle' };
+        }
+      });
     });
-    const ws2 = window.XLSX.utils.aoa_to_sheet(rows2);
-    window.XLSX.utils.book_append_sheet(wb, ws2, 'Perbandingan Serapan');
+    addSignatureBlock(ws2, 'E');
 
-    window.XLSX.writeFile(wb, `RKKL_Awal_vs_Revisi_TA_${cur.tahun}.xlsx`);
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `RKKL_Awal_vs_Revisi_TA_${cur.tahun}.xlsx`;
+    a.click();
     window.AdmisiApp.toast('File Excel RKKL Awal vs Revisi berhasil diunduh.', 'success');
   },
 
