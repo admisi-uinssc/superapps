@@ -2597,33 +2597,58 @@ window.AdmisiModules.keuangan = {
       `;
     }
 
-    const htmlDoc = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>RPD &amp; Form Kegiatan TA ${escapeHtml(yearFilter)}</title>
-      <style>
-        @page{margin:0; size:landscape;}
-        body{font-family:Arial,sans-serif;font-size:10px;color:#0f172a;margin:0;padding:12mm 14mm;}
-        table{width:100%;border-collapse:collapse;margin-bottom:12px;}
-        th,td{border:1px solid #94a3b8;padding:4px 5px;text-align:left;}
-        th{background:#f1f5f9;font-weight:700;text-transform:uppercase;}
-        .num{text-align:right;white-space:nowrap;}
-      </style></head><body>
-      ${kopHtml}
-      ${bodySections}
-      ${sigHtml}
-      </body></html>`;
+    const printStyles = `
+      <style id="rpd-print-style">
+        @media print {
+          @page { margin: 10mm 12mm; size: landscape; }
+          body > *:not(#rpd-print-area) { display: none !important; }
+          #rpd-print-area { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; font-family: Arial, sans-serif !important; font-size: 10px !important; }
+          #rpd-print-area table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+          #rpd-print-area th, #rpd-print-area td { border: 1px solid #94a3b8; padding: 4px 5px; text-align: left; }
+          #rpd-print-area th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-weight: 700; text-transform: uppercase; }
+          #rpd-print-area .num { text-align: right; white-space: nowrap; }
+        }
+      </style>
+    `;
 
-    const oldFrame = document.getElementById('rpd-print-frame');
-    if (oldFrame) oldFrame.remove();
-    const iframe = document.createElement('iframe');
-    iframe.id = 'rpd-print-frame';
-    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
-    document.body.appendChild(iframe);
-    const doc = iframe.contentWindow.document;
-    doc.open();
-    doc.write(htmlDoc);
-    doc.close();
+    let oldStyle = document.getElementById('rpd-print-style');
+    if (oldStyle) oldStyle.remove();
+    document.head.insertAdjacentHTML('beforeend', printStyles);
+
+    let printArea = document.getElementById('rpd-print-area');
+    if (!printArea) {
+      printArea = document.createElement('div');
+      printArea.id = 'rpd-print-area';
+      printArea.className = 'hidden';
+      document.body.appendChild(printArea);
+    }
+    printArea.innerHTML = `${kopHtml}${bodySections}${sigHtml}`;
+
+    window.AdmisiApp.openModal(
+      `Preview Cetak KOP Resmi — TA ${escapeHtml(yearFilter)}`,
+      `
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <span class="text-xs text-slate-600">Preview dokumen siap cetak (otomatis membuka dialog Print / Simpan PDF).</span>
+          <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+            <i class="fa-solid fa-print mr-1.5"></i>Cetak / Simpan PDF
+          </button>
+        </div>
+        <div class="overflow-x-auto max-h-[60vh] border border-slate-200 rounded-xl p-4 bg-white text-[11px]">
+          <style>
+            .rpd-prev table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10px; }
+            .rpd-prev th, .rpd-prev td { border: 1px solid #94a3b8; padding: 4px 5px; text-align: left; }
+            .rpd-prev th { background: #f1f5f9; font-weight: 700; text-transform: uppercase; }
+            .rpd-prev .num { text-align: right; white-space: nowrap; }
+          </style>
+          <div class="rpd-prev">${kopHtml}${bodySections}${sigHtml}</div>
+        </div>
+      </div>
+      `
+    );
+
     setTimeout(() => {
-      iframe.contentWindow.focus();
-      iframe.contentWindow.print();
+      try { window.print(); } catch (_) {}
     }, 250);
   }
 };
