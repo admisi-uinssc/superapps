@@ -611,8 +611,8 @@ window.AdmisiModules.dashboard = {
 
   printExecutiveReport() {
     const db = window.AdmisiStore.getDB();
-    const { formatRupiah, escapeHtml, buildPrintSignatureHtml } = window.AdmisiUtils;
-    const sigHtml = typeof buildPrintSignatureHtml === 'function' ? buildPrintSignatureHtml() : '';
+    const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+    const sigHtml = typeof window.AdmisiUtils.buildPrintSignatureHtml === 'function' ? window.AdmisiUtils.buildPrintSignatureHtml() : '';
     const sum = window.AdmisiStore.getTotalKeuanganSummary();
     const pmbList = db.pmb_data || [];
     const totalPendaftarPmb = pmbList.reduce((a, b) => a + Number(b.total_pendaftar || 0), 0);

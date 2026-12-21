@@ -2522,14 +2522,14 @@ window.AdmisiModules.keuangan = {
 
   printRpdReport() {
     const state = this.getRpdState();
-    const { escapeHtml, buildPrintSignatureHtml } = window.AdmisiUtils;
+    const { escapeHtml } = window.AdmisiUtils;
     const fmtNum = (n) => (Number(n) || 0).toLocaleString('id-ID');
     const yearFilter = this.rpdFilterYear;
     const monthFilter = this.rpdFilterMonth === 'Semua' ? 'Januari' : this.rpdFilterMonth;
     const viewFilter = this.rpdFilterView;
     const accounts = (state.accounts || []).filter((a) => yearFilter === 'Semua' || String(a.tahun || '2027') === yearFilter);
     const kegiatan = (state.kegiatan || []).filter((k) => (yearFilter === 'Semua' || String(k.tahun || '2027') === yearFilter) && (this.rpdFilterMonth === 'Semua' || k.bulan === this.rpdFilterMonth));
-    const sigHtml = typeof buildPrintSignatureHtml === 'function' ? buildPrintSignatureHtml() : '';
+    const sigHtml = typeof window.AdmisiUtils.buildPrintSignatureHtml === 'function' ? window.AdmisiUtils.buildPrintSignatureHtml() : '';
 
     const totPagu = accounts.reduce((s, a) => s + (Number(a.pagu) || 0), 0);
     const totBlokir = accounts.reduce((s, a) => s + (Number(a.blokir) || 0), 0);
