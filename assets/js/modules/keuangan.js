@@ -15,6 +15,7 @@ window.AdmisiModules.keuangan = {
   rpdFilterView: 'Semua', // 'Semua' | 'Tahunan' | 'Bulanan' | 'Kegiatan'
   rpdFilterYear: '2027',
   rpdFilterMonth: 'Januari',
+  rkklRevisiYear: '2026',
 
   setLraDateFilter(field, val) {
     this[field] = val;
@@ -41,7 +42,8 @@ window.AdmisiModules.keuangan = {
       { id: 'master', label: 'Master RKKL & Pagu', icon: 'fa-layer-group' },
       { id: 'rab', label: 'Pengajuan Kegiatan & RAB', icon: 'fa-file-invoice-dollar' },
       { id: 'lra', label: 'Laporan Realisasi (LRA)', icon: 'fa-chart-line' },
-      { id: 'rpd', label: 'RPD & Kegiatan', icon: 'fa-calendar-check' }
+      { id: 'rpd', label: 'RPD & Kegiatan', icon: 'fa-calendar-check' },
+      { id: 'rkkl_revisi', label: 'RKKL Awal vs Revisi', icon: 'fa-code-compare' }
     ];
 
     const html = `
@@ -83,6 +85,7 @@ window.AdmisiModules.keuangan = {
           ${this.activeTab === 'rab' ? this.renderRabTab() : ''}
           ${this.activeTab === 'lra' ? this.renderLraTab() : ''}
           ${this.activeTab === 'rpd' ? this.renderRpdTab() : ''}
+          ${this.activeTab === 'rkkl_revisi' ? this.renderRkklRevisiTab() : ''}
         </div>
       </div>
     `;
@@ -2647,6 +2650,596 @@ window.AdmisiModules.keuangan = {
       `
     );
 
+    setTimeout(() => {
+      try { window.print(); } catch (_) {}
+    }, 250);
+  },
+
+  getDefaultRkklRevisiData() {
+    const awal2026 = [
+      {
+        akun: '525112',
+        nama_akun: 'Belanja Barang',
+        sumber_dana: 'BLU',
+        items: [
+          { id: 'a1', uraian: 'Banner Sosialisasi MABA', vol: '', harga: 250000, jumlah: 1000000, highlight: true },
+          { id: 'a2', uraian: 'Brosur Sosialisasi MABA', vol: '', harga: 2500, jumlah: 12500000, highlight: true },
+          { id: 'a3', uraian: 'Leafleat Sosialisasi MABA', vol: '', harga: 6000, jumlah: 3000000, highlight: true },
+          { id: 'a4', uraian: 'Spanduk Sosialisasi MABA', vol: '', harga: 300000, jumlah: 15000000, highlight: true },
+          { id: 'a5', uraian: 'Konsumsi Pelatihan/ Bimtek', vol: '600,00 KTK', harga: 45000, jumlah: 27000000, highlight: false },
+          { id: 'a6', uraian: 'ATK dan Bahan Cetakan Baner/ Brosur/ leafleat/ Spanduk keg. Sosialisasi MABA', vol: '1,00 THN', harga: 29650000, jumlah: 29650000, highlight: false },
+          { id: 'a7', uraian: 'ATK/ Perlengkapan/ Brosur Sosialisasi MABA', vol: '', harga: 3482000, jumlah: 6964000, highlight: true }
+        ]
+      },
+      {
+        akun: '525113',
+        nama_akun: 'Belanja Jasa',
+        sumber_dana: 'BLU',
+        items: [
+          { id: 'b1', uraian: 'Honorarium Narasumber Pelatihan/ Bimtek', vol: '', harga: 32400000, jumlah: 32400000, highlight: true },
+          { id: 'b2', uraian: 'Honorarium Narasumber Pelatihan/ Bimtek', vol: '18,00 OJ', harga: 900000, jumlah: 16200000, highlight: false },
+          { id: 'b3', uraian: 'Biaya Jasa Pembuatan Vidio dan Konten Sosialisasi MABA', vol: '2,00 PKT', harga: 3500000, jumlah: 7000000, highlight: false }
+        ]
+      },
+      {
+        akun: '525115',
+        nama_akun: 'Belanja Perjalanan',
+        sumber_dana: 'BLU',
+        items: [
+          { id: 'c1', uraian: 'Transportasi', vol: '24,00 THN', harga: 750000, jumlah: 18000000, highlight: false },
+          { id: 'c2', uraian: 'Penginapan 2 ORG x 2 HR x 12 KEG', vol: '48,00 THN', harga: 730000, jumlah: 35040000, highlight: false },
+          { id: 'c3', uraian: 'Uang Harian', vol: '72,00 THN', harga: 530000, jumlah: 38160000, highlight: false }
+        ]
+      },
+      {
+        akun: '525119',
+        nama_akun: 'Belanja Penyediaan Barang dan Jasa BLU Lainnya',
+        sumber_dana: 'BLU',
+        items: [
+          { id: 'd1', uraian: 'Biaya Iklan dan langganan pada Media Elektronik dan Media Sosial', vol: '3,00 BLN', harga: 7500000, jumlah: 22500000, highlight: false },
+          { id: 'd2', uraian: 'Biaya Pelatihan dan Diklat Peningkatan Kompetensi SDM', vol: '', harga: 47250000, jumlah: 47250000, highlight: true },
+          { id: 'd3', uraian: 'Biaya Pelatihan dan Diklat Peningkatan Kompetensi SDM', vol: '3,00 OK', harga: 5000000, jumlah: 15000000, highlight: false }
+        ]
+      },
+      {
+        akun: '525171',
+        nama_akun: 'Belanja Imbalan Kerja untuk Pegawai BLU - Nonremunerasi BLU',
+        sumber_dana: 'BLU',
+        items: [
+          { id: 'e1', uraian: 'Ketua', vol: '12,00 OB', harga: 1480000, jumlah: 17760000, highlight: false },
+          { id: 'e2', uraian: 'Sekretaris', vol: '12,00 OB', harga: 750000, jumlah: 9000000, highlight: false },
+          { id: 'e3', uraian: 'Uang Lembur ASN Gol. III', vol: '864,00 OH', harga: 30000, jumlah: 25920000, highlight: false },
+          { id: 'e4', uraian: 'Uang Makan ASN Gol. III', vol: '288,00 OH', harga: 37000, jumlah: 10656000, highlight: false },
+          { id: 'e5', uraian: 'Honorarium Penulis Artikel Website', vol: '100,00 OH', harga: 100000, jumlah: 10000000, highlight: false }
+        ]
+      }
+    ];
+
+    const revisi2026 = JSON.parse(JSON.stringify(awal2026));
+    const acc525119 = revisi2026.find((a) => a.akun === '525119');
+    if (acc525119 && acc525119.items[1]) {
+      acc525119.items[1].uraian = 'Biaya Langganan pada Aplikasi Editing Conten Promosi (/Canva/Capcut)';
+      acc525119.items[1].highlight = true;
+    }
+
+    return {
+      years: {
+        '2026': {
+          tahun: '2026',
+          program: '025.04.DK — Program Pendidikan Tinggi',
+          kegiatan: '2132 — Peningkatan Akses, Mutu, Relevansi, dan Daya Saing Pendidikan Tinggi Keagamaan Islam',
+          kro: '2132.BGC — Tata Kelola Kelembagaan Publik Bidang Pendidikan [Base Line] Lokasi : JAWA BARAT',
+          ro: '2132.BGC.001 — PTKIN yang meningkat kualitas layanan pendidikannya melalui BLU',
+          komponen: 'KD — KEGIATAN OPERASIONAL RUTIN PERKANTORAN DAN LAYANAN PADA PUSAT ADMISI DAN PROMOSI',
+          realisasi_serapan: 228252524,
+          awal: awal2026,
+          revisi: revisi2026
+        }
+      }
+    };
+  },
+
+  getRkklRevisiState() {
+    let data = window.AdmisiStore.getRkklRevisiData();
+    if (!data || !data.years || !data.years['2026']) {
+      data = this.getDefaultRkklRevisiData();
+      window.AdmisiStore.saveRkklRevisiData(data);
+    }
+    return data;
+  },
+
+  saveRkklRevisiState(data) {
+    window.AdmisiStore.saveRkklRevisiData(data);
+  },
+
+  calcRkklGroupTotal(groups) {
+    return (groups || []).reduce((sum, g) => sum + (g.items || []).reduce((s, it) => s + (Number(it.jumlah) || 0), 0), 0);
+  },
+
+  renderRkklRevisiTab() {
+    const state = this.getRkklRevisiState();
+    const { formatRupiah, escapeHtml } = window.AdmisiUtils;
+    const fmtNum = (n) => (Number(n) || 0).toLocaleString('id-ID');
+    const yearKeys = Object.keys(state.years || {}).sort();
+    if (!state.years[this.rkklRevisiYear]) this.rkklRevisiYear = yearKeys[0] || '2026';
+    const cur = state.years[this.rkklRevisiYear];
+
+    const totAwal = this.calcRkklGroupTotal(cur.awal);
+    const totRevisi = this.calcRkklGroupTotal(cur.revisi);
+    const selisih = totRevisi - totAwal;
+    const fin2027 = window.AdmisiStore.getTotalKeuanganSummary();
+
+    // Multi-year comparison rows
+    const comparisonRows = yearKeys.map((yr) => {
+      const yData = state.years[yr];
+      const pAwal = this.calcRkklGroupTotal(yData.awal);
+      const pRev = this.calcRkklGroupTotal(yData.revisi);
+      const basisPagu = pRev > 0 ? pRev : pAwal;
+      const realisasi = yr === '2027' && !yData.realisasi_serapan ? fin2027.totalRealisasi : (Number(yData.realisasi_serapan) || 0);
+      const sisa = basisPagu - realisasi;
+      const pct = basisPagu > 0 ? Math.round((realisasi / basisPagu) * 1000) / 10 : 0;
+      return { yr, pAwal, pRev, realisasi, sisa, pct };
+    });
+    if (!yearKeys.includes('2027')) {
+      comparisonRows.push({
+        yr: '2027 (Master RKKL)',
+        pAwal: fin2027.totalPagu,
+        pRev: fin2027.totalPagu,
+        realisasi: fin2027.totalRealisasi,
+        sisa: fin2027.totalSisa,
+        pct: fin2027.serapanPct
+      });
+    }
+
+    const renderSideTable = (groups, side) => (groups || []).map((g) => {
+      const accTotal = (g.items || []).reduce((s, it) => s + (Number(it.jumlah) || 0), 0);
+      const otherSide = side === 'awal' ? cur.revisi : cur.awal;
+      const otherGroup = (otherSide || []).find((og) => og.akun === g.akun);
+      return `
+        <tr class="bg-slate-100/90 font-bold text-slate-900 border-t border-slate-300">
+          <td class="p-2 font-mono text-indigo-800">${escapeHtml(g.akun)}</td>
+          <td class="p-2 underline">${escapeHtml(g.nama_akun)}</td>
+          <td class="p-2 text-right font-mono">-</td>
+          <td class="p-2 text-right font-mono">-</td>
+          <td class="p-2 text-right font-extrabold">${fmtNum(accTotal)}</td>
+          <td class="p-2 text-center font-bold">${escapeHtml(g.sumber_dana || 'BLU')}</td>
+          <td class="p-2 text-right whitespace-nowrap">
+            <button type="button" onclick="AdmisiModules.keuangan.openRkklRevisiItemModal('${side}', '${escapeHtml(g.akun)}')" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold cursor-pointer" title="Tambah Item pada ${escapeHtml(g.akun)}"><i class="fa-solid fa-plus"></i></button>
+          </td>
+        </tr>
+        ${(g.items || []).map((it) => {
+          const isChanged = side === 'revisi' && !(otherGroup?.items || []).some((oi) => oi.uraian === it.uraian && Number(oi.jumlah) === Number(it.jumlah));
+          return `
+            <tr class="hover:bg-slate-50 ${it.highlight || isChanged ? 'text-rose-700' : 'text-slate-700'}">
+              <td class="p-1.5 pl-4 text-slate-400">&bull;</td>
+              <td class="p-1.5">
+                <span>- ${escapeHtml(it.uraian)}</span>
+                ${isChanged ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold">Revisi</span>' : ''}
+              </td>
+              <td class="p-1.5 text-right whitespace-nowrap">${escapeHtml(it.vol || '')}</td>
+              <td class="p-1.5 text-right whitespace-nowrap">${fmtNum(it.harga)}</td>
+              <td class="p-1.5 text-right font-semibold whitespace-nowrap">${fmtNum(it.jumlah)}</td>
+              <td class="p-1.5"></td>
+              <td class="p-1.5 text-right whitespace-nowrap">
+                <button type="button" onclick="AdmisiModules.keuangan.openRkklRevisiItemModal('${side}', '${escapeHtml(g.akun)}', '${escapeHtml(it.id)}')" class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold mr-0.5 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                <button type="button" onclick="AdmisiModules.keuangan.deleteRkklRevisiItem('${side}', '${escapeHtml(g.akun)}', '${escapeHtml(it.id)}')" class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[10px] font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+              </td>
+            </tr>
+          `;
+        }).join('')}
+      `;
+    }).join('');
+
+    return `
+      <div class="space-y-5">
+        <!-- Perbandingan Serapan Anggaran Tahunan -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Perbandingan Pagu &amp; Serapan Anggaran per Tahun</h3>
+              <p class="text-xs text-slate-500">Membandingkan RKKL Awal (Perencanaan), Revisi ("Menjadi"), dan Realisasi Serapan Anggaran lintas tahun.</p>
+            </div>
+            <button type="button" onclick="AdmisiModules.keuangan.openUpdateSerapanModal('${escapeHtml(this.rkklRevisiYear)}')" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-pen mr-1"></i>Update Serapan TA ${escapeHtml(this.rkklRevisiYear)}
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase">
+                  <th class="p-2.5">Tahun Anggaran</th>
+                  <th class="p-2.5 text-right">RKKL Awal (Perencanaan)</th>
+                  <th class="p-2.5 text-right">RKKL Revisi (Menjadi)</th>
+                  <th class="p-2.5 text-right">Realisasi / Serapan</th>
+                  <th class="p-2.5 text-right">Sisa Anggaran</th>
+                  <th class="p-2.5 text-right">% Serapan</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${comparisonRows.map((r) => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-2.5 font-extrabold text-slate-900">TA ${escapeHtml(r.yr)}</td>
+                    <td class="p-2.5 text-right font-semibold">${formatRupiah(r.pAwal)}</td>
+                    <td class="p-2.5 text-right font-bold text-indigo-700">${formatRupiah(r.pRev)}</td>
+                    <td class="p-2.5 text-right font-bold text-emerald-700">${formatRupiah(r.realisasi)}</td>
+                    <td class="p-2.5 text-right font-semibold">${formatRupiah(r.sisa)}</td>
+                    <td class="p-2.5 text-right">
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.pct >= 75 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${r.pct}%</span>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Toolbar RKKL Awal vs Revisi -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <select onchange="AdmisiModules.keuangan.rkklRevisiYear=this.value; AdmisiModules.keuangan.render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50">
+              ${yearKeys.map((y) => `<option value="${escapeHtml(y)}" ${this.rkklRevisiYear === y ? 'selected' : ''}>Template RKKL TA ${escapeHtml(y)}</option>`).join('')}
+            </select>
+            <button type="button" onclick="AdmisiModules.keuangan.copyTemplateToYear('2027')" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-copy mr-1"></i>Salin Template 2026 &rarr; TA 2027
+            </button>
+            <button type="button" onclick="AdmisiModules.keuangan.syncAwalToRevisi('${escapeHtml(this.rkklRevisiYear)}')" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer" title="Reset kolom Revisi agar mengikuti RKKL Awal sebelum diubah">
+              <i class="fa-solid fa-rotate mr-1"></i>Reset Revisi dari Awal
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="AdmisiModules.keuangan.exportRkklRevisiExcel()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-excel mr-1"></i>Ekspor Excel (.xlsx)
+            </button>
+            <button type="button" onclick="AdmisiModules.keuangan.printRkklRevisiReport()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-print mr-1"></i>Cetak KOP Resmi
+            </button>
+          </div>
+        </div>
+
+        <!-- Hierarki Program & Ringkasan -->
+        <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 text-xs space-y-1">
+          <div class="font-bold text-slate-900">${escapeHtml(cur.program)}</div>
+          <div class="text-slate-700">${escapeHtml(cur.kegiatan)}</div>
+          <div class="text-slate-600">${escapeHtml(cur.kro)}</div>
+          <div class="text-slate-600">${escapeHtml(cur.ro)}</div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 mt-2 border-t border-slate-200">
+            <span class="font-extrabold text-[#065232]">${escapeHtml(cur.komponen)}</span>
+            <span class="font-bold text-slate-700">Selisih Revisi vs Awal: <span class="${selisih === 0 ? 'text-emerald-700' : 'text-amber-700'}">${formatRupiah(selisih)}</span></span>
+          </div>
+        </div>
+
+        <!-- Side-by-Side: RKKL Awal (Kiri) -> Revisi (Kanan) -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <!-- KIRI: RKKL Awal -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div>
+                <h4 class="text-sm font-extrabold text-slate-900">SEBELAH KIRI: RKKL Awal (Perencanaan)</h4>
+                <p class="text-[11px] text-slate-500">Data perencanaan awal tetap tersimpan utuh sebagai acuan.</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-900 text-xs font-extrabold">${formatRupiah(totAwal)}</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-[11px]">
+                <thead>
+                  <tr class="bg-slate-100 border-b border-slate-200 font-bold text-slate-700 uppercase">
+                    <th class="p-2">Kode</th>
+                    <th class="p-2">Uraian</th>
+                    <th class="p-2 text-right">Vol</th>
+                    <th class="p-2 text-right">Harga</th>
+                    <th class="p-2 text-right">Jumlah</th>
+                    <th class="p-2 text-center">SD</th>
+                    <th class="p-2 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">${renderSideTable(cur.awal, 'awal')}</tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- KANAN: RKKL Revisi (Menjadi) -->
+          <div class="bg-white rounded-2xl border-2 border-emerald-200 p-4 shadow-xs space-y-3">
+            <div class="flex items-center justify-between border-b border-emerald-100 pb-2.5">
+              <div>
+                <h4 class="text-sm font-extrabold text-[#065232]">SEBELAH KANAN: RKKL Revisi (Menjadi)</h4>
+                <p class="text-[11px] text-slate-500">Template revisi TA ${escapeHtml(this.rkklRevisiYear)} — ubah/tambah/hapus item yang direvisi.</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-[#065232] text-xs font-extrabold">${formatRupiah(totRevisi)}</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-[11px]">
+                <thead>
+                  <tr class="bg-emerald-50 border-b border-emerald-200 font-bold text-emerald-900 uppercase">
+                    <th class="p-2">Kode</th>
+                    <th class="p-2">Uraian</th>
+                    <th class="p-2 text-right">Vol</th>
+                    <th class="p-2 text-right">Harga</th>
+                    <th class="p-2 text-right">Jumlah</th>
+                    <th class="p-2 text-center">SD</th>
+                    <th class="p-2 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">${renderSideTable(cur.revisi, 'revisi')}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  openRkklRevisiItemModal(side, akun, itemId = null) {
+    const state = this.getRkklRevisiState();
+    const cur = state.years[this.rkklRevisiYear];
+    const group = (cur[side] || []).find((g) => g.akun === akun);
+    if (!group) return;
+    const item = itemId ? (group.items || []).find((it) => it.id === itemId) : null;
+    const { escapeHtml } = window.AdmisiUtils;
+    window.AdmisiApp.openModal(
+      `${item ? 'Edit' : 'Tambah'} Item ${side === 'awal' ? 'RKKL Awal' : 'RKKL Revisi (Menjadi)'} — ${akun}`,
+      `
+      <form onsubmit="AdmisiModules.keuangan.submitRkklRevisiItem(event, '${side}', '${escapeHtml(akun)}', '${escapeHtml(itemId || '')}')" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Uraian Belanja / Komponen *</label>
+          <input name="uraian" required value="${escapeHtml(item?.uraian || '')}" placeholder="Contoh: Biaya Langganan Aplikasi Editing Konten" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Volume</label>
+            <input name="vol" value="${escapeHtml(item?.vol || '')}" placeholder="Contoh: 12,00 OB" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Harga Satuan (Rp) *</label>
+            <input type="number" min="0" name="harga" required value="${Number(item?.harga || 0)}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Jumlah Total (Rp) *</label>
+            <input type="number" min="0" name="jumlah" required value="${Number(item?.jumlah || 0)}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" name="highlight" ${item?.highlight ? 'checked' : ''} class="accent-rose-600" />
+          <span class="font-semibold text-slate-700">Tandai sebagai item perubahan/revisi (warna merah)</span>
+        </label>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+          <i class="fa-solid fa-floppy-disk mr-1"></i>Simpan Item RKKL
+        </button>
+      </form>
+      `
+    );
+  },
+
+  submitRkklRevisiItem(e, side, akun, itemId) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const state = this.getRkklRevisiState();
+    const cur = state.years[this.rkklRevisiYear];
+    const group = (cur[side] || []).find((g) => g.akun === akun);
+    if (!group) return;
+    const payload = {
+      id: itemId || `rkkl_it_${Date.now()}`,
+      uraian: String(fd.get('uraian') || '').trim(),
+      vol: String(fd.get('vol') || '').trim(),
+      harga: Number(fd.get('harga') || 0),
+      jumlah: Number(fd.get('jumlah') || 0),
+      highlight: fd.get('highlight') === 'on'
+    };
+    if (itemId) {
+      const idx = group.items.findIndex((it) => it.id === itemId);
+      if (idx >= 0) group.items[idx] = payload;
+    } else {
+      group.items.push(payload);
+    }
+    this.saveRkklRevisiState(state);
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast('Item RKKL berhasil disimpan.', 'success');
+    this.render();
+  },
+
+  deleteRkklRevisiItem(side, akun, itemId) {
+    if (!confirm('Hapus item rincian RKKL ini?')) return;
+    const state = this.getRkklRevisiState();
+    const cur = state.years[this.rkklRevisiYear];
+    const group = (cur[side] || []).find((g) => g.akun === akun);
+    if (!group) return;
+    group.items = (group.items || []).filter((it) => it.id !== itemId);
+    this.saveRkklRevisiState(state);
+    window.AdmisiApp.toast('Item RKKL dihapus.', 'info');
+    this.render();
+  },
+
+  openUpdateSerapanModal(yr) {
+    const state = this.getRkklRevisiState();
+    const cur = state.years[yr];
+    if (!cur) return;
+    window.AdmisiApp.openModal(
+      `Update Realisasi Serapan Anggaran TA ${yr}`,
+      `
+      <form onsubmit="AdmisiModules.keuangan.submitUpdateSerapan(event, '${yr}')" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Total Realisasi / Serapan Anggaran TA ${yr} (Rp) *</label>
+          <input type="number" min="0" name="realisasi_serapan" required value="${Number(cur.realisasi_serapan || 0)}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          <p class="text-[11px] text-slate-400 mt-1">Digunakan untuk tabel perbandingan persentase serapan anggaran antar tahun.</p>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">Simpan Realisasi TA ${yr}</button>
+      </form>
+      `
+    );
+  },
+
+  submitUpdateSerapan(e, yr) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const state = this.getRkklRevisiState();
+    if (state.years[yr]) {
+      state.years[yr].realisasi_serapan = Number(fd.get('realisasi_serapan') || 0);
+      this.saveRkklRevisiState(state);
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast(`Serapan anggaran TA ${yr} diperbarui.`, 'success');
+    this.render();
+  },
+
+  copyTemplateToYear(targetYear) {
+    const state = this.getRkklRevisiState();
+    const src = state.years['2026'] || state.years[this.rkklRevisiYear];
+    if (!src) return;
+    if (state.years[targetYear] && !confirm(`Template RKKL TA ${targetYear} sudah ada. Timpa dengan template TA 2026?`)) return;
+    state.years[targetYear] = {
+      ...JSON.parse(JSON.stringify(src)),
+      tahun: String(targetYear),
+      realisasi_serapan: 0
+    };
+    this.rkklRevisiYear = String(targetYear);
+    this.saveRkklRevisiState(state);
+    window.AdmisiApp.toast(`Template RKKL berhasil disalin ke TA ${targetYear}.`, 'success');
+    this.render();
+  },
+
+  syncAwalToRevisi(yr) {
+    if (!confirm('Salin ulang seluruh RKKL Awal ke kolom Revisi (Menjadi)? Perubahan revisi saat ini akan diganti.')) return;
+    const state = this.getRkklRevisiState();
+    if (state.years[yr]) {
+      state.years[yr].revisi = JSON.parse(JSON.stringify(state.years[yr].awal));
+      this.saveRkklRevisiState(state);
+      window.AdmisiApp.toast('Kolom Revisi berhasil disinkronkan dari RKKL Awal.', 'success');
+      this.render();
+    }
+  },
+
+  exportRkklRevisiExcel() {
+    if (typeof window.XLSX === 'undefined') {
+      window.AdmisiApp.toast('Library Excel belum termuat.', 'error');
+      return;
+    }
+    const state = this.getRkklRevisiState();
+    const cur = state.years[this.rkklRevisiYear];
+    const wb = window.XLSX.utils.book_new();
+    const rows1 = [
+      ['PERBANDINGAN RKKL AWAL (SEMULA) VS REVISI (MENJADI)'],
+      [`TAHUN ANGGARAN ${cur.tahun} — PUSAT ADMISI DAN PROMOSI`],
+      [],
+      ['AKUN / KODE', 'URAIAN AWAL (SEMULA)', 'VOL AWAL', 'HARGA AWAL', 'JUMLAH AWAL', '-->', 'AKUN / KODE', 'URAIAN REVISI (MENJADI)', 'VOL REVISI', 'HARGA REVISI', 'JUMLAH REVISI']
+    ];
+    (cur.awal || []).forEach((g) => {
+      const rg = (cur.revisi || []).find((x) => x.akun === g.akun) || { items: [] };
+      const totA = (g.items || []).reduce((s, i) => s + (Number(i.jumlah) || 0), 0);
+      const totR = (rg.items || []).reduce((s, i) => s + (Number(i.jumlah) || 0), 0);
+      rows1.push([g.akun, g.nama_akun, '', '', totA, '-->', g.akun, rg.nama_akun || g.nama_akun, '', '', totR]);
+      const maxLen = Math.max((g.items || []).length, (rg.items || []).length);
+      for (let i = 0; i < maxLen; i++) {
+        const ia = (g.items || [])[i];
+        const ir = (rg.items || [])[i];
+        rows1.push(['', ia ? `- ${ia.uraian}` : '', ia?.vol || '', ia ? Number(ia.harga) || 0 : '', ia ? Number(ia.jumlah) || 0 : '', '', '', ir ? `- ${ir.uraian}` : '', ir?.vol || '', ir ? Number(ir.harga) || 0 : '', ir ? Number(ir.jumlah) || 0 : '']);
+      }
+    });
+    const ws1 = window.XLSX.utils.aoa_to_sheet(rows1);
+    window.XLSX.utils.book_append_sheet(wb, ws1, `RKKL Awal vs Revisi ${cur.tahun}`);
+
+    const rows2 = [['TAHUN', 'PAGU AWAL', 'PAGU REVISI', 'REALISASI SERAPAN', 'SISA', '% SERAPAN']];
+    Object.keys(state.years || {}).sort().forEach((yr) => {
+      const yData = state.years[yr];
+      const pA = this.calcRkklGroupTotal(yData.awal);
+      const pR = this.calcRkklGroupTotal(yData.revisi);
+      const real = Number(yData.realisasi_serapan) || 0;
+      const basis = pR > 0 ? pR : pA;
+      rows2.push([yr, pA, pR, real, basis - real, `${basis > 0 ? Math.round((real / basis) * 1000) / 10 : 0}%`]);
+    });
+    const ws2 = window.XLSX.utils.aoa_to_sheet(rows2);
+    window.XLSX.utils.book_append_sheet(wb, ws2, 'Perbandingan Serapan');
+
+    window.XLSX.writeFile(wb, `RKKL_Awal_vs_Revisi_TA_${cur.tahun}.xlsx`);
+    window.AdmisiApp.toast('File Excel RKKL Awal vs Revisi berhasil diunduh.', 'success');
+  },
+
+  printRkklRevisiReport() {
+    const state = this.getRkklRevisiState();
+    const cur = state.years[this.rkklRevisiYear];
+    const { escapeHtml } = window.AdmisiUtils;
+    const fmtNum = (n) => (Number(n) || 0).toLocaleString('id-ID');
+    const sigHtml = typeof window.AdmisiUtils.buildPrintSignatureHtml === 'function' ? window.AdmisiUtils.buildPrintSignatureHtml() : '';
+
+    const buildRows = (groups) => (groups || []).map((g) => {
+      const tot = (g.items || []).reduce((s, it) => s + (Number(it.jumlah) || 0), 0);
+      return `
+        <tr style="background:#f1f5f9;font-weight:bold;">
+          <td>${escapeHtml(g.akun)}</td><td>${escapeHtml(g.nama_akun)}</td><td></td><td></td><td class="num">${fmtNum(tot)}</td><td>${escapeHtml(g.sumber_dana || 'BLU')}</td>
+        </tr>
+        ${(g.items || []).map((it) => `<tr><td></td><td>- ${escapeHtml(it.uraian)}</td><td class="num">${escapeHtml(it.vol || '')}</td><td class="num">${fmtNum(it.harga)}</td><td class="num">${fmtNum(it.jumlah)}</td><td></td></tr>`).join('')}
+      `;
+    }).join('');
+
+    const kopHtml = `
+      <div style="text-align:center;border-bottom:3px double #0f172a;padding-bottom:8px;margin-bottom:12px;">
+        <div style="font-size:12px;font-weight:700;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>
+        <div style="font-size:15px;font-weight:800;">UNIVERSITAS ISLAM NEGERI SIBER SYEKH NURJATI CIREBON</div>
+        <div style="font-size:11px;font-weight:700;">PUSAT ADMISI DAN PROMOSI</div>
+      </div>
+      <h3 style="text-align:center;margin:6px 0 10px;">PERBANDINGAN RKKL AWAL VS REVISI — TAHUN ANGGARAN ${escapeHtml(cur.tahun)}</h3>
+    `;
+
+    const tablesHtml = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div>
+          <div style="font-weight:bold;margin-bottom:4px;">RKKL AWAL (PERENCANAAN) — Total: Rp ${fmtNum(this.calcRkklGroupTotal(cur.awal))}</div>
+          <table><thead><tr><th>Akun</th><th>Uraian</th><th>Vol</th><th class="num">Harga</th><th class="num">Jumlah</th><th>SD</th></tr></thead><tbody>${buildRows(cur.awal)}</tbody></table>
+        </div>
+        <div>
+          <div style="font-weight:bold;margin-bottom:4px;">RKKL REVISI (MENJADI) — Total: Rp ${fmtNum(this.calcRkklGroupTotal(cur.revisi))}</div>
+          <table><thead><tr><th>Akun</th><th>Uraian</th><th>Vol</th><th class="num">Harga</th><th class="num">Jumlah</th><th>SD</th></tr></thead><tbody>${buildRows(cur.revisi)}</tbody></table>
+        </div>
+      </div>
+    `;
+
+    const printStyles = `
+      <style id="rpd-print-style">
+        @media print {
+          @page { margin: 8mm 10mm; size: landscape; }
+          body > *:not(#rpd-print-area) { display: none !important; }
+          #rpd-print-area { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; font-family: Arial, sans-serif !important; font-size: 9px !important; }
+          #rpd-print-area table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+          #rpd-print-area th, #rpd-print-area td { border: 1px solid #94a3b8; padding: 3px 4px; text-align: left; }
+          #rpd-print-area th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-weight: 700; }
+          #rpd-print-area .num { text-align: right; white-space: nowrap; }
+        }
+      </style>
+    `;
+
+    let oldStyle = document.getElementById('rpd-print-style');
+    if (oldStyle) oldStyle.remove();
+    document.head.insertAdjacentHTML('beforeend', printStyles);
+
+    let printArea = document.getElementById('rpd-print-area');
+    if (!printArea) {
+      printArea = document.createElement('div');
+      printArea.id = 'rpd-print-area';
+      printArea.className = 'hidden';
+      document.body.appendChild(printArea);
+    }
+    printArea.innerHTML = `${kopHtml}${tablesHtml}${sigHtml}`;
+
+    window.AdmisiApp.openModal(
+      `Preview Cetak RKKL Awal vs Revisi TA ${escapeHtml(cur.tahun)}`,
+      `
+      <div class="space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-200">
+          <span class="text-xs text-slate-600">Preview dokumen perbandingan RKKL siap cetak.</span>
+          <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+            <i class="fa-solid fa-print mr-1.5"></i>Cetak / Simpan PDF
+          </button>
+        </div>
+        <div class="overflow-x-auto max-h-[60vh] border border-slate-200 rounded-xl p-3 bg-white text-[10px]">
+          <style>
+            .rkkl-prev table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 9px; }
+            .rkkl-prev th, .rkkl-prev td { border: 1px solid #94a3b8; padding: 3px 4px; text-align: left; }
+            .rkkl-prev th { background: #f1f5f9; font-weight: 700; }
+            .rkkl-prev .num { text-align: right; white-space: nowrap; }
+          </style>
+          <div class="rkkl-prev">${kopHtml}${tablesHtml}${sigHtml}</div>
+        </div>
+      </div>
+      `
+    );
     setTimeout(() => {
       try { window.print(); } catch (_) {}
     }, 250);

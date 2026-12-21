@@ -1650,7 +1650,8 @@ window.AdmisiStore = (function () {
       ttd_jabatan: (payload.ttd_jabatan !== undefined ? String(payload.ttd_jabatan) : (db.unit_settings.ttd_jabatan || 'Kepala Pusat Admisi dan Promosi')).trim(),
       ttd_nip: (payload.ttd_nip !== undefined ? String(payload.ttd_nip) : (db.unit_settings.ttd_nip || '')).trim(),
       ttd_image_data: payload.ttd_image_data !== undefined ? payload.ttd_image_data : (db.unit_settings.ttd_image_data || ''),
-      rpd_data: payload.rpd_data !== undefined ? payload.rpd_data : (db.unit_settings.rpd_data || null)
+      rpd_data: payload.rpd_data !== undefined ? payload.rpd_data : (db.unit_settings.rpd_data || null),
+      rkkl_revisi_data: payload.rkkl_revisi_data !== undefined ? payload.rkkl_revisi_data : (db.unit_settings.rkkl_revisi_data || null)
     };
     pushNotification('Pengaturan Unit Disimpan', `Profil & personel ${db.unit_settings.nama_unit} diperbarui.`, 'pengaturan');
     save();
@@ -1664,6 +1665,17 @@ window.AdmisiStore = (function () {
   function saveRpdData(rpdData) {
     if (!db.unit_settings) db.unit_settings = {};
     db.unit_settings.rpd_data = rpdData;
+    save();
+    return { ok: true };
+  }
+
+  function getRkklRevisiData() {
+    return (db.unit_settings && db.unit_settings.rkkl_revisi_data) ? db.unit_settings.rkkl_revisi_data : null;
+  }
+
+  function saveRkklRevisiData(data) {
+    if (!db.unit_settings) db.unit_settings = {};
+    db.unit_settings.rkkl_revisi_data = data;
     save();
     return { ok: true };
   }
@@ -2164,6 +2176,8 @@ window.AdmisiStore = (function () {
     getTotalKeuanganSummary,
     getRpdData,
     saveRpdData,
+    getRkklRevisiData,
+    saveRkklRevisiData,
     addMasterRkkl,
     updateMasterRkkl,
     saveRkklComponents,
