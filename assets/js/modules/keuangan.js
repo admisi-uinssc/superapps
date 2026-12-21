@@ -13,8 +13,8 @@ window.AdmisiModules.keuangan = {
   lraDateFrom: '',
   lraDateTo: '',
   rpdFilterView: 'Semua', // 'Semua' | 'Tahunan' | 'Bulanan' | 'Kegiatan'
-  rpdFilterYear: '2026',
-  rpdFilterMonth: 'Mei',
+  rpdFilterYear: '2027',
+  rpdFilterMonth: 'Januari',
 
   setLraDateFilter(field, val) {
     this[field] = val;
@@ -1763,76 +1763,23 @@ window.AdmisiModules.keuangan = {
   RPD_MONTHS: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
 
   getDefaultRpdData() {
+    const emptyMonths = () => ({ Januari: 0, Februari: 0, Maret: 0, April: 0, Mei: 0, Juni: 0, Juli: 0, Agustus: 0, September: 0, Oktober: 0, November: 0, Desember: 0 });
     return {
+      version: '2027_clean',
       accounts: [
-        {
-          id: 'rpd_acc_525112',
-          tahun: '2026',
-          kode: 'KD',
-          akun: '525112',
-          uraian: 'Belanja Barang',
-          pagu: 95114000,
-          blokir: 1548000,
-          realisasi_sd: 6250000,
-          months: { Januari: 0, Februari: 6250000, Maret: 0, April: 7275000, Mei: 0, Juni: 5250000, Juli: 6000000, Agustus: 9250000, September: 3000000, Oktober: 4500000, November: 8122500, Desember: 5327000 }
-        },
-        {
-          id: 'rpd_acc_525113',
-          tahun: '2026',
-          kode: 'KD',
-          akun: '525113',
-          uraian: 'Belanja Jasa',
-          pagu: 55600000,
-          blokir: 0,
-          realisasi_sd: 0,
-          months: { Januari: 0, Februari: 0, Maret: 0, April: 0, Mei: 0, Juni: 0, Juli: 3500000, Agustus: 5400000, September: 3500000, Oktober: 10800000, November: 0, Desember: 0 }
-        },
-        {
-          id: 'rpd_acc_525115',
-          tahun: '2026',
-          kode: 'KD',
-          akun: '525115',
-          uraian: 'Belanja Perjalanan',
-          pagu: 91200000,
-          blokir: 7600000,
-          realisasi_sd: 52866160,
-          months: { Januari: 0, Februari: 8957500, Maret: 12820688, April: 0, Mei: 9632836, Juni: 14140000, Juli: 0, Agustus: 5118000, September: 0, Oktober: 8350000, November: 9940000, Desember: 0 }
-        },
-        {
-          id: 'rpd_acc_525119',
-          tahun: '2026',
-          kode: 'KD',
-          akun: '525119',
-          uraian: 'Belanja Penyediaan Barang dan Jasa BLU Lainnya',
-          pagu: 84750000,
-          blokir: 0,
-          realisasi_sd: 3485000,
-          months: { Januari: 0, Februari: 3485000, Maret: 0, April: 0, Mei: 0, Juni: 0, Juli: 7500000, Agustus: 7500000, September: 15000000, Oktober: 0, November: 0, Desember: 0 }
-        },
-        {
-          id: 'rpd_acc_525171',
-          tahun: '2026',
-          kode: 'KD',
-          akun: '525171',
-          uraian: 'Belanja Imbalan Kerja untuk Pegawai BLU - Nonremunerasi BLU',
-          pagu: 73336000,
-          blokir: 20852000,
-          realisasi_sd: 0,
-          months: { Januari: 0, Februari: 0, Maret: 0, April: 0, Mei: 8920000, Juni: 4112000, Juli: 4112000, Agustus: 4112000, September: 4112000, Oktober: 4112000, November: 4112000, Desember: 6442000 }
-        }
+        { id: 'rpd_acc_525112', tahun: '2027', kode: 'KD', akun: '525112', uraian: 'Belanja Barang', pagu: 0, blokir: 0, realisasi_sd: 0, months: emptyMonths() },
+        { id: 'rpd_acc_525113', tahun: '2027', kode: 'KD', akun: '525113', uraian: 'Belanja Jasa', pagu: 0, blokir: 0, realisasi_sd: 0, months: emptyMonths() },
+        { id: 'rpd_acc_525115', tahun: '2027', kode: 'KD', akun: '525115', uraian: 'Belanja Perjalanan', pagu: 0, blokir: 0, realisasi_sd: 0, months: emptyMonths() },
+        { id: 'rpd_acc_525119', tahun: '2027', kode: 'KD', akun: '525119', uraian: 'Belanja Penyediaan Barang dan Jasa BLU Lainnya', pagu: 0, blokir: 0, realisasi_sd: 0, months: emptyMonths() },
+        { id: 'rpd_acc_525171', tahun: '2027', kode: 'KD', akun: '525171', uraian: 'Belanja Imbalan Kerja untuk Pegawai BLU - Nonremunerasi BLU', pagu: 0, blokir: 0, realisasi_sd: 0, months: emptyMonths() }
       ],
-      kegiatan: [
-        { id: 'rpd_keg_1', tahun: '2026', bulan: 'Mei', akun: '525115', uraian: 'Perjalanan Dinas dalam Negeri', pagu: 4952836, tanggal: '27-28 April 2026', pic: 'Ketua Admisi', tempat: 'Purwokerto', ket: '', applied_pagu: 0 },
-        { id: 'rpd_keg_2', tahun: '2026', bulan: 'Mei', akun: '525115', uraian: 'Perjalanan Dinas dalam Negeri', pagu: 3090000, tanggal: '11-13 Mei 2026', pic: 'Ketua Admisi', tempat: 'The Grand Platinum Jakarta Pusat', ket: '', applied_pagu: 0 },
-        { id: 'rpd_keg_3', tahun: '2026', bulan: 'Mei', akun: '525112', uraian: 'Belanja Barang', pagu: 4005000, tanggal: '21 Mei 2026', pic: 'Sekretaris Admisi', tempat: 'UIN Siber Syekh Nurjati Cirebon', ket: '', applied_pagu: 0 },
-        { id: 'rpd_keg_4', tahun: '2026', bulan: 'Mei', akun: '525119', uraian: 'Belanja Imbalan Kerja untuk Pegawai BLU - Nonremunerasi BLU', pagu: 8920000, tanggal: 'Januari-April 2026', pic: 'Ketua Admisi', tempat: 'UIN Siber Syekh Nurjati Cirebon', ket: '', applied_pagu: 0 }
-      ]
+      kegiatan: []
     };
   },
 
   getRpdState() {
     let data = window.AdmisiStore.getRpdData();
-    if (!data || !Array.isArray(data.accounts)) {
+    if (!data || !Array.isArray(data.accounts) || data.version !== '2027_clean') {
       data = this.getDefaultRpdData();
       window.AdmisiStore.saveRpdData(data);
     }
@@ -1903,8 +1850,8 @@ window.AdmisiModules.keuangan = {
               <option value="Kegiatan" ${viewFilter === 'Kegiatan' ? 'selected' : ''}>Form Kegiatan</option>
             </select>
             <select onchange="AdmisiModules.keuangan.rpdFilterYear=this.value; AdmisiModules.keuangan.render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
-              <option value="2026" ${yearFilter === '2026' ? 'selected' : ''}>TA 2026</option>
               <option value="2027" ${yearFilter === '2027' ? 'selected' : ''}>TA 2027</option>
+              <option value="2028" ${yearFilter === '2028' ? 'selected' : ''}>TA 2028</option>
               <option value="Semua" ${yearFilter === 'Semua' ? 'selected' : ''}>Semua Tahun</option>
             </select>
             <select onchange="AdmisiModules.keuangan.rpdFilterMonth=this.value; AdmisiModules.keuangan.render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
@@ -2144,7 +2091,7 @@ window.AdmisiModules.keuangan = {
         <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Tahun *</label>
-            <input name="tahun" required value="${escapeHtml(acc?.tahun || (this.rpdFilterYear === 'Semua' ? '2026' : this.rpdFilterYear))}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            <input name="tahun" required value="${escapeHtml(acc?.tahun || (this.rpdFilterYear === 'Semua' ? '2027' : this.rpdFilterYear))}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
           </div>
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Kode *</label>
@@ -2236,8 +2183,8 @@ window.AdmisiModules.keuangan = {
     const state = this.getRpdState();
     const keg = id ? (state.kegiatan || []).find((k) => k.id === id) : null;
     const { escapeHtml } = window.AdmisiUtils;
-    const activeYear = keg?.tahun || (this.rpdFilterYear === 'Semua' ? '2026' : this.rpdFilterYear);
-    const activeMonth = keg?.bulan || (this.rpdFilterMonth === 'Semua' ? 'Mei' : this.rpdFilterMonth);
+    const activeYear = keg?.tahun || (this.rpdFilterYear === 'Semua' ? '2027' : this.rpdFilterYear);
+    const activeMonth = keg?.bulan || (this.rpdFilterMonth === 'Semua' ? 'Januari' : this.rpdFilterMonth);
     const accounts = (state.accounts || []).filter((a) => String(a.tahun || '2026') === String(activeYear));
 
     window.AdmisiApp.openModal(
