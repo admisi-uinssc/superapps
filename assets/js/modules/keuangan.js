@@ -19,6 +19,12 @@ window.AdmisiModules.keuangan = {
   masterYearFilter: 'Semua',
   rkklCompareYearFilter: 'Semua',
   dashboardYearFilter: '2027',
+  expandedMasterIds: {},
+
+  toggleMasterExpand(id) {
+    this.expandedMasterIds[id] = !this.expandedMasterIds[id];
+    this.render();
+  },
 
   setLraDateFilter(field, val) {
     this[field] = val;
@@ -550,20 +556,32 @@ window.AdmisiModules.keuangan = {
               <tbody class="divide-y divide-slate-100 text-xs">
                 ${(db.master_rkkl || []).filter((r) => this.masterYearFilter === 'Semua' || String(r.tahun_anggaran || '2027') === this.masterYearFilter).map((r) => {
                   const m = window.AdmisiStore.getRkklMetrics(r.id);
-                  const compCount = Array.isArray(r.detail_komponen) ? r.detail_komponen.length : 0;
+                  const comps = Array.isArray(r.detail_komponen) ? r.detail_komponen : [];
+                  const compCount = comps.length;
+                  const isOpen = !!this.expandedMasterIds[r.id];
                   return `
-                    <tr class="hover:bg-slate-50/70">
+                    <tr class="transition ${isOpen ? 'bg-lime-50/80' : 'hover:bg-slate-50/70'}">
                       <td class="py-3 pr-3">
                         <div class="flex items-center gap-2">
-                          <span class="font-bold text-indigo-700">${escapeHtml(r.kode_akun)}</span>
+                          <button type="button" onclick="AdmisiModules.keuangan.toggleMasterExpand('${r.id}')" class="w-5 h-5 rounded hover:bg-slate-200/70 inline-flex items-center justify-center text-slate-600 cursor-pointer print:hidden" title="Lihat Rincian Item">
+                            <i class="fa-solid ${isOpen ? 'fa-chevron-down text-emerald-700' : 'fa-chevron-right'} text-[10px]"></i>
+                          </button>
+                          <span class="font-bold text-emerald-700">${escapeHtml(r.kode_akun)}</span>
                           ${r.sumber_dana ? `<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-bold">${escapeHtml(r.sumber_dana)}</span>` : ''}
+                          <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(String(r.tahun_anggaran || '2027'))}</span>
                         </div>
-                        <div class="font-semibold text-slate-800">${escapeHtml(r.nama_akun)}</div>
-                        <div class="text-[11px] text-slate-400">${escapeHtml(r.program_output)} (${r.tahun_anggaran})</div>
-                        <button onclick="AdmisiModules.keuangan.openRkklDetail('${r.id}')" class="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer print:hidden">
-                          <i class="fa-solid fa-list-ul text-[10px]"></i>
-                          <span>${compCount > 0 ? `Kelola ${compCount} Komponen` : '+ Tambah Komponen'}</span>
-                        </button>
+                        <div class="font-semibold text-slate-800 pl-7">${escapeHtml(r.nama_akun)}</div>
+                        <div class="text-[11px] text-slate-400 pl-7">${escapeHtml(r.program_output)}</div>
+                        <div class="pl-7 mt-1 flex items-center gap-3 print:hidden">
+                          <button type="button" onclick="AdmisiModules.keuangan.toggleMasterExpand('${r.id}')" class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer">
+                            <i class="fa-solid ${isOpen ? 'fa-caret-down' : 'fa-caret-right'} text-[10px]"></i>
+                            <span>${compCount} Rincian Item</span>
+                          </button>
+                          <button type="button" onclick="AdmisiModules.keuangan.openRkklDetail('${r.id}')" class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer">
+                            <i class="fa-solid fa-pen text-[9px]"></i>
+                            <span>Kelola</span>
+                          </button>
+                        </div>
                       </td>
                       <td class="py-3 pr-3 text-right font-semibold text-slate-700 whitespace-nowrap">${formatRupiah(m.paguAwal)}</td>
                       <td class="py-3 pr-3 text-right text-indigo-600 font-semibold whitespace-nowrap">${formatRupiah(m.komitmenRab)}</td>
@@ -580,6 +598,21 @@ window.AdmisiModules.keuangan = {
                         ` : `<span class="text-[11px] text-slate-300">-</span>`}
                       </td>
                     </tr>
+                    ${isOpen ? (comps.length === 0 ? `
+                      <tr class="bg-slate-50/70">
+                        <td colspan="6" class="py-3 pl-10 text-xs text-slate-400">Belum ada rincian item. Klik <strong>Kelola</strong> untuk menambah.</td>
+                      </tr>
+                    ` : comps.map((c, idx) => `
+                      <tr class="${idx % 2 === 1 ? 'bg-slate-100/70' : 'bg-white'} text-xs border-b border-slate-100">
+                        <td class="py-2 pr-3 pl-8" colspan="4">
+                          <span class="font-bold text-slate-700 mr-2">${idx + 1}.</span>
+                          <span class="text-slate-700">${escapeHtml(c.item || '-')}</span>
+                          ${c.volume ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 text-[10px] font-bold">${escapeHtml(c.volume)}</span>` : ''}
+                        </td>
+                        <td class="py-2 pr-3 text-right font-bold text-slate-900 whitespace-nowrap">${formatRupiah(Number(c.jumlah) || 0)}</td>
+                        <td class="py-2 text-right text-slate-400 text-[10px] print:hidden">&bull;</td>
+                      </tr>
+                    `).join('')) : ''}
                   `;
                 }).join('')}
               </tbody>
