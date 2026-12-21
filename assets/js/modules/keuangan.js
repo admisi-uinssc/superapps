@@ -16,6 +16,8 @@ window.AdmisiModules.keuangan = {
   rpdFilterYear: '2027',
   rpdFilterMonth: 'Januari',
   rkklRevisiYear: '2026',
+  masterYearFilter: 'Semua',
+  rkklCompareYearFilter: 'Semua',
 
   setLraDateFilter(field, val) {
     this[field] = val;
@@ -507,7 +509,15 @@ window.AdmisiModules.keuangan = {
 
         <!-- Tabel Master RKKL -->
         <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 class="text-sm font-bold text-slate-900 mb-4">Daftar Pagu &amp; Sisa Anggaran RKKL Real-Time</h3>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 class="text-sm font-bold text-slate-900">Daftar Pagu &amp; Sisa Anggaran RKKL Real-Time</h3>
+            <select onchange="AdmisiModules.keuangan.masterYearFilter=this.value; AdmisiModules.keuangan.render();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50">
+              <option value="Semua" ${this.masterYearFilter === 'Semua' ? 'selected' : ''}>Semua Tahun</option>
+              <option value="2026" ${this.masterYearFilter === '2026' ? 'selected' : ''}>TA 2026</option>
+              <option value="2027" ${this.masterYearFilter === '2027' ? 'selected' : ''}>TA 2027</option>
+              <option value="2028" ${this.masterYearFilter === '2028' ? 'selected' : ''}>TA 2028</option>
+            </select>
+          </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
@@ -521,7 +531,7 @@ window.AdmisiModules.keuangan = {
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 text-xs">
-                ${db.master_rkkl.map((r) => {
+                ${(db.master_rkkl || []).filter((r) => this.masterYearFilter === 'Semua' || String(r.tahun_anggaran || '2027') === this.masterYearFilter).map((r) => {
                   const m = window.AdmisiStore.getRkklMetrics(r.id);
                   const compCount = Array.isArray(r.detail_komponen) ? r.detail_komponen.length : 0;
                   return `
@@ -2734,8 +2744,45 @@ window.AdmisiModules.keuangan = {
           realisasi_serapan: 228252524,
           awal: awal2026,
           revisi: revisi2026
-        }
-      }
+        },
+        '2027': this.buildRkklYearFromMaster('2027')
+      },
+      version: '2027_from_master'
+    };
+  },
+
+  buildRkklYearFromMaster(targetYear = '2027') {
+    const db = window.AdmisiStore.getDB();
+    const masterList = (db.master_rkkl || []).filter((r) => String(r.tahun_anggaran || '2027') === String(targetYear));
+    const groups = masterList.map((r, gIdx) => {
+      const comps = Array.isArray(r.detail_komponen) && r.detail_komponen.length > 0
+        ? r.detail_komponen
+        : [{ item: r.nama_akun || 'Operasional', volume: '1 THN', harga_satuan: Number(r.pagu_awal) || 0, jumlah: Number(r.pagu_awal) || 0 }];
+      return {
+        akun: String(r.kode_akun || '').trim(),
+        nama_akun: String(r.nama_akun || '').trim(),
+        sumber_dana: r.sumber_dana || 'BLU',
+        items: comps.map((c, iIdx) => ({
+          id: `m_${targetYear}_${gIdx}_${iIdx}`,
+          uraian: String(c.item || '').trim(),
+          vol: String(c.volume || '').trim(),
+          harga: Number(c.harga_satuan) || 0,
+          jumlah: Number(c.jumlah) || 0,
+          highlight: false
+        }))
+      };
+    });
+    const fin = window.AdmisiStore.getTotalKeuanganSummary();
+    return {
+      tahun: String(targetYear),
+      program: '025.04.DK — Program Pendidikan Tinggi',
+      kegiatan: '2132 — Peningkatan Akses, Mutu, Relevansi, dan Daya Saing Pendidikan Tinggi Keagamaan Islam',
+      kro: '2132.BGC — Tata Kelola Kelembagaan Publik Bidang Pendidikan [Base Line] Lokasi : JAWA BARAT',
+      ro: '2132.BGC.001 — PTKIN yang meningkat kualitas layanan pendidikannya melalui BLU',
+      komponen: 'KD — KEGIATAN OPERASIONAL RUTIN PERKANTORAN DAN LAYANAN PADA PUSAT ADMISI DAN PROMOSI',
+      realisasi_serapan: String(targetYear) === '2027' ? (Number(fin.totalRealisasi) || 0) : 0,
+      awal: groups,
+      revisi: JSON.parse(JSON.stringify(groups))
     };
   },
 
@@ -2743,6 +2790,10 @@ window.AdmisiModules.keuangan = {
     let data = window.AdmisiStore.getRkklRevisiData();
     if (!data || !data.years || !data.years['2026']) {
       data = this.getDefaultRkklRevisiData();
+      window.AdmisiStore.saveRkklRevisiData(data);
+    } else if (data.version !== '2027_from_master' || !data.years['2027']) {
+      data.years['2027'] = this.buildRkklYearFromMaster('2027');
+      data.version = '2027_from_master';
       window.AdmisiStore.saveRkklRevisiData(data);
     }
     return data;
@@ -2839,9 +2890,15 @@ window.AdmisiModules.keuangan = {
               <h3 class="text-sm font-bold text-slate-900">Perbandingan Pagu &amp; Serapan Anggaran per Tahun</h3>
               <p class="text-xs text-slate-500">Membandingkan RKKL Awal (Perencanaan), Revisi ("Menjadi"), dan Realisasi Serapan Anggaran lintas tahun.</p>
             </div>
-            <button type="button" onclick="AdmisiModules.keuangan.openUpdateSerapanModal('${escapeHtml(this.rkklRevisiYear)}')" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer">
-              <i class="fa-solid fa-pen mr-1"></i>Update Serapan TA ${escapeHtml(this.rkklRevisiYear)}
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="AdmisiModules.keuangan.rkklCompareYearFilter=this.value; AdmisiModules.keuangan.render();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50">
+                <option value="Semua" ${this.rkklCompareYearFilter === 'Semua' ? 'selected' : ''}>Semua Tahun</option>
+                ${yearKeys.map((y) => `<option value="${escapeHtml(y)}" ${this.rkklCompareYearFilter === y ? 'selected' : ''}>TA ${escapeHtml(y)}</option>`).join('')}
+              </select>
+              <button type="button" onclick="AdmisiModules.keuangan.openUpdateSerapanModal('${escapeHtml(this.rkklRevisiYear)}')" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-pen mr-1"></i>Update Serapan TA ${escapeHtml(this.rkklRevisiYear)}
+              </button>
+            </div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -2856,7 +2913,7 @@ window.AdmisiModules.keuangan = {
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${comparisonRows.map((r) => `
+                ${comparisonRows.filter((r) => this.rkklCompareYearFilter === 'Semua' || String(r.yr).startsWith(this.rkklCompareYearFilter)).map((r) => `
                   <tr class="hover:bg-slate-50">
                     <td class="p-2.5 font-extrabold text-slate-900">TA ${escapeHtml(r.yr)}</td>
                     <td class="p-2.5 text-right font-semibold">${formatRupiah(r.pAwal)}</td>
@@ -2877,10 +2934,10 @@ window.AdmisiModules.keuangan = {
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2">
             <select onchange="AdmisiModules.keuangan.rkklRevisiYear=this.value; AdmisiModules.keuangan.render();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50">
-              ${yearKeys.map((y) => `<option value="${escapeHtml(y)}" ${this.rkklRevisiYear === y ? 'selected' : ''}>Template RKKL TA ${escapeHtml(y)}</option>`).join('')}
+              ${yearKeys.map((y) => `<option value="${escapeHtml(y)}" ${this.rkklRevisiYear === y ? 'selected' : ''}>RKKL TA ${escapeHtml(y)}</option>`).join('')}
             </select>
-            <button type="button" onclick="AdmisiModules.keuangan.copyTemplateToYear('2027')" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold cursor-pointer">
-              <i class="fa-solid fa-copy mr-1"></i>Salin Template 2026 &rarr; TA 2027
+            <button type="button" onclick="AdmisiModules.keuangan.sync2027FromMaster()" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-arrows-rotate mr-1"></i>Sinkron TA 2027 dari Master RKKL
             </button>
             <button type="button" onclick="AdmisiModules.keuangan.syncAwalToRevisi('${escapeHtml(this.rkklRevisiYear)}')" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer" title="Reset kolom Revisi agar mengikuti RKKL Awal sebelum diubah">
               <i class="fa-solid fa-rotate mr-1"></i>Reset Revisi dari Awal
@@ -3077,6 +3134,18 @@ window.AdmisiModules.keuangan = {
     }
     window.AdmisiApp.closeModal();
     window.AdmisiApp.toast(`Serapan anggaran TA ${yr} diperbarui.`, 'success');
+    this.render();
+  },
+
+  sync2027FromMaster() {
+    const state = this.getRkklRevisiState();
+    const built = this.buildRkklYearFromMaster('2027');
+    if (state.years['2027'] && !confirm('Perbarui RKKL Awal & Revisi TA 2027 sesuai item terbaru di Master RKKL?')) return;
+    state.years['2027'] = built;
+    state.version = '2027_from_master';
+    this.rkklRevisiYear = '2027';
+    this.saveRkklRevisiState(state);
+    window.AdmisiApp.toast('RKKL TA 2027 berhasil disinkronkan dari Master RKKL (template 2026).', 'success');
     this.render();
   },
 
