@@ -653,7 +653,7 @@ window.AdmisiModules.persuratan = {
             <div class="flex justify-end pt-4">
               <div class="w-64">
                 <div>${escapeHtml(b.penandatangan || 'Kepala Pusat Admisi dan Promosi')},</div>
-                ${(b.ttd_image_data || unit.ttd_image_data) ? `<div class="my-1"><img src="${b.ttd_image_data || unit.ttd_image_data}" alt="TTD" class="h-16 max-w-[180px] object-contain" /></div>` : '<div class="h-16"></div>'}
+                <div class="my-1"><img src="${b.ttd_image_data || unit.ttd_image_data || '/assets/img/ttd-stempel-basiran.png'}" alt="TTD & Stempel" class="h-20 max-w-[200px] object-contain" /></div>
                 <div class="font-bold underline">${escapeHtml(unit.pimpinan_unit || '______________________')}</div>
                 ${b.nip ? `<div class="text-[11px]">NIP. ${escapeHtml(b.nip)}</div>` : ''}
               </div>
@@ -982,7 +982,7 @@ window.AdmisiModules.persuratan = {
               <div class="flex justify-end pt-4">
                 <div class="w-72">
                   <div class="whitespace-pre-line">${escapeHtml(t.penandatangan)},</div>
-                  ${(t.ttd_image_data || (window.AdmisiStore.getDB().unit_settings || {}).ttd_image_data) ? `<div class="my-1"><img src="${t.ttd_image_data || window.AdmisiStore.getDB().unit_settings.ttd_image_data}" alt="TTD" class="h-16 max-w-[180px] object-contain" /></div>` : '<div class="h-16"></div>'}
+                  <div class="my-1"><img src="${t.ttd_image_data || (window.AdmisiStore.getDB().unit_settings || {}).ttd_image_data || '/assets/img/ttd-stempel-basiran.png'}" alt="TTD & Stempel" class="h-20 max-w-[200px] object-contain" /></div>
                   <div class="font-bold underline">${escapeHtml(t.nama_pejabat || '______________________')}</div>
                   ${t.nip ? `<div class="text-[11px]">NIP. ${escapeHtml(t.nip)}</div>` : ''}
                 </div>
@@ -1183,7 +1183,7 @@ window.AdmisiModules.persuratan = {
     const { escapeHtml } = window.AdmisiUtils;
     const isDispensasi = letter.tplId === 'surat_dispensasi';
     const logoUrl = `${window.location.origin}/assets/img/${isDispensasi ? 'logo-admisi-kop.png' : 'logo-uinssc-kop.png'}`;
-    const ttdImgData = letter.ttd_image_data || unit.ttd_image_data || '';
+    const ttdImgData = letter.ttd_image_data || unit.ttd_image_data || `${window.location.origin}/assets/img/ttd-stempel-basiran.png`;
     const kopHtml = isDispensasi
       ? `
         <div class="kop">
@@ -1246,7 +1246,7 @@ window.AdmisiModules.persuratan = {
         </div>
         <div class="ttd-box">
           <div style="white-space:pre-line;">${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},</div>
-          ${ttdImgData ? `<div style="margin:4px 0;"><img src="${ttdImgData}" alt="TTD" style="height:64px;max-width:180px;object-fit:contain;" /></div>` : '<div class="space"></div>'}
+          ${ttdImgData ? `<div style="margin:2px 0;"><img src="${ttdImgData}" alt="TTD & Stempel" style="height:82px;max-width:210px;object-fit:contain;" /></div>` : '<div class="space"></div>'}
           <div style="font-weight:700;text-decoration:underline;">${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || '______________________')}</div>
           ${letter.nip ? `<div>NIP. ${escapeHtml(letter.nip)}</div>` : ''}
         </div>
@@ -1380,7 +1380,7 @@ window.AdmisiModules.persuratan = {
         <p>Kepada Yth.<br/><b>${escapeHtml(letter.tujuan || 'Tujuan Surat')}</b><br/>di Tempat</p>
         <div style="text-align:justify;">${this.formatLetterBodyHtml(bodyText)}</div>
         <br/><br/>
-        <p style="margin-left:55%;">${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/>${(letter.ttd_image_data || unit.ttd_image_data) ? `<img src="${letter.ttd_image_data || unit.ttd_image_data}" height="64" /><br/>` : '<br/><br/><br/>'}<b><u>${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || '______________________')}</u></b>${letter.nip ? `<br/>NIP. ${escapeHtml(letter.nip)}` : ''}</p>
+        <p style="margin-left:55%;">${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/><img src="${letter.ttd_image_data || unit.ttd_image_data || `${window.location.origin}/assets/img/ttd-stempel-basiran.png`}" height="80" /><br/><b><u>${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || '______________________')}</u></b>${letter.nip ? `<br/>NIP. ${escapeHtml(letter.nip)}` : ''}</p>
         ${letter.tembusan ? `<p style="font-size:11pt;"><b><u>Tembusan Yth.:</u></b><br/>${escapeHtml(letter.tembusan).replace(/\n/g, '<br/>')}</p>` : ''}
         ${letter.lampiran_tabel ? `<br clear="all" style="page-break-before:always;" />${this.buildLampiranTableHtml(letter.lampiran_judul, letter.lampiran_tabel, true)}` : ''}
       </body></html>

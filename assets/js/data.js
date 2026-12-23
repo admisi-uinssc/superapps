@@ -1175,9 +1175,8 @@ window.AdmisiUtils = {
     const pimpinan = this.escapeHtml(u.pimpinan_unit || 'Basiran');
     const jabatan = this.escapeHtml(u.ttd_jabatan || 'Kepala Pusat Admisi dan Promosi');
     const nip = u.ttd_nip ? `<div style="font-size:11px;margin-top:2px;">NIP. ${this.escapeHtml(u.ttd_nip)}</div>` : '';
-    const ttdImg = u.ttd_image_data
-      ? `<img src="${u.ttd_image_data}" alt="TTD" style="height:64px;max-width:180px;object-fit:contain;margin:6px auto;" />`
-      : `<div style="height:60px;"></div>`;
+    const ttdSrc = u.ttd_image_data || `${window.location.origin}/assets/img/ttd-stempel-basiran.png`;
+    const ttdImg = `<img src="${ttdSrc}" alt="TTD & Stempel" style="height:78px;max-width:200px;object-fit:contain;margin:4px auto;" />`;
     const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     return `
       <div style="margin-top:24px;display:flex;justify-content:flex-end;page-break-inside:avoid;">
