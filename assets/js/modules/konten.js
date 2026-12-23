@@ -233,7 +233,7 @@ window.AdmisiModules.konten = {
               </div>
             </div>
             <div>
-              <label class="block font-semibold text-slate-700 mb-1">Link Naskah (<span class="text-slate-400">01_Naskah_dan_Brief</span>)</label>
+              <label class="block font-semibold text-slate-700 mb-1">Link Script (<span class="text-slate-400">01_Naskah_dan_Brief</span>)</label>
               <input name="link_naskah" type="url" placeholder="https://docs.google.com/..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
             </div>
             <div>
@@ -308,7 +308,7 @@ window.AdmisiModules.konten = {
                       </td>
                       <td class="py-3 pr-3 whitespace-nowrap">
                         <div class="flex flex-col gap-1 text-[10px] font-bold">
-                          ${k.link_naskah ? `<a href="${escapeHtml(k.link_naskah)}" target="_blank" class="text-sky-700 hover:underline"><i class="fa-solid fa-file-lines mr-1"></i>Naskah</a>` : ''}
+                          ${k.link_naskah ? `<a href="${escapeHtml(k.link_naskah)}" target="_blank" class="text-sky-700 hover:underline"><i class="fa-solid fa-file-lines mr-1"></i>Script</a>` : ''}
                           ${k.link_bank_konten ? `<a href="${escapeHtml(k.link_bank_konten)}" target="_blank" class="text-amber-700 hover:underline"><i class="fa-solid fa-folder-open mr-1"></i>Bank Raw</a>` : ''}
                           ${k.link_hasil ? `<a href="${escapeHtml(k.link_hasil)}" target="_blank" class="text-emerald-700 hover:underline"><i class="fa-solid fa-circle-check mr-1"></i>Draft/Final</a>` : ''}
                           ${!k.link_naskah && !k.link_bank_konten && !k.link_hasil ? '<span class="text-slate-300 font-normal">-</span>' : ''}
@@ -550,7 +550,7 @@ window.AdmisiModules.konten = {
             <input name="reviewer" value="${escapeHtml(cur.reviewer || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Link Naskah (01_Naskah_dan_Brief)</label>
+            <label class="block font-semibold text-slate-700 mb-1">Link Script (01_Naskah_dan_Brief)</label>
             <input name="link_naskah" type="url" value="${escapeHtml(cur.link_naskah || '')}" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
           </div>
         </div>
@@ -621,7 +621,7 @@ window.AdmisiModules.konten = {
 
   exportCSV() {
     const list = window.AdmisiStore.getDB().kalender_konten || [];
-    const headers = ['Kode Konten', 'Judul', 'Platform', 'Status Alur', 'Nama Editor', 'ID Editor', 'Kontak WA', 'Reviewer QC', 'Target Tayang', 'Link Naskah', 'Link Bank Konten', 'Link Hasil/Final', 'Catatan Revisi'];
+    const headers = ['Kode Konten', 'Judul', 'Platform', 'Status Alur', 'Nama Editor', 'ID Editor', 'Kontak WA', 'Reviewer QC', 'Target Tayang', 'Link Script', 'Link Bank Konten', 'Link Hasil/Final', 'Catatan Revisi'];
     const rows = list.map((k, idx) => [
       k.kode_konten || `KNT-${new Date().getFullYear()}-${String(idx + 1).padStart(3, '0')}`,
       k.judul || '',
@@ -649,7 +649,7 @@ window.AdmisiModules.konten = {
     const list = window.AdmisiStore.getDB().kalender_konten || [];
     const wb = window.XLSX.utils.book_new();
     const rows = [
-      ['KODE KONTEN', 'JUDUL / IDE KONTEN', 'PLATFORM', 'STATUS ALUR', 'NAMA EDITOR', 'ID / NIM EDITOR', 'KONTAK WA', 'PIC / REVIEWER', 'TARGET TAYANG', 'LINK NASKAH', 'LINK BANK KONTEN', 'LINK HASIL / FINAL', 'CATATAN REVISI']
+      ['KODE KONTEN', 'JUDUL / IDE KONTEN', 'PLATFORM', 'STATUS ALUR', 'NAMA EDITOR', 'ID / NIM EDITOR', 'KONTAK WA', 'PIC / REVIEWER', 'TARGET TAYANG', 'LINK SCRIPT', 'LINK BANK KONTEN', 'LINK HASIL / FINAL', 'CATATAN REVISI']
     ];
     list.forEach((k, idx) => {
       rows.push([
