@@ -1,10 +1,13 @@
 window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.konten = {
-  activeTab: 'tracker', // 'tracker' | 'dashboard' | 'panduan'
+  activeTab: 'tracker', // 'tracker' | 'dashboard' | 'laporan' | 'panduan'
   filterPlatform: 'Semua',
   filterStatus: 'Semua',
+  filterTrackerEditor: 'Semua',
   filterEditor: 'Semua',
+  filterLaporanEditor: 'Semua',
+  filterLaporanStatus: 'Semua',
   searchQuery: '',
 
   STAGES: ['Proses Editing', 'Revisi', 'Selesai', 'Siap Tayang', 'Sudah Tayang'],
@@ -120,6 +123,7 @@ window.AdmisiModules.konten = {
     const tabs = [
       { id: 'tracker', label: 'Tracker Alur Produksi', icon: 'fa-diagram-project' },
       { id: 'dashboard', label: 'Dashboard Editor & Prioritas', icon: 'fa-gauge-high' },
+      { id: 'laporan', label: `Laporan Tayang (${cntSiapTayang + cntSudahTayang})`, icon: 'fa-file-contract' },
       { id: 'panduan', label: 'Panduan Alur & Rumus', icon: 'fa-folder-tree' }
     ];
 
@@ -168,8 +172,11 @@ window.AdmisiModules.konten = {
             `).join('')}
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="AdmisiModules.konten.exportExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+            <button type="button" onclick="AdmisiModules.konten.activeTab === 'laporan' ? AdmisiModules.konten.exportLaporanExcel() : AdmisiModules.konten.exportExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-excel mr-1"></i>Ekspor Excel
+            </button>
+            <button type="button" onclick="AdmisiModules.konten.activeTab === 'laporan' ? AdmisiModules.konten.exportLaporanPDF() : AdmisiModules.konten.exportPDF()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+              <i class="fa-solid fa-file-pdf mr-1"></i>Ekspor PDF
             </button>
             <button type="button" onclick="AdmisiModules.konten.exportCSV()" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-csv mr-1"></i>CSV
@@ -179,23 +186,52 @@ window.AdmisiModules.konten = {
 
         ${this.activeTab === 'tracker' ? this.renderTrackerTab(list) : ''}
         ${this.activeTab === 'dashboard' ? this.renderDashboardTab(list) : ''}
+        ${this.activeTab === 'laporan' ? this.renderLaporanTab(list) : ''}
         ${this.activeTab === 'panduan' ? this.renderPanduanTab() : ''}
       </div>
     `;
+  },
+
+  getFilteredTrackerList(rawList) {
+    const db = window.AdmisiStore.getDB();
+    const list = (rawList || db.kalender_konten || []).map((k, idx) => ({
+      ...k,
+      kode_konten: k.kode_konten || `KNT-${new Date().getFullYear()}-${String(idx + 1).padStart(3, '0')}`,
+      status_norm: k.status_norm || this.normalizeStage(k.status)
+    }));
+    const q = (this.searchQuery || '').toLowerCase();
+    return list.filter((k) => {
+      const ed = k.editor_nama || k.pic || '';
+      const mPlat = this.filterPlatform === 'Semua' || k.platform === this.filterPlatform;
+      const mSt = this.filterStatus === 'Semua' || k.status_norm === this.filterStatus;
+      const mEd = this.filterTrackerEditor === 'Semua' || ed === this.filterTrackerEditor;
+      const mQ = !q || `${k.kode_konten} ${k.judul} ${ed} ${k.reviewer || ''}`.toLowerCase().includes(q);
+      return mPlat && mSt && mEd && mQ;
+    });
+  },
+
+  getLaporanList(rawList) {
+    const db = window.AdmisiStore.getDB();
+    const list = (rawList || db.kalender_konten || []).map((k, idx) => ({
+      ...k,
+      kode_konten: k.kode_konten || `KNT-${new Date().getFullYear()}-${String(idx + 1).padStart(3, '0')}`,
+      status_norm: k.status_norm || this.normalizeStage(k.status)
+    }));
+    return list.filter((k) => {
+      const isTayangReady = k.status_norm === 'Siap Tayang' || k.status_norm === 'Sudah Tayang';
+      if (!isTayangReady) return false;
+      const ed = k.editor_nama || k.pic || '';
+      const mEd = this.filterLaporanEditor === 'Semua' || ed === this.filterLaporanEditor;
+      const mSt = this.filterLaporanStatus === 'Semua' || k.status_norm === this.filterLaporanStatus;
+      return mEd && mSt;
+    });
   },
 
   renderTrackerTab(list) {
     const roleCfg = window.AdmisiStore.getRoleConfig();
     const { escapeHtml } = window.AdmisiUtils;
     const editors = this.getDutaEditors();
-    const q = (this.searchQuery || '').toLowerCase();
-
-    const filtered = list.filter((k) => {
-      const mPlat = this.filterPlatform === 'Semua' || k.platform === this.filterPlatform;
-      const mSt = this.filterStatus === 'Semua' || k.status_norm === this.filterStatus;
-      const mQ = !q || `${k.kode_konten} ${k.judul} ${k.editor_nama || k.pic || ''} ${k.reviewer || ''}`.toLowerCase().includes(q);
-      return mPlat && mSt && mQ;
-    });
+    const filtered = this.getFilteredTrackerList(list);
 
     return `
       <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -279,7 +315,11 @@ window.AdmisiModules.konten = {
               <p class="text-xs text-slate-500">Alur: Proses Editing &rarr; Revisi &rarr; Selesai (Editor) &rarr; Siap Tayang &rarr; Sudah Tayang (Reviewer/Super Admin).</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.konten.searchQuery=this.value; AdmisiModules.konten.render();" placeholder="Cari kode, judul, editor..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-40" />
+              <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.konten.searchQuery=this.value; AdmisiModules.konten.render();" placeholder="Cari kode, judul, editor..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-36" />
+              <select onchange="AdmisiModules.konten.filterTrackerEditor=this.value; AdmisiModules.konten.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
+                <option value="Semua" ${this.filterTrackerEditor === 'Semua' ? 'selected' : ''}>Semua Editor</option>
+                ${editors.map((d) => `<option value="${escapeHtml(d.nama)}" ${this.filterTrackerEditor === d.nama ? 'selected' : ''}>${escapeHtml(d.nama)}</option>`).join('')}
+              </select>
               <select onchange="AdmisiModules.konten.filterStatus=this.value; AdmisiModules.konten.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
                 <option value="Semua" ${this.filterStatus === 'Semua' ? 'selected' : ''}>Semua Status</option>
                 ${this.STAGES.map((st) => `<option value="${escapeHtml(st)}" ${this.filterStatus === st ? 'selected' : ''}>${escapeHtml(st)}</option>`).join('')}
@@ -495,6 +535,75 @@ window.AdmisiModules.konten = {
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+    `;
+  },
+
+  renderLaporanTab(list) {
+    const { escapeHtml } = window.AdmisiUtils;
+    const editors = this.getDutaEditors();
+    const rows = this.getLaporanList(list);
+
+    return `
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Laporan Konten Siap &amp; Sudah Tayang</h3>
+            <p class="text-xs text-slate-500">Konten yang berstatus <strong>Siap Tayang</strong> atau <strong>Sudah Tayang</strong> otomatis masuk ke laporan ini lengkap dengan link File Jadi &amp; Platform.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select onchange="AdmisiModules.konten.filterLaporanEditor=this.value; AdmisiModules.konten.render();" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
+              <option value="Semua" ${this.filterLaporanEditor === 'Semua' ? 'selected' : ''}>Semua Editor</option>
+              ${editors.map((d) => `<option value="${escapeHtml(d.nama)}" ${this.filterLaporanEditor === d.nama ? 'selected' : ''}>${escapeHtml(d.nama)}</option>`).join('')}
+            </select>
+            <select onchange="AdmisiModules.konten.filterLaporanStatus=this.value; AdmisiModules.konten.render();" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
+              <option value="Semua" ${this.filterLaporanStatus === 'Semua' ? 'selected' : ''}>Siap &amp; Sudah Tayang</option>
+              <option value="Siap Tayang" ${this.filterLaporanStatus === 'Siap Tayang' ? 'selected' : ''}>Siap Tayang saja</option>
+              <option value="Sudah Tayang" ${this.filterLaporanStatus === 'Sudah Tayang' ? 'selected' : ''}>Sudah Tayang saja</option>
+            </select>
+            <button type="button" onclick="AdmisiModules.konten.exportLaporanExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
+              <i class="fa-solid fa-file-excel mr-1"></i>Ekspor Excel Laporan
+            </button>
+            <button type="button" onclick="AdmisiModules.konten.exportLaporanPDF()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer">
+              <i class="fa-solid fa-file-pdf mr-1"></i>Ekspor PDF Laporan
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase">
+                <th class="p-2.5 w-12 text-center">No</th>
+                <th class="p-2.5">Judul Konten</th>
+                <th class="p-2.5">Platform</th>
+                <th class="p-2.5">Link Drive (File Jadi)</th>
+                <th class="p-2.5">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rows.length === 0 ? '<tr><td colspan="5" class="py-10 text-center text-slate-400">Belum ada konten berstatus Siap Tayang atau Sudah Tayang.</td></tr>' : rows.map((k, idx) => {
+                const fileJadi = k.link_hasil || k.link_revisi || '';
+                return `
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-2.5 text-center font-bold text-slate-500">${idx + 1}</td>
+                    <td class="p-2.5">
+                      <div class="font-bold text-slate-900">${escapeHtml(k.judul || '-')}</div>
+                      <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(k.kode_konten || '')} &bull; Editor: ${escapeHtml(k.editor_nama || k.pic || '-')}</div>
+                    </td>
+                    <td class="p-2.5 font-semibold text-indigo-700">${escapeHtml(k.platform || '-')}</td>
+                    <td class="p-2.5">
+                      ${fileJadi ? `<a href="${escapeHtml(fileJadi)}" target="_blank" class="text-emerald-700 font-bold hover:underline break-all"><i class="fa-solid fa-circle-check mr-1"></i>${escapeHtml(fileJadi)}</a>` : '-'}
+                    </td>
+                    <td class="p-2.5">
+                      <span class="px-2.5 py-1 rounded-full border text-[10px] font-bold ${this.getStatusBadge(k.status_norm)}">${escapeHtml(k.status_norm)}</span>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
         </div>
       </div>
     `;
@@ -884,7 +993,7 @@ FIELD [Editor]
   },
 
   exportCSV() {
-    const list = window.AdmisiStore.getDB().kalender_konten || [];
+    const list = this.getFilteredTrackerList();
     const headers = ['Kode Konten', 'Judul Konten', 'Platform', 'Script (Link Drive)', 'Bank Konten (Link Drive)', 'Editor', 'ID Editor', 'No. WA Editor', 'Reviewer', 'Status', 'Catatan Revisi', 'File Jadi (Link Drive)', 'Target Tayang'];
     const rows = list.map((k, idx) => [
       k.kode_konten || `KNT-${new Date().getFullYear()}-${String(idx + 1).padStart(3, '0')}`,
@@ -901,8 +1010,9 @@ FIELD [Editor]
       k.link_hasil || '',
       k.tanggal_tayang || ''
     ]);
-    window.AdmisiUtils.exportCSV('Alur_Produksi_Konten.csv', headers, rows);
-    window.AdmisiApp.toast('File Alur_Produksi_Konten.csv berhasil diunduh.', 'success');
+    const suffix = this.filterTrackerEditor !== 'Semua' ? `_${this.filterTrackerEditor.replace(/\s+/g, '_')}` : '';
+    window.AdmisiUtils.exportCSV(`Alur_Produksi_Konten${suffix}.csv`, headers, rows);
+    window.AdmisiApp.toast(`File Alur_Produksi_Konten${suffix}.csv berhasil diunduh.`, 'success');
   },
 
   exportExcel() {
@@ -910,13 +1020,14 @@ FIELD [Editor]
       window.AdmisiApp.toast('Library Excel belum termuat.', 'error');
       return;
     }
-    const list = window.AdmisiStore.getDB().kalender_konten || [];
+    const list = this.getFilteredTrackerList();
     const wb = window.XLSX.utils.book_new();
     const rows = [
-      ['KODE KONTEN', 'JUDUL KONTEN', 'PLATFORM', 'SCRIPT (LINK DRIVE)', 'BANK KONTEN (LINK DRIVE)', 'EDITOR', 'ID / NIM EDITOR', 'NO. WA EDITOR', 'REVIEWER', 'STATUS', 'CATATAN REVISI', 'FILE JADI (LINK DRIVE)', 'TARGET TAYANG']
+      ['NO', 'KODE KONTEN', 'JUDUL KONTEN', 'PLATFORM', 'SCRIPT (LINK DRIVE)', 'BANK KONTEN (LINK DRIVE)', 'EDITOR', 'ID / NIM EDITOR', 'NO. WA EDITOR', 'REVIEWER', 'STATUS', 'CATATAN REVISI', 'FILE JADI (LINK DRIVE)', 'TARGET TAYANG']
     ];
     list.forEach((k, idx) => {
       rows.push([
+        idx + 1,
         k.kode_konten || `KNT-${new Date().getFullYear()}-${String(idx + 1).padStart(3, '0')}`,
         k.judul || '',
         k.platform || '',
@@ -928,13 +1039,127 @@ FIELD [Editor]
         k.reviewer || '',
         this.normalizeStage(k.status),
         k.catatan || '',
-        k.link_hasil || '',
+        k.link_hasil || k.link_revisi || '',
         k.tanggal_tayang || ''
       ]);
     });
     const ws = window.XLSX.utils.aoa_to_sheet(rows);
     window.XLSX.utils.book_append_sheet(wb, ws, 'Tracker_Konten');
-    window.XLSX.writeFile(wb, 'Alur_Produksi_Konten.xlsx');
-    window.AdmisiApp.toast('File Alur_Produksi_Konten.xlsx berhasil diunduh.', 'success');
+    const suffix = this.filterTrackerEditor !== 'Semua' ? `_${this.filterTrackerEditor.replace(/\s+/g, '_')}` : '';
+    window.XLSX.writeFile(wb, `Alur_Produksi_Konten${suffix}.xlsx`);
+    window.AdmisiApp.toast(`File Alur_Produksi_Konten${suffix}.xlsx berhasil diunduh.`, 'success');
+  },
+
+  exportPDF() {
+    const list = this.getFilteredTrackerList();
+    const { escapeHtml } = window.AdmisiUtils;
+    const editorLabel = this.filterTrackerEditor === 'Semua' ? 'Semua Editor' : this.filterTrackerEditor;
+    this.openPrintWindow(
+      'REKAP TRACKER ALUR PRODUKSI KONTEN',
+      `Filter Editor: ${editorLabel} | Status: ${this.filterStatus} | Platform: ${this.filterPlatform}`,
+      ['No', 'Kode', 'Judul Konten', 'Platform', 'Editor', 'Reviewer', 'Status', 'Link File Jadi'],
+      list.map((k, idx) => [
+        idx + 1,
+        escapeHtml(k.kode_konten),
+        escapeHtml(k.judul || '-'),
+        escapeHtml(k.platform || '-'),
+        escapeHtml(k.editor_nama || k.pic || '-'),
+        escapeHtml(k.reviewer || '-'),
+        escapeHtml(k.status_norm),
+        escapeHtml(k.link_hasil || k.link_revisi || '-')
+      ])
+    );
+  },
+
+  exportLaporanExcel() {
+    if (typeof window.XLSX === 'undefined') {
+      window.AdmisiApp.toast('Library Excel belum termuat.', 'error');
+      return;
+    }
+    const list = this.getLaporanList();
+    const wb = window.XLSX.utils.book_new();
+    const rows = [
+      ['NOMOR', 'JUDUL KONTEN', 'PLATFORM', 'LINK DRIVE (FILE JADI)', 'KETERANGAN']
+    ];
+    list.forEach((k, idx) => {
+      rows.push([
+        idx + 1,
+        k.judul || '',
+        k.platform || '',
+        k.link_hasil || k.link_revisi || '',
+        k.status_norm || 'Siap Tayang'
+      ]);
+    });
+    const ws = window.XLSX.utils.aoa_to_sheet(rows);
+    window.XLSX.utils.book_append_sheet(wb, ws, 'Laporan_Konten');
+    const suffix = this.filterLaporanEditor !== 'Semua' ? `_${this.filterLaporanEditor.replace(/\s+/g, '_')}` : '';
+    window.XLSX.writeFile(wb, `Laporan_Konten_Tayang${suffix}.xlsx`);
+    window.AdmisiApp.toast(`File Laporan_Konten_Tayang${suffix}.xlsx berhasil diunduh.`, 'success');
+  },
+
+  exportLaporanPDF() {
+    const list = this.getLaporanList();
+    const { escapeHtml } = window.AdmisiUtils;
+    const editorLabel = this.filterLaporanEditor === 'Semua' ? 'Semua Editor' : this.filterLaporanEditor;
+    this.openPrintWindow(
+      'LAPORAN KONTEN SIAP & SUDAH TAYANG',
+      `Filter Editor: ${editorLabel} | Keterangan: ${this.filterLaporanStatus === 'Semua' ? 'Siap & Sudah Tayang' : this.filterLaporanStatus}`,
+      ['Nomor', 'Judul Konten', 'Platform', 'Link Drive (File Jadi)', 'Keterangan'],
+      list.map((k, idx) => [
+        idx + 1,
+        escapeHtml(k.judul || '-'),
+        escapeHtml(k.platform || '-'),
+        escapeHtml(k.link_hasil || k.link_revisi || '-'),
+        escapeHtml(k.status_norm || 'Siap Tayang')
+      ])
+    );
+  },
+
+  openPrintWindow(title, subtitle, headers, rows) {
+    const w = window.open('', '_blank', 'width=1050,height=740');
+    if (!w) {
+      window.AdmisiApp.toast('Popup diblokir browser. Izinkan popup untuk ekspor PDF.', 'warning');
+      return;
+    }
+    const { escapeHtml } = window.AdmisiUtils;
+    const today = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+    w.document.write(`
+      <!doctype html>
+      <html>
+      <head>
+        <meta charset="utf-8" />
+        <title>${escapeHtml(title)}</title>
+        <style>
+          body { font-family: Arial, sans-serif; color: #0f172a; margin: 24px; font-size: 11px; }
+          .kop { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 16px; }
+          .kop h1 { margin: 0; font-size: 15px; text-transform: uppercase; }
+          .kop p { margin: 3px 0 0; font-size: 11px; color: #475569; }
+          .meta { margin-bottom: 12px; display: flex; justify-content: space-between; font-size: 11px; color: #334155; }
+          table { width: 100%; border-collapse: collapse; }
+          th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; word-break: break-word; }
+          th { background: #f1f5f9; font-weight: bold; text-transform: uppercase; font-size: 10px; }
+          @media print { @page { size: A4 landscape; margin: 12mm; } }
+        </style>
+      </head>
+      <body>
+        <div class="kop">
+          <h1>KEMENTERIAN AGAMA REPUBLIK INDONESIA<br/>UIN SIBER SYEKH NURJATI CIREBON &mdash; PUSAT ADMISI DAN PROMOSI</h1>
+          <p>${escapeHtml(title)}</p>
+        </div>
+        <div class="meta">
+          <span>${escapeHtml(subtitle)}</span>
+          <span>Tanggal Cetak: ${escapeHtml(today)}</span>
+        </div>
+        <table>
+          <thead><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${rows.length === 0 ? `<tr><td colspan="${headers.length}" style="text-align:center;color:#64748b;padding:20px;">Tidak ada data.</td></tr>` : rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>
+        <script>window.onload = () => { setTimeout(() => window.print(), 250); };<\/script>
+      </body>
+      </html>
+    `);
+    w.document.close();
   }
 };
