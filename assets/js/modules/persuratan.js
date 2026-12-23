@@ -911,11 +911,7 @@ window.AdmisiModules.persuratan = {
               <label class="block font-semibold text-slate-700 mb-1">Isi Tabel Lampiran (pisahkan kolom dengan tanda <code class="text-indigo-600">|</code>)</label>
               <textarea rows="6" oninput="AdmisiModules.persuratan.templateData.lampiran_tabel=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-[11px]">${escapeHtml(t.lampiran_tabel || '')}</textarea>
             </div>
-            <div>
-            <label class="block font-semibold text-slate-700 mb-1">Nama Pejabat &amp; Gelar</label>
-            <input value="${escapeHtml(b.nama_pejabat || 'Basiran, S.A., M.A')}" oninput="AdmisiModules.persuratan.balasanData.nama_pejabat=this.value" placeholder="Basiran, S.A., M.A" class="w-full px-3 py-1.5 rounded-xl border border-slate-200" />
-          </div>
-          <button type="button" onclick="AdmisiModules.persuratan.render()" class="w-full py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">
+            <button type="button" onclick="AdmisiModules.persuratan.render()" class="w-full py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">
               <i class="fa-solid fa-eye mr-1"></i>Perbarui Pratinjau
             </button>
           </div>
