@@ -1280,9 +1280,10 @@ window.AdmisiModules.persuratan = {
     const printStyleCss = `
       <style id="surat-print-style">
         @media print {
-          @page { margin: 14mm 18mm; size: portrait; }
+          @page { size: A4 portrait; margin: 15mm 20mm; }
           body > *:not(#surat-print-area) { display: none !important; }
           #surat-print-area { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; font-family: 'Times New Roman', Times, serif !important; font-size: 12pt !important; line-height: 1.5 !important; }
+          #surat-print-area p, #surat-print-area td, #surat-print-area th, #surat-print-area li { font-family: 'Times New Roman', Times, serif !important; font-size: 12pt !important; }
           #surat-print-area .kop { display: flex; align-items: center; gap: 16px; border-bottom: 3px solid #000; padding-bottom: 8px; margin-bottom: 16px; }
           #surat-print-area .kop img { width: 82px; height: auto; }
           #surat-print-area .kop-text { flex: 1; text-align: center; line-height: 1.25; }
@@ -1325,7 +1326,8 @@ window.AdmisiModules.persuratan = {
         </div>
         <div class="overflow-y-auto max-h-[60vh] border border-slate-200 rounded-xl p-6 bg-white text-slate-900">
           <style>
-            .surat-prev { font-family: 'Times New Roman', Times, serif; font-size: 11pt; line-height: 1.5; }
+            .surat-prev { font-family: 'Times New Roman', Times, serif; font-size: 12pt; line-height: 1.5; }
+            .surat-prev p, .surat-prev td, .surat-prev th { font-family: 'Times New Roman', Times, serif; font-size: 12pt; }
             .surat-prev .kop { display: flex; align-items: center; gap: 16px; border-bottom: 3px solid #000; padding-bottom: 8px; margin-bottom: 14px; }
             .surat-prev .kop img { width: 72px; height: auto; }
             .surat-prev .kop-text { flex: 1; text-align: center; line-height: 1.25; }
@@ -1373,8 +1375,10 @@ window.AdmisiModules.persuratan = {
 
     const htmlDoc = `
       <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-      <head><meta charset="utf-8"><title>${escapeHtml(letter.nomor_surat || 'Surat Resmi UINSSC')}</title></head>
-      <body style="font-family:'Times New Roman',serif;font-size:12pt;line-height:1.5;">
+      <head><meta charset="utf-8"><title>${escapeHtml(letter.nomor_surat || 'Surat Resmi UINSSC')}</title>
+      <style>@page Section1 { size: 21cm 29.7cm; margin: 1.5cm 2cm; } div.Section1 { page: Section1; }</style>
+      </head>
+      <body style="font-family:'Times New Roman',Times,serif;font-size:12pt;line-height:1.5;"><div class="Section1">
         <table style="width:100%;border-bottom:3px solid #000;padding-bottom:6px;margin-bottom:14px;">
           <tr>
             <td style="width:85px;vertical-align:middle;"><img src="${logoUrl}" width="76" /></td>
@@ -1395,7 +1399,7 @@ window.AdmisiModules.persuratan = {
         <p style="margin-left:50%;">Hormat kami,<br/>${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/>UIN Siber Syekh Nurjati Cirebon<br/><img src="${letter.ttd_image_data || unit.ttd_image_data || `${window.location.origin}/assets/img/ttd-stempel-basiran.png`}" height="96" /><br/><b><u>${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || 'Basiran, S.Ag., M.A.')}</u></b>${letter.nip ? `<br/>NIP. ${escapeHtml(letter.nip)}` : ''}</p>
         ${letter.tembusan ? `<p style="font-size:11pt;"><b><u>Tembusan Yth.:</u></b><br/>${escapeHtml(letter.tembusan).replace(/\n/g, '<br/>')}</p>` : ''}
         ${letter.lampiran_tabel ? `<br clear="all" style="page-break-before:always;" />${this.buildLampiranTableHtml(letter.lampiran_judul, letter.lampiran_tabel, true)}` : ''}
-      </body></html>
+      </div></body></html>
     `;
     const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword' });
     const a = document.createElement('a');
