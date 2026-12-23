@@ -155,6 +155,11 @@ window.AdmisiModules.kalender = {
             </div>
           </div>
 
+          <button type="button" onclick="AdmisiModules.persuratan.scanExistingSuratMasukEventDates()" class="w-full py-2.5 px-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition">
+            <i class="fa-solid fa-file-pdf"></i>
+            <span>Pindai Tgl Acara dari PDF Undangan</span>
+          </button>
+
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center gap-3.5">
             <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
               <i class="fa-solid fa-calendar-days"></i>

@@ -242,8 +242,8 @@ window.AdmisiModules.persuratan = {
                 <input name="tanggal_terima" type="date" value="${new Date().toISOString().slice(0, 10)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Tgl Acara (Expo/Kunjungan)</label>
-                <input name="tanggal_acara" type="date" title="Opsional: otomatis masuk Kalender Kegiatan jika perihal Expo/Kunjungan" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Tgl Pelaksanaan Kegiatan</label>
+                <input name="tanggal_acara" type="date" title="Otomatis terisi dari isi PDF undangan (atau isi manual) untuk masuk Kalender Kegiatan" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
             </div>
             <div>
@@ -264,7 +264,7 @@ window.AdmisiModules.persuratan = {
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Surat (PDF/Gambar, maks 10 MB)</label>
-              <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
+              <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onchange="AdmisiModules.persuratan.onMasukFileSelected(this)" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
             </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
               <i class="fa-solid fa-plus mr-1.5"></i>Simpan Surat Masuk
@@ -1880,7 +1880,7 @@ window.AdmisiModules.persuratan = {
             ` : ''}
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Surat (PDF/Gambar, maks 10 MB)</label>
-              <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
+              <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onchange="AdmisiModules.persuratan.onMasukFileSelected(this)" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
             </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
               <i class="fa-solid fa-file-signature mr-1.5"></i>Simpan Surat Keluar
@@ -2231,7 +2231,12 @@ window.AdmisiModules.persuratan = {
             <input name="tanggal_terima" type="date" value="${escapeHtml(sm.tanggal_terima)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tgl Pelaksanaan Kegiatan</label>
+            <input name="tanggal_acara" type="date" value="${escapeHtml(sm.tanggal_acara || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
             <select name="kategori_select" onchange="AdmisiModules.persuratan.onKategoriMasukChange(this, 'sm-edit-kat-manual')" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
               ${this.PRESET_KATEGORI_MASUK.map((k) =>
                 `<option value="${escapeHtml(k)}" ${sm.kategori === k ? 'selected' : ''}>${escapeHtml(k)}</option>`
@@ -2640,6 +2645,116 @@ window.AdmisiModules.persuratan = {
     }
     window.AdmisiApp.toast('Arsip proposal dihapus.', 'success');
     this.render();
+  },
+
+  extractEventDateFromText(rawText) {
+    const text = String(rawText || '').replace(/\s+/g, ' ');
+    if (!text) return '';
+    const months = {
+      januari: '01', jan: '01', februari: '02', feb: '02', pebruari: '02',
+      maret: '03', mar: '03', april: '04', apr: '04', mei: '05',
+      juni: '06', jun: '06', juli: '07', jul: '07', agustus: '08', agt: '08', agus: '08',
+      september: '09', sep: '09', sept: '09', oktober: '10', okt: '10',
+      november: '11', nov: '11', nopember: '11', desember: '12', des: '12'
+    };
+
+    const parseIndoMatch = (m) => {
+      const day = String(parseInt(m[1], 10)).padStart(2, '0');
+      const mon = months[m[2].toLowerCase()];
+      const yr = m[3];
+      if (!mon || Number(day) < 1 || Number(day) > 31) return '';
+      return `${yr}-${mon}-${day}`;
+    };
+
+    // 1. Prioritize date appearing after event execution keywords
+    const kwRegex = /(?:hari\s*\/\s*tanggal|tanggal\s*pelaksanaan|dilaksanakan\s*pada|diselenggarakan\s*pada|pelaksanaan|pada\s*hari|pada\s*tanggal|kegiatan\s*acara)[^0-9]{0,40}?(\d{1,2})(?:\s*(?:-|s\.?d\.?|sampai|hingga)\s*\d{1,2})?\s+(januari|februari|pebruari|maret|april|mei|juni|juli|agustus|september|oktober|november|nopember|desember)\s+(20\d{2})/i;
+    const kwMatch = text.match(kwRegex);
+    if (kwMatch) {
+      const d = parseIndoMatch(kwMatch);
+      if (d) return d;
+    }
+
+    // 2. Fallback: find all Indonesian dates in the letter; pick the last one (usually event date in body rather than letter header)
+    const allRegex = /(\d{1,2})(?:\s*(?:-|s\.?d\.?|sampai|hingga)\s*\d{1,2})?\s+(januari|februari|pebruari|maret|april|mei|juni|juli|agustus|september|oktober|november|nopember|desember)\s+(20\d{2})/gi;
+    let found = [];
+    let m;
+    while ((m = allRegex.exec(text)) !== null) {
+      const d = parseIndoMatch(m);
+      if (d) found.push(d);
+    }
+    if (found.length > 0) return found[found.length - 1];
+
+    // 3. Fallback dd/mm/yyyy or dd-mm-yyyy near execution keywords
+    const numMatch = text.match(/(?:tanggal|tgl|pada)\s*:?\s*(\d{1,2})[\/\-](\d{1,2})[\/\-](20\d{2})/i);
+    if (numMatch) {
+      const dd = String(parseInt(numMatch[1], 10)).padStart(2, '0');
+      const mm = String(parseInt(numMatch[2], 10)).padStart(2, '0');
+      return `${numMatch[3]}-${mm}-${dd}`;
+    }
+    return '';
+  },
+
+  async onMasukFileSelected(inputEl) {
+    const file = inputEl && inputEl.files ? inputEl.files[0] : null;
+    if (!file || !/\.pdf$/i.test(file.name)) return;
+    const form = inputEl.closest('form');
+    const tglAcaraInput = form ? form.querySelector('input[name="tanggal_acara"]') : null;
+    if (!tglAcaraInput) return;
+    try {
+      const pdfjs = await this.ensurePdfJs();
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+      let fullText = '';
+      const maxPages = Math.min(2, pdf.numPages || 1);
+      for (let p = 1; p <= maxPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        fullText += ' ' + (content.items || []).map((i) => i.str).join(' ');
+      }
+      const detected = this.extractEventDateFromText(fullText);
+      if (detected) {
+        tglAcaraInput.value = detected;
+        window.AdmisiApp.toast(`Tanggal pelaksanaan kegiatan terdeteksi dari isi PDF: ${detected}`, 'success');
+      }
+    } catch (_) {}
+  },
+
+  async scanExistingSuratMasukEventDates() {
+    const db = window.AdmisiStore.getDB();
+    const targets = (db.surat_masuk || []).filter((s) => {
+      const isAgenda = typeof window.AdmisiStore.classifySuratMasukAgenda === 'function' && window.AdmisiStore.classifySuratMasukAgenda(s);
+      return isAgenda && s.berkas_data && String(s.berkas_data).startsWith('data:application/pdf');
+    });
+    if (targets.length === 0) {
+      window.AdmisiApp.toast('Tidak ada PDF surat undangan Expo/Kunjungan yang perlu dipindai ulang.', 'info');
+      return;
+    }
+    let updated = 0;
+    try {
+      const pdfjs = await this.ensurePdfJs();
+      for (const s of targets) {
+        try {
+          const base64 = String(s.berkas_data).split(',')[1] || '';
+          const bin = atob(base64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const pdf = await pdfjs.getDocument({ data: bytes }).promise;
+          let fullText = '';
+          for (let p = 1; p <= Math.min(2, pdf.numPages || 1); p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            fullText += ' ' + (content.items || []).map((i) => i.str).join(' ');
+          }
+          const detected = this.extractEventDateFromText(fullText);
+          if (detected && detected !== s.tanggal_acara) {
+            window.AdmisiStore.updateSuratMasuk(s.id, { ...s, tanggal_acara: detected });
+            updated++;
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+    window.AdmisiApp.toast(updated > 0 ? `${updated} jadwal kegiatan diperbarui sesuai tanggal di isi surat PDF!` : 'Tanggal acara PDF sudah sesuai atau PDF berupa scan gambar (silakan isi manual via Edit Surat Masuk).', updated > 0 ? 'success' : 'info');
+    window.AdmisiApp.refreshAll();
   },
 
   async ensurePdfJs() {
