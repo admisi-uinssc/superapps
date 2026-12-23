@@ -2,15 +2,22 @@ window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.persuratan = {
   activeTab: 'masuk',
+  buatMode: 'balasan', // 'balasan' | 'template'
   laporanMode: 'masuk', // 'masuk' | 'keluar' | 'semua'
-  arsipView: 'nomor', // 'nomor' | 'masuk' | 'keluar' | 'sk_st'
+  arsipView: 'nomor', // 'nomor' | 'masuk' | 'keluar' | 'sk_st' | 'proposal'
   arsipSearch: '',
   arsipMonth: '',
   arsipSkFilter: 'Semua',
   masukSearch: '',
   masukFilterStatus: 'Semua',
+  masukMonthFilter: '',
+  masukPage: 1,
+  masukPageSize: 25,
   keluarSearch: '',
   keluarFilterStatus: 'Semua',
+  keluarMonthFilter: '',
+  keluarPage: 1,
+  keluarPageSize: 25,
   includeQr: true,
   klasifikasiKode: 'PP.006',
   dateFrom: '',
@@ -140,7 +147,18 @@ window.AdmisiModules.persuratan = {
   },
 
   setTab(tab) {
-    this.activeTab = tab;
+    if (tab === 'balasan' || tab === 'template') {
+      this.buatMode = tab;
+      this.activeTab = 'buat';
+    } else if (tab === 'arsip_dokumen') {
+      this.activeTab = 'arsip_dokumen';
+      if (this.arsipView !== 'sk_st' && this.arsipView !== 'proposal') this.arsipView = 'sk_st';
+    } else if (tab === 'arsip') {
+      this.activeTab = 'arsip';
+      if (this.arsipView === 'sk_st' || this.arsipView === 'proposal') this.arsipView = 'nomor';
+    } else {
+      this.activeTab = tab;
+    }
     this.render();
   },
 
@@ -164,13 +182,18 @@ window.AdmisiModules.persuratan = {
   },
 
   render() {
+    const db = window.AdmisiStore.getDB();
+    const belumDisposisiCount = (db.surat_masuk || []).filter((s) => s.disposisi_status === 'Belum Disposisi').length;
+    const menungguKirimCount = (db.surat_keluar || []).filter((s) => s.status_kirim === 'Menunggu Kirim').length;
+    const arsipDokCount = (db.arsip_sk_st || []).length + (db.arsip_proposal || []).length;
+
     const tabs = [
-      { id: 'masuk', label: 'Surat Masuk & Disposisi', icon: 'fa-inbox' },
-      { id: 'keluar', label: 'Surat Keluar & Penomoran', icon: 'fa-paper-plane' },
-      { id: 'balasan', label: 'Surat Balasan Sekolah', icon: 'fa-reply' },
-      { id: 'template', label: 'Template Surat', icon: 'fa-file-lines' },
-      { id: 'arsip', label: 'Arsip & Nomor Terpakai', icon: 'fa-box-archive' },
-      { id: 'laporan', label: 'Laporan Persuratan', icon: 'fa-chart-column' }
+      { id: 'masuk', label: 'Surat Masuk & Disposisi', icon: 'fa-inbox', badge: belumDisposisiCount, badgeCls: 'bg-rose-500 text-white' },
+      { id: 'keluar', label: 'Surat Keluar', icon: 'fa-paper-plane', badge: menungguKirimCount, badgeCls: 'bg-amber-500 text-white' },
+      { id: 'buat', label: 'Buat Surat & Balasan', icon: 'fa-file-signature', badge: 0 },
+      { id: 'arsip_dokumen', label: 'Arsip SK, ST & Proposal', icon: 'fa-folder-open', badge: arsipDokCount, badgeCls: 'bg-indigo-100 text-indigo-800' },
+      { id: 'arsip', label: 'Nomor Terpakai & Arsip', icon: 'fa-box-archive', badge: 0 },
+      { id: 'laporan', label: 'Laporan', icon: 'fa-chart-column', badge: 0 }
     ];
 
     const html = `
@@ -178,13 +201,14 @@ window.AdmisiModules.persuratan = {
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 print:hidden">
           <div class="flex flex-wrap gap-2">
             ${tabs.map((t) => `
-              <button onclick="AdmisiModules.persuratan.setTab('${t.id}')" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+              <button onclick="AdmisiModules.persuratan.setTab('${t.id}')" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
                 this.activeTab === t.id
                   ? 'bg-indigo-600 text-white shadow-sm'
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
               }">
                 <i class="fa-solid ${t.icon}"></i>
                 <span>${t.label}</span>
+                ${t.badge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${this.activeTab === t.id ? 'bg-white/20 text-white' : (t.badgeCls || 'bg-slate-200 text-slate-700')}">${t.badge}</span>` : ''}
               </button>
             `).join('')}
           </div>
@@ -200,11 +224,22 @@ window.AdmisiModules.persuratan = {
           </div>
         </div>
 
+        ${this.activeTab === 'buat' ? `
+          <div class="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-2 w-fit print:hidden">
+            <button type="button" onclick="AdmisiModules.persuratan.buatMode='balasan'; AdmisiModules.persuratan.render();" class="px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${this.buatMode === 'balasan' ? 'bg-[#065232] text-white shadow-xs' : 'text-slate-600 hover:bg-white'}">
+              <i class="fa-solid fa-reply mr-1.5"></i>Surat Balasan Sekolah
+            </button>
+            <button type="button" onclick="AdmisiModules.persuratan.buatMode='template'; AdmisiModules.persuratan.render();" class="px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${this.buatMode === 'template' ? 'bg-[#065232] text-white shadow-xs' : 'text-slate-600 hover:bg-white'}">
+              <i class="fa-solid fa-file-lines mr-1.5"></i>Template Surat Resmi
+            </button>
+          </div>
+        ` : ''}
+
         <div>
           ${this.activeTab === 'masuk' ? this.renderMasukTab() : ''}
           ${this.activeTab === 'keluar' ? this.renderKeluarTab() : ''}
-          ${this.activeTab === 'balasan' ? this.renderBalasanTab() : ''}
-          ${this.activeTab === 'template' ? this.renderTemplateTab() : ''}
+          ${this.activeTab === 'buat' ? (this.buatMode === 'template' ? this.renderTemplateTab() : this.renderBalasanTab()) : ''}
+          ${this.activeTab === 'arsip_dokumen' ? this.renderArsipTab() : ''}
           ${this.activeTab === 'arsip' ? this.renderArsipTab() : ''}
           ${this.activeTab === 'laporan' ? this.renderLaporanTab() : ''}
         </div>
@@ -277,8 +312,9 @@ window.AdmisiModules.persuratan = {
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <h3 class="text-sm font-bold text-slate-900">Agenda Surat Masuk &amp; Lembar Disposisi</h3>
             <div class="flex flex-wrap items-center gap-2 print:hidden">
-              <input type="search" value="${escapeHtml(this.masukSearch)}" oninput="AdmisiModules.persuratan.masukSearch=this.value; AdmisiModules.persuratan.render();" placeholder="Cari agenda, pengirim, perihal..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-44" />
-              <select onchange="AdmisiModules.persuratan.masukFilterStatus=this.value; AdmisiModules.persuratan.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
+              <input type="search" value="${escapeHtml(this.masukSearch)}" oninput="AdmisiModules.persuratan.masukSearch=this.value; AdmisiModules.persuratan.masukPage=1; AdmisiModules.persuratan.render();" placeholder="Cari agenda, pengirim, perihal..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-44" />
+              <input type="month" value="${escapeHtml(this.masukMonthFilter)}" onchange="AdmisiModules.persuratan.masukMonthFilter=this.value; AdmisiModules.persuratan.masukPage=1; AdmisiModules.persuratan.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white" title="Filter Bulan/Tahun" />
+              <select onchange="AdmisiModules.persuratan.masukFilterStatus=this.value; AdmisiModules.persuratan.masukPage=1; AdmisiModules.persuratan.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
                 <option value="Semua" ${this.masukFilterStatus === 'Semua' ? 'selected' : ''}>Semua Status</option>
                 <option value="Belum Disposisi" ${this.masukFilterStatus === 'Belum Disposisi' ? 'selected' : ''}>Belum Disposisi</option>
                 <option value="Dalam Proses" ${this.masukFilterStatus === 'Dalam Proses' ? 'selected' : ''}>Dalam Proses</option>
@@ -301,20 +337,25 @@ window.AdmisiModules.persuratan = {
                   const mq = (this.masukSearch || '').toLowerCase();
                   const filteredMasuk = (db.surat_masuk || []).filter((s) => {
                     const mSt = this.masukFilterStatus === 'Semua' || s.disposisi_status === this.masukFilterStatus;
+                    const mMon = !this.masukMonthFilter || String(s.tanggal_terima || '').startsWith(this.masukMonthFilter);
                     const mQ = !mq ||
                       (s.no_agenda || '').toLowerCase().includes(mq) ||
                       (s.no_surat_asal || '').toLowerCase().includes(mq) ||
                       (s.pengirim || '').toLowerCase().includes(mq) ||
                       (s.perihal || '').toLowerCase().includes(mq);
-                    return mSt && mQ;
+                    return mSt && mMon && mQ;
                   });
                   if (filteredMasuk.length === 0) return '<tr><td colspan="4" class="py-8 text-center text-slate-400">Tidak ada surat masuk sesuai filter.</td></tr>';
-                  return filteredMasuk.map((s) => {
+                  const totalPages = Math.max(1, Math.ceil(filteredMasuk.length / this.masukPageSize));
+                  if (this.masukPage > totalPages) this.masukPage = totalPages;
+                  const pagedMasuk = filteredMasuk.slice((this.masukPage - 1) * this.masukPageSize, this.masukPage * this.masukPageSize);
+                  return pagedMasuk.map((s) => {
                   const statusCls = s.disposisi_status === 'Selesai'
                     ? 'bg-emerald-50 text-emerald-700'
                     : s.disposisi_status === 'Dalam Proses'
                       ? 'bg-amber-50 text-amber-700'
                       : 'bg-rose-50 text-rose-700';
+                  const replyLetter = (db.surat_keluar || []).find((sk) => sk.surat_masuk_id === s.id);
 
                   return `
                     <tr class="hover:bg-slate-50/70">
@@ -327,12 +368,16 @@ window.AdmisiModules.persuratan = {
                         <div class="font-medium text-slate-800">${escapeHtml(s.perihal)}</div>
                         <div class="text-[11px] text-slate-500 mt-0.5">PIC: ${escapeHtml(s.disposisi_pic)}</div>
                         ${s.disposisi_catatan ? `<div class="text-[11px] italic text-slate-400 mt-0.5">"${escapeHtml(s.disposisi_catatan)}"</div>` : ''}
-                        ${s.berkas_nama ? `
-                          <button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('masuk', '${s.id}')" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold cursor-pointer print:hidden">
-                            <i class="fa-solid fa-paperclip"></i>
-                            <span class="truncate max-w-[160px]">${escapeHtml(s.berkas_nama)}</span>
-                          </button>
-                        ` : ''}
+                        <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                          ${replyLetter ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold"><i class="fa-solid fa-check-double"></i>Sudah Dibalas (${escapeHtml(replyLetter.nomor_surat)})</span>` : ''}
+                          ${s.tanggal_acara ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-bold"><i class="fa-solid fa-calendar-check"></i>Kalender: ${escapeHtml(s.tanggal_acara)}</span>` : ''}
+                          ${s.berkas_nama ? `
+                            <button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('masuk', '${s.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold cursor-pointer print:hidden">
+                              <i class="fa-solid fa-paperclip"></i>
+                              <span class="truncate max-w-[160px]">${escapeHtml(s.berkas_nama)}</span>
+                            </button>
+                          ` : ''}
+                        </div>
                       </td>
                       <td class="py-3 pr-3 whitespace-nowrap">
                         <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${statusCls}">${escapeHtml(s.disposisi_status)}</span>
@@ -353,8 +398,8 @@ window.AdmisiModules.persuratan = {
                           <button onclick="AdmisiModules.kunjungan.scheduleFromSuratMasuk('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-semibold transition cursor-pointer" title="Masukkan ke Jadwal Kunjungan Sekolah (Edu-Visit)">
                             <i class="fa-solid fa-bus mr-1"></i>Kunjungan
                           </button>
-                          <button onclick="AdmisiModules.promosi.scheduleFromSuratMasuk('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 text-[11px] font-semibold transition cursor-pointer" title="Buat Jadwal Sosialisasi / Kunjungan dari Surat Ini">
-                            <i class="fa-solid fa-calendar-plus mr-1"></i>Jadwalkan
+                          <button onclick="AdmisiModules.persuratan.openScheduleMasukModal('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 text-[11px] font-semibold transition cursor-pointer" title="Jadwalkan Manual ke Kalender Kegiatan">
+                            <i class="fa-solid fa-calendar-plus mr-1"></i>Kalender
                           </button>
                           ${roleCfg.canEdit ? `
                             <button onclick="AdmisiModules.persuratan.openEditMasukModal('${s.id}')" class="w-7 h-7 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer" title="Edit Surat Masuk">
@@ -410,6 +455,51 @@ window.AdmisiModules.persuratan = {
       return `Assalamu'alaikum Wr. Wb.\n\nDengan hormat, menindaklanjuti surat dari pihak sekolah ${refSurat}, sehubungan dengan padatnya agenda kegiatan institusi pada waktu yang diajukan sebelumnya, kami bermaksud mengajukan penjadwalan ulang (reschedule) pelaksanaan kegiatan menjadi:\n\n${jadwalBlock}\n\nApabila jadwal tersebut berkenan, mohon konfirmasi melalui kontak Pusat Admisi dan Promosi UINSSC.\n\nDemikian surat balasan ini kami sampaikan. Atas perhatian dan pengertian Bapak/Ibu, kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`;
     }
     return `Assalamu'alaikum Wr. Wb.\n\nDengan hormat, menindaklanjuti surat permohonan kunjungan kampus ${refSurat}, dengan ini kami sampaikan bahwa permohonan Kunjungan Edukatif (Edu-Visit) ke UIN Siber Syekh Nurjati Cirebon dapat kami setujui dan terima pada:\n\n${jadwalBlock}\n\nDalam kunjungan tersebut, para siswa akan mendapatkan pemaparan profil kampus siber, informasi jalur masuk PMB dan beasiswa, serta tur fasilitas Gedung Siber. Mohon pihak sekolah dapat mengonfirmasi jumlah peserta dan pendamping paling lambat 2 (dua) hari sebelum pelaksanaan.\n\nDemikian surat balasan ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.\n\nWassalamu'alaikum Wr. Wb.`;
+  },
+
+  openScheduleMasukModal(id) {
+    const sm = (window.AdmisiStore.getDB().surat_masuk || []).find((s) => s.id === id);
+    if (!sm) return;
+    const { escapeHtml } = window.AdmisiUtils;
+    const defaultDate = sm.tanggal_acara || new Date().toISOString().slice(0, 10);
+    window.AdmisiApp.openModal(
+      `Jadwalkan ke Kalender — ${sm.no_agenda}`,
+      `
+      <form onsubmit="AdmisiModules.persuratan.submitScheduleMasuk(event, '${sm.id}')" class="space-y-3 text-xs">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="font-bold text-slate-900">${escapeHtml(sm.pengirim)}</div>
+          <div class="text-slate-600 mt-0.5">${escapeHtml(sm.perihal)}</div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tanggal Pelaksanaan Kegiatan *</label>
+            <input type="date" name="tanggal_acara" required value="${escapeHtml(defaultDate)}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">PIC / Tim Bertugas</label>
+            <input name="disposisi_pic" value="${escapeHtml(sm.disposisi_pic && sm.disposisi_pic !== '-' ? sm.disposisi_pic : 'Tim Admisi & Promosi')}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">
+          <i class="fa-solid fa-calendar-check mr-1.5"></i>Simpan ke Kalender Kegiatan
+        </button>
+      </form>
+      `
+    );
+  },
+
+  submitScheduleMasuk(e, id) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const sm = (window.AdmisiStore.getDB().surat_masuk || []).find((s) => s.id === id);
+    if (!sm) return;
+    const tgl = String(fd.get('tanggal_acara') || '');
+    const pic = String(fd.get('disposisi_pic') || '').trim();
+    if (pic) sm.disposisi_pic = pic;
+    window.AdmisiStore.updateSuratMasuk(sm.id, { ...sm, tanggal_acara: tgl });
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast(`Agenda ${sm.pengirim} dijadwalkan pada ${tgl} di Kalender Kegiatan!`, 'success');
+    this.render();
   },
 
   replyFromSuratMasuk(smId) {
@@ -720,6 +810,7 @@ window.AdmisiModules.persuratan = {
       return;
     }
     const res = window.AdmisiStore.addSuratKeluar({
+      surat_masuk_id: b.surat_masuk_id || '',
       nomor_surat: b.nomor_surat,
       tanggal_surat: b.tanggal_surat,
       sifat: b.sifat || 'Penting',
@@ -1898,8 +1989,9 @@ window.AdmisiModules.persuratan = {
                 <span>${(db.unit_settings || {}).ttd_image_data ? 'Ganti TTD Surat Keluar' : 'Upload TTD Surat Keluar'}</span>
                 <input type="file" accept="image/png,image/jpeg,image/webp" onchange="AdmisiModules.persuratan.uploadTtdGlobal(event)" class="hidden" />
               </label>
-              <input type="search" value="${escapeHtml(this.keluarSearch)}" oninput="AdmisiModules.persuratan.keluarSearch=this.value; AdmisiModules.persuratan.render();" placeholder="Cari nomor, tujuan, perihal..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-44" />
-              <select onchange="AdmisiModules.persuratan.keluarFilterStatus=this.value; AdmisiModules.persuratan.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
+              <input type="search" value="${escapeHtml(this.keluarSearch)}" oninput="AdmisiModules.persuratan.keluarSearch=this.value; AdmisiModules.persuratan.keluarPage=1; AdmisiModules.persuratan.render();" placeholder="Cari nomor, tujuan, perihal..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-44" />
+              <input type="month" value="${escapeHtml(this.keluarMonthFilter)}" onchange="AdmisiModules.persuratan.keluarMonthFilter=this.value; AdmisiModules.persuratan.keluarPage=1; AdmisiModules.persuratan.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white" title="Filter Bulan/Tahun" />
+              <select onchange="AdmisiModules.persuratan.keluarFilterStatus=this.value; AdmisiModules.persuratan.keluarPage=1; AdmisiModules.persuratan.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
                 <option value="Semua" ${this.keluarFilterStatus === 'Semua' ? 'selected' : ''}>Semua Status</option>
                 <option value="Menunggu Kirim" ${this.keluarFilterStatus === 'Menunggu Kirim' ? 'selected' : ''}>Menunggu Kirim</option>
                 <option value="Terkirim" ${this.keluarFilterStatus === 'Terkirim' ? 'selected' : ''}>Terkirim</option>
@@ -1922,15 +2014,19 @@ window.AdmisiModules.persuratan = {
                   const kq = (this.keluarSearch || '').toLowerCase();
                   const filteredKeluar = (db.surat_keluar || []).filter((s) => {
                     const mSt = this.keluarFilterStatus === 'Semua' || s.status_kirim === this.keluarFilterStatus;
+                    const mMon = !this.keluarMonthFilter || String(s.tanggal_surat || '').startsWith(this.keluarMonthFilter);
                     const mQ = !kq ||
                       (s.nomor_surat || '').toLowerCase().includes(kq) ||
                       (s.tujuan || '').toLowerCase().includes(kq) ||
                       (s.perihal || '').toLowerCase().includes(kq) ||
                       (s.penandatangan || '').toLowerCase().includes(kq);
-                    return mSt && mQ;
+                    return mSt && mMon && mQ;
                   });
                   if (filteredKeluar.length === 0) return '<tr><td colspan="5" class="py-8 text-center text-slate-400">Tidak ada surat keluar sesuai filter.</td></tr>';
-                  return filteredKeluar.map((s) => {
+                  const totalPages = Math.max(1, Math.ceil(filteredKeluar.length / this.keluarPageSize));
+                  if (this.keluarPage > totalPages) this.keluarPage = totalPages;
+                  const pagedKeluar = filteredKeluar.slice((this.keluarPage - 1) * this.keluarPageSize, this.keluarPage * this.keluarPageSize);
+                  return pagedKeluar.map((s) => {
                   const keg = db.kegiatan_rab.find((k) => k.id === s.kegiatan_id);
                   const sent = s.status_kirim === 'Terkirim';
                   return `
@@ -1993,6 +2089,26 @@ window.AdmisiModules.persuratan = {
               </tbody>
             </table>
           </div>
+          ${(() => {
+            const kq = (this.keluarSearch || '').toLowerCase();
+            const total = (db.surat_keluar || []).filter((s) => (this.keluarFilterStatus === 'Semua' || s.status_kirim === this.keluarFilterStatus) && (!this.keluarMonthFilter || String(s.tanggal_surat || '').startsWith(this.keluarMonthFilter)) && (!kq || `${s.nomor_surat} ${s.tujuan} ${s.perihal} ${s.penandatangan}`.toLowerCase().includes(kq))).length;
+            const totalPages = Math.max(1, Math.ceil(total / this.keluarPageSize));
+            return total > 0 ? `
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-3 mt-3 border-t border-slate-100 text-xs print:hidden">
+                <span class="text-slate-500">Menampilkan <strong>${Math.min(total, (this.keluarPage - 1) * this.keluarPageSize + 1)}–${Math.min(total, this.keluarPage * this.keluarPageSize)}</strong> dari <strong>${total}</strong> surat keluar</span>
+                <div class="flex items-center gap-2">
+                  <select onchange="AdmisiModules.persuratan.keluarPageSize=Number(this.value); AdmisiModules.persuratan.keluarPage=1; AdmisiModules.persuratan.render();" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs">
+                    <option value="25" ${this.keluarPageSize === 25 ? 'selected' : ''}>25 / hal</option>
+                    <option value="50" ${this.keluarPageSize === 50 ? 'selected' : ''}>50 / hal</option>
+                    <option value="100" ${this.keluarPageSize === 100 ? 'selected' : ''}>100 / hal</option>
+                  </select>
+                  <button type="button" ${this.keluarPage <= 1 ? 'disabled' : ''} onclick="AdmisiModules.persuratan.keluarPage--; AdmisiModules.persuratan.render();" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-bold cursor-pointer">Prev</button>
+                  <span class="font-bold">${this.keluarPage} / ${totalPages}</span>
+                  <button type="button" ${this.keluarPage >= totalPages ? 'disabled' : ''} onclick="AdmisiModules.persuratan.keluarPage++; AdmisiModules.persuratan.render();" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-bold cursor-pointer">Next</button>
+                </div>
+              </div>
+            ` : '';
+          })()}
         </div>
       </div>
     `;

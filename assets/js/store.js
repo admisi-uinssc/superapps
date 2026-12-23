@@ -1551,6 +1551,7 @@ window.AdmisiStore = (function () {
     }
     const item = {
       id: 'sk-' + Date.now(),
+      surat_masuk_id: payload.surat_masuk_id || '',
       nomor_surat: nomorFinal,
       tanggal_surat: payload.tanggal_surat,
       sifat: payload.sifat || 'Penting',
