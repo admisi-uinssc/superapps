@@ -205,7 +205,7 @@ window.AdmisiModules.konten = {
             <h3 class="text-sm font-bold text-slate-900">Form Input Alur Konten</h3>
             <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold font-mono">${escapeHtml(this.getNextKodeKonten())}</span>
           </div>
-          <p class="text-xs text-slate-500 mb-4">Script &rarr; Bank Konten &rarr; Editor &rarr; Reviewer &rarr; Status &rarr; File Jadi.</p>
+          <p class="text-xs text-slate-500 mb-4">Script &rarr; Bank Konten &rarr; Editor &rarr; Reviewer &rarr; Status.</p>
           <form onsubmit="AdmisiModules.konten.submit(event)" class="space-y-3 text-xs">
             <input type="hidden" name="kode_konten" value="${escapeHtml(this.getNextKodeKonten())}" />
             <div>
@@ -264,10 +264,6 @@ window.AdmisiModules.konten = {
             <div data-revisi-wrap class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200">
               <label class="block font-bold text-rose-800 mb-1">Catatan Revisi *</label>
               <textarea name="catatan" rows="2" placeholder="Tuliskan poin perbaikan spesifik (wajib saat Status = Revisi)..." class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white"></textarea>
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1">File Jadi (Link Google Drive) <span data-file-jadi-req class="hidden text-rose-600 font-bold">* Wajib saat Selesai</span></label>
-              <input name="link_hasil" type="url" placeholder="https://drive.google.com/..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
             </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white font-bold cursor-pointer">
               <i class="fa-solid fa-plus mr-1.5"></i>Simpan Konten
@@ -829,10 +825,12 @@ FIELD [Editor]
           <textarea name="catatan" rows="2" ${curStatus === 'Revisi' ? 'required' : ''} class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white">${escapeHtml(cur.catatan || '')}</textarea>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${id ? `
           <div>
             <label class="block font-semibold text-slate-700 mb-1">File Jadi (Link Google Drive) <span data-file-jadi-req class="${this.isFinalStage(curStatus) ? '' : 'hidden '}text-rose-600 font-bold">* Wajib</span></label>
             <input name="link_hasil" type="url" ${this.isFinalStage(curStatus) ? 'required' : ''} value="${escapeHtml(cur.link_hasil || '')}" placeholder="https://drive.google.com/..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
           </div>
+          ` : ''}
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Target Tayang</label>
             <input name="tanggal_tayang" type="date" value="${escapeHtml(cur.tanggal_tayang || new Date().toISOString().slice(0, 10))}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
@@ -854,7 +852,8 @@ FIELD [Editor]
       window.AdmisiApp.toast('Catatan Revisi wajib diisi jika Status = Revisi.', 'error');
       return;
     }
-    if (this.isFinalStage(data.status) && !String(data.link_hasil || '').trim()) {
+    const hasLinkHasilField = Boolean(e.target.querySelector('[name="link_hasil"]'));
+    if (hasLinkHasilField && this.isFinalStage(data.status) && !String(data.link_hasil || '').trim()) {
       window.AdmisiApp.toast(`Link File Jadi (Google Drive) wajib diisi jika Status = ${data.status}.`, 'error');
       return;
     }
