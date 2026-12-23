@@ -605,8 +605,14 @@ window.AdmisiModules.persuratan = {
               <button type="button" onclick="AdmisiModules.persuratan.sendWaSchoolNotice(AdmisiModules.persuratan.balasanData.tujuan, AdmisiModules.persuratan.balasanData.perihal, AdmisiModules.persuratan.balasanData.nomor_surat)" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold cursor-pointer" title="Kirim Pemberitahuan ke WA Sekolah">
                 <i class="fa-brands fa-whatsapp mr-1"></i>Kirim WA
               </button>
-              <button type="button" onclick="AdmisiModules.persuratan.printBalasan()" class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
-                <i class="fa-solid fa-print mr-1"></i>Cetak / PDF
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer" title="Upload gambar tanda tangan (PNG/JPG) untuk semua surat keluar">
+                <i class="fa-solid fa-signature"></i>
+                <span>${unit.ttd_image_data ? 'Ganti TTD' : 'Upload TTD'}</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp" onchange="AdmisiModules.persuratan.uploadTtdGlobal(event)" class="hidden" />
+              </label>
+              ${unit.ttd_image_data ? `<button type="button" onclick="AdmisiModules.persuratan.clearTtdGlobal()" class="px-2 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer" title="Hapus TTD"><i class="fa-solid fa-xmark"></i></button>` : ''}
+              <button type="button" onclick="AdmisiModules.persuratan.printBalasan()" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-pdf mr-1"></i>Export PDF / Cetak
               </button>
               <button type="button" onclick="AdmisiModules.persuratan.downloadBalasanWord()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-file-word mr-1"></i>Word (.doc)
@@ -647,7 +653,7 @@ window.AdmisiModules.persuratan = {
             <div class="flex justify-end pt-4">
               <div class="w-64">
                 <div>${escapeHtml(b.penandatangan || 'Kepala Pusat Admisi dan Promosi')},</div>
-                <div class="h-16"></div>
+                ${(b.ttd_image_data || unit.ttd_image_data) ? `<div class="my-1"><img src="${b.ttd_image_data || unit.ttd_image_data}" alt="TTD" class="h-16 max-w-[180px] object-contain" /></div>` : '<div class="h-16"></div>'}
                 <div class="font-bold underline">${escapeHtml(unit.pimpinan_unit || '______________________')}</div>
                 ${b.nip ? `<div class="text-[11px]">NIP. ${escapeHtml(b.nip)}</div>` : ''}
               </div>
@@ -912,11 +918,16 @@ window.AdmisiModules.persuratan = {
                 </label>
               </div>
               <div class="flex flex-wrap items-center gap-2">
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer" title="Upload gambar tanda tangan (PNG/JPG) untuk semua surat keluar">
+                  <i class="fa-solid fa-signature"></i>
+                  <span>${(window.AdmisiStore.getDB().unit_settings || {}).ttd_image_data ? 'Ganti TTD' : 'Upload TTD'}</span>
+                  <input type="file" accept="image/png,image/jpeg,image/webp" onchange="AdmisiModules.persuratan.uploadTtdGlobal(event)" class="hidden" />
+                </label>
                 <button type="button" onclick="AdmisiModules.persuratan.saveTemplateToKeluar()" class="px-3.5 py-1.5 rounded-xl bg-[#00873E] hover:bg-[#046c32] text-white text-xs font-bold cursor-pointer">
                   <i class="fa-solid fa-floppy-disk mr-1"></i>Simpan ke Surat Keluar
                 </button>
-                <button type="button" onclick="AdmisiModules.persuratan.printOfficialLetterDoc(AdmisiModules.persuratan.templateData)" class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer">
-                  <i class="fa-solid fa-print mr-1"></i>Cetak / PDF
+                <button type="button" onclick="AdmisiModules.persuratan.printOfficialLetterDoc(AdmisiModules.persuratan.templateData)" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+                  <i class="fa-solid fa-file-pdf mr-1"></i>Export PDF / Cetak
                 </button>
                 <button type="button" onclick="AdmisiModules.persuratan.downloadOfficialLetterWord(AdmisiModules.persuratan.templateData)" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
                   <i class="fa-solid fa-file-word mr-1"></i>Word (.doc)
@@ -971,7 +982,7 @@ window.AdmisiModules.persuratan = {
               <div class="flex justify-end pt-4">
                 <div class="w-72">
                   <div class="whitespace-pre-line">${escapeHtml(t.penandatangan)},</div>
-                  <div class="h-16"></div>
+                  ${(t.ttd_image_data || (window.AdmisiStore.getDB().unit_settings || {}).ttd_image_data) ? `<div class="my-1"><img src="${t.ttd_image_data || window.AdmisiStore.getDB().unit_settings.ttd_image_data}" alt="TTD" class="h-16 max-w-[180px] object-contain" /></div>` : '<div class="h-16"></div>'}
                   <div class="font-bold underline">${escapeHtml(t.nama_pejabat || '______________________')}</div>
                   ${t.nip ? `<div class="text-[11px]">NIP. ${escapeHtml(t.nip)}</div>` : ''}
                 </div>
@@ -1129,12 +1140,50 @@ window.AdmisiModules.persuratan = {
     setTimeout(() => w.print(), 280);
   },
 
+  uploadTtdGlobal(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      window.AdmisiApp.toast('Pilih file gambar tanda tangan (PNG/JPG/WebP).', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 420;
+        const scale = img.width > maxW ? (maxW / img.width) : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/png');
+        const db = window.AdmisiStore.getDB();
+        window.AdmisiStore.updateUnitSettings({ ...(db.unit_settings || {}), ttd_image_data: dataUrl });
+        window.AdmisiApp.toast('Tanda tangan berhasil disimpan & otomatis diterapkan ke semua surat keluar!', 'success');
+        this.render();
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  },
+
+  clearTtdGlobal() {
+    if (!confirm('Hapus gambar tanda tangan default surat keluar?')) return;
+    const db = window.AdmisiStore.getDB();
+    window.AdmisiStore.updateUnitSettings({ ...(db.unit_settings || {}), ttd_image_data: '' });
+    window.AdmisiApp.toast('Tanda tangan surat keluar dihapus.', 'info');
+    this.render();
+  },
+
   printOfficialLetterDoc(letter) {
     const db = window.AdmisiStore.getDB();
     const unit = db.unit_settings || {};
     const { escapeHtml } = window.AdmisiUtils;
     const isDispensasi = letter.tplId === 'surat_dispensasi';
     const logoUrl = `${window.location.origin}/assets/img/${isDispensasi ? 'logo-admisi-kop.png' : 'logo-uinssc-kop.png'}`;
+    const ttdImgData = letter.ttd_image_data || unit.ttd_image_data || '';
     const kopHtml = isDispensasi
       ? `
         <div class="kop">
@@ -1164,88 +1213,128 @@ window.AdmisiModules.persuratan = {
     const qrDataUrl = this.includeQr
       ? this.buildQrDataUrl(`UINSSC-SURAT|${letter.nomor_surat}|${letter.tanggal_surat}|${letter.perihal}`)
       : '';
-    const w = window.open('', '_blank', 'width=900,height=780');
-    if (!w) { window.print(); return; }
-    w.document.write(`
-      <!DOCTYPE html>
-      <html lang="id">
-      <head>
-        <meta charset="UTF-8" />
-        <title>${escapeHtml(letter.nomor_surat || 'Surat Resmi UINSSC')}</title>
-        <style>
-          @page { margin: 0; }
-          body { font-family: 'Times New Roman', Times, serif; color: #0f172a; margin: 0; padding: 15mm 18mm; font-size: 12pt; line-height: 1.5; }
-          .kop { display: flex; align-items: center; gap: 16px; border-bottom: 3px solid #000; padding-bottom: 8px; margin-bottom: 16px; }
-          .kop img { width: 82px; height: auto; }
-          .kop-text { flex: 1; text-align: center; line-height: 1.25; }
-          .kop-text .k1 { font-size: 12pt; font-weight: 700; text-transform: uppercase; font-family: Arial, Helvetica, sans-serif; }
-          .kop-text .k2 { font-size: 12pt; font-weight: 400; text-transform: uppercase; font-family: Arial, Helvetica, sans-serif; }
-          .kop-text .k3 { font-size: 9.5pt; color: #1e293b; margin-top: 3px; font-family: Arial, Helvetica, sans-serif; }
-          .meta { display: flex; justify-content: space-between; margin-bottom: 14px; }
-          .meta table td { padding: 1px 6px 1px 0; vertical-align: top; }
-          .body { white-space: pre-line; text-align: justify; margin: 14px 0 26px; }
-          .ttd { display: flex; justify-content: flex-end; margin-top: 20px; }
-          .ttd-box { width: 260px; }
-          .space { height: 64px; }
-          .tembusan { margin-top: 20px; font-size: 11pt; }
-          @media print { body { margin: 14px 22px; } }
-        </style>
-      </head>
-      <body>
-        ${kopHtml}
-        <div class="meta">
-          <table>
-            <tr><td>Nomor</td><td>: ${escapeHtml(letter.nomor_surat)}</td></tr>
-            <tr><td>Sifat</td><td>: ${escapeHtml(letter.sifat || 'Penting')}</td></tr>
-            ${letter.lampiran ? `<tr><td>Lampiran</td><td>: ${escapeHtml(letter.lampiran)}</td></tr>` : ''}
-            <tr><td>Perihal</td><td>: <strong>${escapeHtml(letter.perihal)}</strong></td></tr>
-          </table>
-          <div>Cirebon, ${escapeHtml(this.formatIndoDateLong(letter.tanggal_surat))}</div>
-        </div>
+
+    const docBodyHtml = `
+      ${kopHtml}
+      <div class="meta">
+        <table>
+          <tr><td>Nomor</td><td>: ${escapeHtml(letter.nomor_surat)}</td></tr>
+          <tr><td>Sifat</td><td>: ${escapeHtml(letter.sifat || 'Penting')}</td></tr>
+          ${letter.lampiran ? `<tr><td>Lampiran</td><td>: ${escapeHtml(letter.lampiran)}</td></tr>` : ''}
+          <tr><td>Perihal</td><td>: <strong>${escapeHtml(letter.perihal)}</strong></td></tr>
+        </table>
+        <div>Cirebon, ${escapeHtml(this.formatIndoDateLong(letter.tanggal_surat))}</div>
+      </div>
+      <div>
+        <div>Kepada Yth.</div>
+        <div style="white-space:pre-line;"><strong>${escapeHtml(letter.tujuan || 'Tujuan Surat')}</strong></div>
+        <div>di Tempat</div>
+      </div>
+      <div class="body">${this.formatLetterBodyHtml(bodyText)}</div>
+      <div class="ttd" style="justify-content:space-between;align-items:flex-end;">
         <div>
-          <div>Kepada Yth.</div>
-          <div style="white-space:pre-line;"><strong>${escapeHtml(letter.tujuan || 'Tujuan Surat')}</strong></div>
-          <div>di Tempat</div>
-        </div>
-        <div class="body" style="white-space:normal;">${this.formatLetterBodyHtml(bodyText)}</div>
-        <div class="ttd" style="justify-content:space-between;align-items:flex-end;">
-          <div>
-            ${qrDataUrl ? `
-              <div style="display:flex;align-items:center;gap:8px;border:1px solid #cbd5e1;padding:6px 8px;border-radius:6px;">
-                <img src="${qrDataUrl}" width="64" height="64" />
-                <div style="font-size:8.5pt;color:#475569;line-height:1.3;">
-                  <strong>Verifikasi Surat Resmi</strong><br/>
-                  No: ${escapeHtml(letter.nomor_surat)}<br/>
-                  Pusat Admisi &amp; Promosi UINSSC
-                </div>
+          ${qrDataUrl ? `
+            <div style="display:flex;align-items:center;gap:8px;border:1px solid #cbd5e1;padding:6px 8px;border-radius:6px;">
+              <img src="${qrDataUrl}" width="64" height="64" />
+              <div style="font-size:8.5pt;color:#475569;line-height:1.3;">
+                <strong>Verifikasi Surat Resmi</strong><br/>
+                No: ${escapeHtml(letter.nomor_surat)}<br/>
+                Pusat Admisi &amp; Promosi UINSSC
               </div>
-            ` : ''}
-          </div>
-          <div class="ttd-box">
-            <div style="white-space:pre-line;">${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},</div>
-            <div class="space"></div>
-            <div style="font-weight:700;text-decoration:underline;">${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || '______________________')}</div>
-            ${letter.nip ? `<div>NIP. ${escapeHtml(letter.nip)}</div>` : ''}
-          </div>
+            </div>
+          ` : ''}
         </div>
-        ${letter.tembusan ? `
-          <div class="tembusan">
-            <div style="font-weight:700;text-decoration:underline;">Tembusan Yth.:</div>
-            <div style="white-space:pre-line;">${escapeHtml(letter.tembusan)}</div>
-          </div>
-        ` : ''}
-        ${letter.lampiran_tabel ? `
-          <div style="page-break-before:always;padding-top:8px;">
-            ${kopHtml}
-            ${this.buildLampiranTableHtml(letter.lampiran_judul, letter.lampiran_tabel, false)}
-          </div>
-        ` : ''}
-      </body>
-      </html>
-    `);
-    w.document.close();
-    w.focus();
-    setTimeout(() => w.print(), 300);
+        <div class="ttd-box">
+          <div style="white-space:pre-line;">${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},</div>
+          ${ttdImgData ? `<div style="margin:4px 0;"><img src="${ttdImgData}" alt="TTD" style="height:64px;max-width:180px;object-fit:contain;" /></div>` : '<div class="space"></div>'}
+          <div style="font-weight:700;text-decoration:underline;">${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || '______________________')}</div>
+          ${letter.nip ? `<div>NIP. ${escapeHtml(letter.nip)}</div>` : ''}
+        </div>
+      </div>
+      ${letter.tembusan ? `
+        <div class="tembusan">
+          <div style="font-weight:700;text-decoration:underline;">Tembusan Yth.:</div>
+          <div style="white-space:pre-line;">${escapeHtml(letter.tembusan)}</div>
+        </div>
+      ` : ''}
+      ${letter.lampiran_tabel ? `
+        <div style="page-break-before:always;padding-top:8px;">
+          ${kopHtml}
+          ${this.buildLampiranTableHtml(letter.lampiran_judul, letter.lampiran_tabel, false)}
+        </div>
+      ` : ''}
+    `;
+
+    const printStyleCss = `
+      <style id="surat-print-style">
+        @media print {
+          @page { margin: 14mm 18mm; size: portrait; }
+          body > *:not(#surat-print-area) { display: none !important; }
+          #surat-print-area { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; font-family: 'Times New Roman', Times, serif !important; font-size: 12pt !important; line-height: 1.5 !important; }
+          #surat-print-area .kop { display: flex; align-items: center; gap: 16px; border-bottom: 3px solid #000; padding-bottom: 8px; margin-bottom: 16px; }
+          #surat-print-area .kop img { width: 82px; height: auto; }
+          #surat-print-area .kop-text { flex: 1; text-align: center; line-height: 1.25; }
+          #surat-print-area .kop-text .k1 { font-size: 12pt; font-weight: 700; text-transform: uppercase; font-family: Arial, Helvetica, sans-serif; }
+          #surat-print-area .kop-text .k2 { font-size: 12pt; font-weight: 400; text-transform: uppercase; font-family: Arial, Helvetica, sans-serif; }
+          #surat-print-area .kop-text .k3 { font-size: 9.5pt; color: #1e293b; margin-top: 3px; font-family: Arial, Helvetica, sans-serif; }
+          #surat-print-area .meta { display: flex; justify-content: space-between; margin-bottom: 14px; }
+          #surat-print-area .meta table td { padding: 1px 6px 1px 0; vertical-align: top; }
+          #surat-print-area .body { text-align: justify; margin: 14px 0 26px; }
+          #surat-print-area .ttd { display: flex; justify-content: flex-end; margin-top: 20px; }
+          #surat-print-area .ttd-box { width: 260px; }
+          #surat-print-area .space { height: 64px; }
+          #surat-print-area .tembusan { margin-top: 20px; font-size: 11pt; }
+        }
+      </style>
+    `;
+
+    let oldStyle = document.getElementById('surat-print-style');
+    if (oldStyle) oldStyle.remove();
+    document.head.insertAdjacentHTML('beforeend', printStyleCss);
+
+    let printArea = document.getElementById('surat-print-area');
+    if (!printArea) {
+      printArea = document.createElement('div');
+      printArea.id = 'surat-print-area';
+      printArea.className = 'hidden';
+      document.body.appendChild(printArea);
+    }
+    printArea.innerHTML = docBodyHtml;
+
+    window.AdmisiApp.openModal(
+      `Export PDF / Cetak Surat — ${escapeHtml(letter.nomor_surat || 'Resmi')}`,
+      `
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+          <span class="text-xs text-slate-600">Pilih tujuan <strong>Save as PDF / Simpan sebagai PDF</strong> pada dialog cetak untuk mengunduh file PDF.</span>
+          <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+            <i class="fa-solid fa-file-pdf mr-1.5"></i>Export PDF / Cetak Sekarang
+          </button>
+        </div>
+        <div class="overflow-y-auto max-h-[60vh] border border-slate-200 rounded-xl p-6 bg-white text-slate-900">
+          <style>
+            .surat-prev { font-family: 'Times New Roman', Times, serif; font-size: 11pt; line-height: 1.5; }
+            .surat-prev .kop { display: flex; align-items: center; gap: 16px; border-bottom: 3px solid #000; padding-bottom: 8px; margin-bottom: 14px; }
+            .surat-prev .kop img { width: 72px; height: auto; }
+            .surat-prev .kop-text { flex: 1; text-align: center; line-height: 1.25; }
+            .surat-prev .kop-text .k1 { font-size: 11pt; font-weight: 700; text-transform: uppercase; font-family: Arial, sans-serif; }
+            .surat-prev .kop-text .k2 { font-size: 11pt; text-transform: uppercase; font-family: Arial, sans-serif; }
+            .surat-prev .kop-text .k3 { font-size: 9pt; color: #1e293b; margin-top: 2px; font-family: Arial, sans-serif; }
+            .surat-prev .meta { display: flex; justify-content: space-between; margin-bottom: 12px; }
+            .surat-prev .body { text-align: justify; margin: 12px 0 20px; }
+            .surat-prev .ttd { display: flex; justify-content: flex-end; margin-top: 16px; }
+            .surat-prev .ttd-box { width: 240px; }
+            .surat-prev .space { height: 56px; }
+          </style>
+          <div class="surat-prev">${docBodyHtml}</div>
+        </div>
+      </div>
+      `
+    );
+
+    setTimeout(() => {
+      try { window.print(); } catch (_) {}
+    }, 250);
   },
 
   downloadOfficialLetterWord(letter) {
@@ -1291,7 +1380,7 @@ window.AdmisiModules.persuratan = {
         <p>Kepada Yth.<br/><b>${escapeHtml(letter.tujuan || 'Tujuan Surat')}</b><br/>di Tempat</p>
         <div style="text-align:justify;">${this.formatLetterBodyHtml(bodyText)}</div>
         <br/><br/>
-        <p style="margin-left:55%;">${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/><br/><br/><br/><b><u>${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || '______________________')}</u></b>${letter.nip ? `<br/>NIP. ${escapeHtml(letter.nip)}` : ''}</p>
+        <p style="margin-left:55%;">${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/>${(letter.ttd_image_data || unit.ttd_image_data) ? `<img src="${letter.ttd_image_data || unit.ttd_image_data}" height="64" /><br/>` : '<br/><br/><br/>'}<b><u>${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || '______________________')}</u></b>${letter.nip ? `<br/>NIP. ${escapeHtml(letter.nip)}` : ''}</p>
         ${letter.tembusan ? `<p style="font-size:11pt;"><b><u>Tembusan Yth.:</u></b><br/>${escapeHtml(letter.tembusan).replace(/\n/g, '<br/>')}</p>` : ''}
         ${letter.lampiran_tabel ? `<br clear="all" style="page-break-before:always;" />${this.buildLampiranTableHtml(letter.lampiran_judul, letter.lampiran_tabel, true)}` : ''}
       </body></html>
@@ -1778,6 +1867,11 @@ window.AdmisiModules.persuratan = {
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <h3 class="text-sm font-bold text-slate-900">Daftar Surat Keluar &amp; Penomoran Otomatis</h3>
             <div class="flex flex-wrap items-center gap-2 print:hidden">
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer" title="Upload gambar tanda tangan untuk semua surat keluar">
+                <i class="fa-solid fa-signature"></i>
+                <span>${(db.unit_settings || {}).ttd_image_data ? 'Ganti TTD Surat Keluar' : 'Upload TTD Surat Keluar'}</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp" onchange="AdmisiModules.persuratan.uploadTtdGlobal(event)" class="hidden" />
+              </label>
               <input type="search" value="${escapeHtml(this.keluarSearch)}" oninput="AdmisiModules.persuratan.keluarSearch=this.value; AdmisiModules.persuratan.render();" placeholder="Cari nomor, tujuan, perihal..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-44" />
               <select onchange="AdmisiModules.persuratan.keluarFilterStatus=this.value; AdmisiModules.persuratan.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white font-semibold">
                 <option value="Semua" ${this.keluarFilterStatus === 'Semua' ? 'selected' : ''}>Semua Status</option>
@@ -1848,8 +1942,8 @@ window.AdmisiModules.persuratan = {
                         <button onclick="AdmisiModules.persuratan.sendWaSchoolNotice('${escapeHtml(s.tujuan)}', '${escapeHtml(s.perihal)}', '${escapeHtml(s.nomor_surat)}')" class="w-7 h-7 rounded-lg text-emerald-700 hover:bg-emerald-50 transition cursor-pointer" title="Kirim Pemberitahuan ke WA Sekolah">
                           <i class="fa-brands fa-whatsapp text-xs"></i>
                         </button>
-                        <button onclick="AdmisiModules.persuratan.printKeluar('${s.id}')" class="w-7 h-7 rounded-lg text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer" title="Cetak Surat Kop Resmi">
-                          <i class="fa-solid fa-print text-xs"></i>
+                        <button onclick="AdmisiModules.persuratan.printKeluar('${s.id}')" class="w-7 h-7 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Export PDF / Cetak Surat Kop Resmi">
+                          <i class="fa-solid fa-file-pdf text-xs"></i>
                         </button>
                         <button onclick="AdmisiModules.persuratan.downloadKeluarWord('${s.id}')" class="w-7 h-7 rounded-lg text-slate-600 hover:text-sky-700 hover:bg-sky-50 transition cursor-pointer" title="Download Word (.doc) Kop Resmi">
                           <i class="fa-solid fa-file-word text-xs"></i>
