@@ -1175,8 +1175,14 @@ window.AdmisiUtils = {
     const pimpinan = this.escapeHtml(u.pimpinan_unit || 'Basiran');
     const jabatan = this.escapeHtml(u.ttd_jabatan || 'Kepala Pusat Admisi dan Promosi');
     const nip = u.ttd_nip ? `<div style="font-size:11px;margin-top:2px;">NIP. ${this.escapeHtml(u.ttd_nip)}</div>` : '';
-    const ttdSrc = u.ttd_image_data || `${window.location.origin}/assets/img/ttd-stempel-basiran.png`;
-    const ttdImg = `<img src="${ttdSrc}" alt="TTD & Stempel" style="height:78px;max-width:200px;object-fit:contain;margin:4px auto;" />`;
+    const ttdSrc = u.ttd_image_data || `${window.location.origin}/assets/img/ttd-basiran.png`;
+    const stempelSrc = `${window.location.origin}/assets/img/stempel-uinssc.png`;
+    const ttdImg = `
+      <div style="position:relative;height:78px;display:flex;align-items:center;justify-content:center;">
+        <img src="${stempelSrc}" alt="Stempel UINSSC" style="position:absolute;left:14px;top:-22px;width:124px;height:124px;object-fit:contain;opacity:0.9;pointer-events:none;z-index:1;" />
+        <img src="${ttdSrc}" alt="TTD" style="position:relative;z-index:2;height:68px;max-width:180px;object-fit:contain;margin-left:24px;" />
+      </div>
+    `;
     const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     return `
       <div style="margin-top:24px;display:flex;justify-content:flex-end;page-break-inside:avoid;">
