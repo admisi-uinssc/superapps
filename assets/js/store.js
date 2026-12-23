@@ -1404,10 +1404,10 @@ window.AdmisiStore = (function () {
   }
 
   function autoSyncSuratMasukToSchedule(item) {
-    const jenis = classifySuratMasukAgenda(item);
-    if (!jenis) return false;
+    if (!item || !item.tanggal_acara) return false;
+    const jenis = classifySuratMasukAgenda(item) || 'Sosialisasi Sekolah';
     if (!Array.isArray(db.jadwal_sosialisasi)) db.jadwal_sosialisasi = [];
-    const targetDate = item.tanggal_acara || item.tanggal_terima || new Date().toISOString().slice(0, 10);
+    const targetDate = item.tanggal_acara;
     const existing = db.jadwal_sosialisasi.find((j) => j.surat_masuk_id === item.id);
     if (existing) {
       existing.judul = item.perihal || item.kategori || existing.judul;
@@ -1426,24 +1426,36 @@ window.AdmisiStore = (function () {
         lokasi: item.pengirim || '-',
         pic: item.disposisi_pic && item.disposisi_pic !== '-' ? item.disposisi_pic : 'Tim Admisi & Promosi',
         status: 'Terjadwal',
-        sumber: `Otomatis dari Surat Masuk (${item.no_agenda || ''})`
+        sumber: `Jadwal dari Surat Masuk (${item.no_agenda || ''})`
       });
     }
     return true;
   }
 
+  function clearAutoSuratSchedules() {
+    if (!Array.isArray(db.jadwal_sosialisasi)) return 0;
+    const before = db.jadwal_sosialisasi.length;
+    db.jadwal_sosialisasi = db.jadwal_sosialisasi.filter((j) => !j.surat_masuk_id && !String(j.id || '').startsWith('jsos-sm-'));
+    const removed = before - db.jadwal_sosialisasi.length;
+    if (removed > 0) save();
+    return removed;
+  }
+
+  function clearAllJadwalSosialisasi() {
+    db.jadwal_sosialisasi = [];
+    if (Array.isArray(db.surat_masuk)) {
+      db.surat_masuk.forEach((s) => { delete s.tanggal_acara; });
+    }
+    save();
+    return true;
+  }
+
   function syncExistingSuratMasukToCalendar() {
-    let changed = false;
-    (db.surat_masuk || []).forEach((s) => {
-      if (classifySuratMasukAgenda(s)) {
-        const exists = (db.jadwal_sosialisasi || []).some((j) => j.surat_masuk_id === s.id);
-        if (!exists && autoSyncSuratMasukToSchedule(s)) {
-          changed = true;
-        }
-      }
-    });
-    if (changed) save();
-    return changed;
+    if (!localStorage.getItem('admisi_cleared_auto_sm_v1')) {
+      clearAutoSuratSchedules();
+      localStorage.setItem('admisi_cleared_auto_sm_v1', '1');
+    }
+    return false;
   }
 
   function addSuratMasuk(payload) {
@@ -2347,6 +2359,8 @@ window.AdmisiStore = (function () {
     getNextAgendaNumber,
     classifySuratMasukAgenda,
     syncExistingSuratMasukToCalendar,
+    clearAutoSuratSchedules,
+    clearAllJadwalSosialisasi,
     getNextSuratKeluarNumber,
     isNomorSuratUsed,
     addSuratMasuk,

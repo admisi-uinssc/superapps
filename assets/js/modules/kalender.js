@@ -39,6 +39,7 @@ window.AdmisiModules.kalender = {
     });
 
     db.surat_masuk.forEach((s) => {
+      if (!s.tanggal_acara) return;
       const jenisAuto = typeof window.AdmisiStore.classifySuratMasukAgenda === 'function'
         ? window.AdmisiStore.classifySuratMasukAgenda(s)
         : null;
@@ -47,7 +48,7 @@ window.AdmisiModules.kalender = {
       events.push({
         id: s.id,
         source: 'persuratan',
-        date: s.tanggal_acara || s.tanggal_terima,
+        date: s.tanggal_acara,
         title: jenisAuto ? `[${jenisAuto === 'Edufair / Pameran' ? 'Expo' : 'Kunjungan'}] ${s.pengirim}` : `[Surat] ${s.pengirim}`,
         subtitle: `${s.no_agenda} • ${s.perihal}`,
         status: s.disposisi_status,
@@ -130,6 +131,15 @@ window.AdmisiModules.kalender = {
     this.render();
   },
 
+  clearAllSchedules() {
+    if (!confirm('Hapus seluruh jadwal sosialisasi/expo di Kalender Kegiatan agar Anda bisa menjadwalkan manual dari Surat Masuk?')) return;
+    if (typeof window.AdmisiStore.clearAllJadwalSosialisasi === 'function') {
+      window.AdmisiStore.clearAllJadwalSosialisasi();
+    }
+    window.AdmisiApp.toast('Semua jadwal sosialisasi/expo berhasil dihapus.', 'success');
+    this.render();
+  },
+
   render() {
     const events = this.getIntegratedEvents();
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -158,6 +168,11 @@ window.AdmisiModules.kalender = {
           <button type="button" onclick="AdmisiModules.persuratan.scanExistingSuratMasukEventDates()" class="w-full py-2.5 px-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition">
             <i class="fa-solid fa-file-pdf"></i>
             <span>Pindai Tgl Acara dari PDF Undangan</span>
+          </button>
+
+          <button type="button" onclick="AdmisiModules.kalender.clearAllSchedules()" class="w-full py-2.5 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>Hapus Semua Jadwal Sosialisasi</span>
           </button>
 
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center gap-3.5">
