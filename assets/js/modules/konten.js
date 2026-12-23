@@ -7,18 +7,26 @@ window.AdmisiModules.konten = {
   filterEditor: 'Semua',
   searchQuery: '',
 
-  STAGES: ['Proses Editing', 'Revisi', 'Selesai'],
+  STAGES: ['Proses Editing', 'Revisi', 'Selesai', 'Siap Tayang', 'Sudah Tayang'],
 
   PLATFORMS: ['Instagram', 'TikTok', 'YouTube', 'Website', 'WhatsApp Channel'],
 
+  isFinalStage(st) {
+    return st === 'Selesai' || st === 'Siap Tayang' || st === 'Sudah Tayang';
+  },
+
   getStatusBadge(st) {
+    if (st === 'Sudah Tayang') return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+    if (st === 'Siap Tayang') return 'bg-sky-100 text-sky-800 border-sky-200';
     if (st === 'Selesai') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
     if (st === 'Revisi') return 'bg-rose-100 text-rose-800 border-rose-200';
     return 'bg-amber-100 text-amber-800 border-amber-200';
   },
 
   normalizeStage(st) {
-    if (st === 'Selesai' || st === 'Tayang') return 'Selesai';
+    if (st === 'Sudah Tayang' || st === 'Tayang') return 'Sudah Tayang';
+    if (st === 'Siap Tayang') return 'Siap Tayang';
+    if (st === 'Selesai') return 'Selesai';
     if (st === 'Revisi') return 'Revisi';
     return 'Proses Editing';
   },
@@ -76,8 +84,9 @@ window.AdmisiModules.konten = {
       }
     }
     if (finalInput) {
-      finalInput.required = val === 'Selesai';
-      if (finalBadge) finalBadge.classList.toggle('hidden', val !== 'Selesai');
+      const reqFinal = this.isFinalStage(val);
+      finalInput.required = reqFinal;
+      if (finalBadge) finalBadge.classList.toggle('hidden', !reqFinal);
     }
   },
 
@@ -105,6 +114,8 @@ window.AdmisiModules.konten = {
     const cntEditing = list.filter((k) => k.status_norm === 'Proses Editing').length;
     const cntRevisi = list.filter((k) => k.status_norm === 'Revisi').length;
     const cntSelesai = list.filter((k) => k.status_norm === 'Selesai').length;
+    const cntSiapTayang = list.filter((k) => k.status_norm === 'Siap Tayang').length;
+    const cntSudahTayang = list.filter((k) => k.status_norm === 'Sudah Tayang').length;
 
     const tabs = [
       { id: 'tracker', label: 'Tracker Alur Produksi', icon: 'fa-diagram-project' },
@@ -114,8 +125,8 @@ window.AdmisiModules.konten = {
 
     document.getElementById('main-content').innerHTML = `
       <div class="space-y-5">
-        <!-- 4 KPI Cards -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- 6 KPI Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div class="text-[11px] font-bold uppercase text-slate-400">Total Konten</div>
             <div class="text-2xl font-extrabold text-slate-900 mt-1">${total}</div>
@@ -129,8 +140,16 @@ window.AdmisiModules.konten = {
             <div class="text-2xl font-extrabold text-rose-700 mt-1">${cntRevisi}</div>
           </div>
           <div class="bg-white rounded-2xl border border-emerald-200 bg-emerald-50/30 p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-emerald-700">Selesai</div>
+            <div class="text-[11px] font-bold uppercase text-emerald-700">Selesai (Editor)</div>
             <div class="text-2xl font-extrabold text-emerald-700 mt-1">${cntSelesai}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-sky-200 bg-sky-50/30 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-sky-700">Siap Tayang</div>
+            <div class="text-2xl font-extrabold text-sky-700 mt-1">${cntSiapTayang}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-indigo-200 bg-indigo-50/30 p-4 shadow-xs">
+            <div class="text-[11px] font-bold uppercase text-indigo-700">Sudah Tayang</div>
+            <div class="text-2xl font-extrabold text-indigo-700 mt-1">${cntSudahTayang}</div>
           </div>
         </div>
 
@@ -324,6 +343,8 @@ window.AdmisiModules.konten = {
                       <td class="py-3 text-right whitespace-nowrap">
                         ${roleCfg.canEdit && k.status_norm === 'Revisi' ? `<button type="button" onclick="AdmisiModules.konten.openRevisionLinkModal('${k.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold mr-1 cursor-pointer" title="Upload Link Hasil Revisi"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>Kirim Revisi</button>` : ''}
                         ${roleCfg.canEdit && k.status_norm === 'Proses Editing' ? `<button type="button" onclick="AdmisiModules.konten.openRevisionLinkModal('${k.id}')" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 font-bold mr-1 cursor-pointer" title="Upload Link File Jadi"><i class="fa-solid fa-cloud-arrow-up"></i></button>` : ''}
+                        ${roleCfg.canEdit && k.status_norm === 'Selesai' ? `<button type="button" onclick="AdmisiModules.konten.quickChangeStatus('${k.id}', 'Siap Tayang')" class="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold mr-1 cursor-pointer" title="Reviewer: ACC Siap Tayang"><i class="fa-solid fa-check-double mr-1"></i>Siap Tayang</button>` : ''}
+                        ${roleCfg.canEdit && k.status_norm === 'Siap Tayang' ? `<button type="button" onclick="AdmisiModules.konten.quickChangeStatus('${k.id}', 'Sudah Tayang')" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold mr-1 cursor-pointer" title="Reviewer: Tandai Sudah Tayang"><i class="fa-solid fa-bullhorn mr-1"></i>Sudah Tayang</button>` : ''}
                         ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.konten.openModal('${k.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
                         ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.konten.remove('${k.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                       </td>
@@ -351,15 +372,19 @@ window.AdmisiModules.konten = {
       const editing = tasks.filter((t) => t.status_norm === 'Proses Editing').length;
       const revisi = tasks.filter((t) => t.status_norm === 'Revisi').length;
       const selesai = tasks.filter((t) => t.status_norm === 'Selesai').length;
-      return { ...d, editing, revisi, selesai, total: tasks.length };
+      const siapTayang = tasks.filter((t) => t.status_norm === 'Siap Tayang').length;
+      const sudahTayang = tasks.filter((t) => t.status_norm === 'Sudah Tayang').length;
+      return { ...d, editing, revisi, selesai, siapTayang, sudahTayang, total: tasks.length };
     });
 
+    const stageOrder = { 'Revisi': 0, 'Proses Editing': 1, 'Selesai': 2, 'Siap Tayang': 3 };
     const priorityList = [...list]
-      .filter((k) => k.status_norm !== 'Selesai')
+      .filter((k) => k.status_norm !== 'Sudah Tayang')
       .filter((k) => this.filterEditor === 'Semua' || (k.editor_nama || k.pic) === this.filterEditor)
       .sort((a, b) => {
-        if (a.status_norm === 'Revisi' && b.status_norm !== 'Revisi') return -1;
-        if (b.status_norm === 'Revisi' && a.status_norm !== 'Revisi') return 1;
+        const oa = stageOrder[a.status_norm] ?? 9;
+        const ob = stageOrder[b.status_norm] ?? 9;
+        if (oa !== ob) return oa - ob;
         return String(a.tanggal_tayang || '9999').localeCompare(String(b.tanggal_tayang || '9999'));
       });
 
@@ -380,11 +405,13 @@ window.AdmisiModules.konten = {
                   <th class="p-2.5 text-center">Proses Editing</th>
                   <th class="p-2.5 text-center">Revisi</th>
                   <th class="p-2.5 text-center">Selesai</th>
+                  <th class="p-2.5 text-center">Siap Tayang</th>
+                  <th class="p-2.5 text-center">Sudah Tayang</th>
                   <th class="p-2.5 text-center">Total Tugas</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${workload.length === 0 ? '<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada data Duta Kampus.</td></tr>' : workload.map((w) => `
+                ${workload.length === 0 ? '<tr><td colspan="9" class="py-6 text-center text-slate-400">Belum ada data Duta Kampus.</td></tr>' : workload.map((w) => `
                   <tr class="hover:bg-slate-50">
                     <td class="p-2.5 font-mono text-indigo-700 font-bold">${escapeHtml(w.nim)}</td>
                     <td class="p-2.5 font-bold text-slate-900">${escapeHtml(w.nama)}</td>
@@ -392,6 +419,8 @@ window.AdmisiModules.konten = {
                     <td class="p-2.5 text-center font-bold text-amber-700">${w.editing}</td>
                     <td class="p-2.5 text-center font-bold ${w.revisi > 0 ? 'text-rose-600' : 'text-slate-400'}">${w.revisi}</td>
                     <td class="p-2.5 text-center font-bold text-emerald-700">${w.selesai}</td>
+                    <td class="p-2.5 text-center font-bold text-sky-700">${w.siapTayang}</td>
+                    <td class="p-2.5 text-center font-bold text-indigo-700">${w.sudahTayang}</td>
                     <td class="p-2.5 text-center font-extrabold text-slate-900">${w.total}</td>
                   </tr>
                 `).join('')}
@@ -448,9 +477,15 @@ window.AdmisiModules.konten = {
                         ${k.catatan_editor ? `<div class="text-[10px] text-emerald-700 mt-0.5"><i class="fa-solid fa-reply mr-1"></i>Editor: ${escapeHtml(k.catatan_editor)}</div>` : ''}
                       </td>
                       <td class="p-2.5 text-right whitespace-nowrap">
-                        <button type="button" onclick="AdmisiModules.konten.openRevisionLinkModal('${k.id}')" class="px-2.5 py-1.5 rounded-lg ${k.status_norm === 'Revisi' ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-indigo-600 hover:bg-indigo-700 text-white'} text-[10px] font-bold cursor-pointer">
-                          <i class="fa-solid fa-paper-plane mr-1"></i>${k.status_norm === 'Revisi' ? 'Kirim Revisi' : 'Upload Link Jadi'}
-                        </button>
+                        ${k.status_norm === 'Selesai' || k.status_norm === 'Siap Tayang' ? `
+                          ${roleCfg.canEdit && k.status_norm === 'Selesai' ? `<button type="button" onclick="AdmisiModules.konten.quickChangeStatus('${k.id}', 'Siap Tayang')" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold cursor-pointer"><i class="fa-solid fa-check-double mr-1"></i>ACC Siap Tayang</button>` : ''}
+                          ${roleCfg.canEdit && k.status_norm === 'Siap Tayang' ? `<button type="button" onclick="AdmisiModules.konten.quickChangeStatus('${k.id}', 'Sudah Tayang')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold cursor-pointer"><i class="fa-solid fa-bullhorn mr-1"></i>Tandai Sudah Tayang</button>` : ''}
+                          ${!roleCfg.canEdit ? `<span class="text-[10px] font-semibold text-slate-400">Menunggu Reviewer</span>` : ''}
+                        ` : `
+                          <button type="button" onclick="AdmisiModules.konten.openRevisionLinkModal('${k.id}')" class="px-2.5 py-1.5 rounded-lg ${k.status_norm === 'Revisi' ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-indigo-600 hover:bg-indigo-700 text-white'} text-[10px] font-bold cursor-pointer">
+                            <i class="fa-solid fa-paper-plane mr-1"></i>${k.status_norm === 'Revisi' ? 'Kirim Revisi' : 'Upload Link Jadi'}
+                          </button>
+                        `}
                       </td>
                     </tr>
                   `;
@@ -512,9 +547,9 @@ FIELD [Editor]
       window.AdmisiApp.toast('Status Revisi wajib mengisi Catatan Revisi.', 'warning');
       return;
     }
-    if (newStatus === 'Selesai' && !String(cur.link_hasil || '').trim()) {
+    if (this.isFinalStage(newStatus) && !String(cur.link_hasil || '').trim()) {
       this.openRevisionLinkModal(id);
-      window.AdmisiApp.toast('Silakan masukkan Link File Jadi (Google Drive) untuk menyelesaikan konten.', 'warning');
+      window.AdmisiApp.toast(`Status ${newStatus} wajib memiliki Link File Jadi (Google Drive).`, 'warning');
       return;
     }
     const res = window.AdmisiStore.upsertCollectionItem('kalender_konten', 'ktn', { id, status: newStatus }, 'konten');
@@ -523,7 +558,7 @@ FIELD [Editor]
       this.render();
       return;
     }
-    if (newStatus === 'Selesai') {
+    if (this.isFinalStage(newStatus)) {
       this.archiveFinishedContent(cur);
     }
     window.AdmisiApp.toast(`Status "${cur.judul}" diubah menjadi ${newStatus}.`, 'success');
@@ -701,8 +736,8 @@ FIELD [Editor]
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">File Jadi (Link Google Drive) <span data-file-jadi-req class="${curStatus === 'Selesai' ? '' : 'hidden '}text-rose-600 font-bold">* Wajib</span></label>
-            <input name="link_hasil" type="url" ${curStatus === 'Selesai' ? 'required' : ''} value="${escapeHtml(cur.link_hasil || '')}" placeholder="https://drive.google.com/..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+            <label class="block font-semibold text-slate-700 mb-1">File Jadi (Link Google Drive) <span data-file-jadi-req class="${this.isFinalStage(curStatus) ? '' : 'hidden '}text-rose-600 font-bold">* Wajib</span></label>
+            <input name="link_hasil" type="url" ${this.isFinalStage(curStatus) ? 'required' : ''} value="${escapeHtml(cur.link_hasil || '')}" placeholder="https://drive.google.com/..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
           </div>
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Target Tayang</label>
@@ -725,8 +760,8 @@ FIELD [Editor]
       window.AdmisiApp.toast('Catatan Revisi wajib diisi jika Status = Revisi.', 'error');
       return;
     }
-    if (data.status === 'Selesai' && !String(data.link_hasil || '').trim()) {
-      window.AdmisiApp.toast('Link File Jadi (Google Drive) wajib diisi jika Status = Selesai.', 'error');
+    if (this.isFinalStage(data.status) && !String(data.link_hasil || '').trim()) {
+      window.AdmisiApp.toast(`Link File Jadi (Google Drive) wajib diisi jika Status = ${data.status}.`, 'error');
       return;
     }
     data.pic = data.editor_nama || data.pic || '';
@@ -736,7 +771,7 @@ FIELD [Editor]
       window.AdmisiApp.toast(res.message, 'error');
       return;
     }
-    if (data.status === 'Selesai') {
+    if (this.isFinalStage(data.status)) {
       this.archiveFinishedContent(data);
     }
     window.AdmisiApp.closeModal();
