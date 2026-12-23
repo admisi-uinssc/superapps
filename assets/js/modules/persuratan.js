@@ -301,6 +301,10 @@ window.AdmisiModules.persuratan = {
               <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Surat (PDF/Gambar, maks 10 MB)</label>
               <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onchange="AdmisiModules.persuratan.onMasukFileSelected(this)" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
             </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Proposal (Opsional, PDF/Gambar, maks 10 MB)</label>
+              <input name="proposal_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100 cursor-pointer" />
+            </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
               <i class="fa-solid fa-plus mr-1.5"></i>Simpan Surat Masuk
             </button>
@@ -375,6 +379,12 @@ window.AdmisiModules.persuratan = {
                             <button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('masuk', '${s.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold cursor-pointer print:hidden">
                               <i class="fa-solid fa-paperclip"></i>
                               <span class="truncate max-w-[160px]">${escapeHtml(s.berkas_nama)}</span>
+                            </button>
+                          ` : ''}
+                          ${s.proposal_nama ? `
+                            <button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('masuk_proposal', '${s.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50 hover:bg-violet-100 text-violet-700 text-[10px] font-bold cursor-pointer print:hidden" title="Lihat Berkas Proposal">
+                              <i class="fa-solid fa-file-pdf"></i>
+                              <span class="truncate max-w-[160px]">Proposal: ${escapeHtml(s.proposal_nama)}</span>
                             </button>
                           ` : ''}
                         </div>
@@ -1973,6 +1983,10 @@ window.AdmisiModules.persuratan = {
               <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Surat (PDF/Gambar, maks 10 MB)</label>
               <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onchange="AdmisiModules.persuratan.onMasukFileSelected(this)" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
             </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Upload Berkas Proposal (Opsional, PDF/Gambar, maks 10 MB)</label>
+              <input name="proposal_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100 cursor-pointer" />
+            </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
               <i class="fa-solid fa-file-signature mr-1.5"></i>Simpan Surat Keluar
             </button>
@@ -2315,6 +2329,13 @@ window.AdmisiModules.persuratan = {
       window.AdmisiApp.toast(attach.message, 'error');
       return;
     }
+    const propInput = e.target.querySelector('input[name="proposal_file"]');
+    const propFile = propInput && propInput.files ? propInput.files[0] : null;
+    const propAttach = await window.AdmisiStore.uploadAttachment(propFile, 'persuratan');
+    if (!propAttach.ok) {
+      window.AdmisiApp.toast(propAttach.message, 'error');
+      return;
+    }
     const payload = Object.fromEntries(fd.entries());
     payload.kategori = payload.kategori_select === '__manual__'
       ? (payload.kategori_manual || '').trim() || 'Administrasi Umum'
@@ -2323,6 +2344,10 @@ window.AdmisiModules.persuratan = {
     delete payload.kategori_manual;
     payload.berkas_nama = attach.nama;
     payload.berkas_data = attach.data;
+    if (propAttach.nama) {
+      payload.proposal_nama = propAttach.nama;
+      payload.proposal_data = propAttach.data;
+    }
     window.AdmisiStore.addSuratMasuk(payload);
     window.AdmisiApp.toast('Surat masuk baru berhasil dicatat.', 'success');
     window.AdmisiApp.refreshAll();
@@ -2375,6 +2400,11 @@ window.AdmisiModules.persuratan = {
           <input name="berkas_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700" />
           ${sm.berkas_nama ? `<div class="text-[11px] text-emerald-600 mt-1">Berkas saat ini: ${escapeHtml(sm.berkas_nama)}</div>` : ''}
         </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Ganti / Upload Berkas Proposal (Opsional, maks 10 MB)</label>
+          <input name="proposal_file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-violet-50 file:text-violet-700" />
+          ${sm.proposal_nama ? `<div class="text-[11px] text-violet-700 mt-1">Proposal saat ini: ${escapeHtml(sm.proposal_nama)}</div>` : ''}
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 cursor-pointer">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">Simpan Perubahan</button>
@@ -2394,6 +2424,13 @@ window.AdmisiModules.persuratan = {
       window.AdmisiApp.toast(attach.message, 'error');
       return;
     }
+    const propInput = e.target.querySelector('input[name="proposal_file"]');
+    const propFile = propInput && propInput.files ? propInput.files[0] : null;
+    const propAttach = await window.AdmisiStore.uploadAttachment(propFile, 'persuratan');
+    if (!propAttach.ok) {
+      window.AdmisiApp.toast(propAttach.message, 'error');
+      return;
+    }
     const payload = Object.fromEntries(fd.entries());
     payload.kategori = payload.kategori_select === '__manual__'
       ? (payload.kategori_manual || '').trim() || 'Administrasi Umum'
@@ -2403,6 +2440,10 @@ window.AdmisiModules.persuratan = {
     if (attach.nama) {
       payload.berkas_nama = attach.nama;
       payload.berkas_data = attach.data;
+    }
+    if (propAttach.nama) {
+      payload.proposal_nama = propAttach.nama;
+      payload.proposal_data = propAttach.data;
     }
     const res = window.AdmisiStore.updateSuratMasuk(id, payload);
     if (!res.ok) {
@@ -2519,6 +2560,13 @@ window.AdmisiModules.persuratan = {
       window.AdmisiApp.toast(attach.message, 'error');
       return;
     }
+    const propInput = e.target.querySelector('input[name="proposal_file"]');
+    const propFile = propInput && propInput.files ? propInput.files[0] : null;
+    const propAttach = await window.AdmisiStore.uploadAttachment(propFile, 'persuratan');
+    if (!propAttach.ok) {
+      window.AdmisiApp.toast(propAttach.message, 'error');
+      return;
+    }
     const payload = Object.fromEntries(fd.entries());
     payload.kategori = payload.kategori_select === '__manual__'
       ? (payload.kategori_manual || '').trim() || 'Administrasi Umum'
@@ -2528,6 +2576,10 @@ window.AdmisiModules.persuratan = {
     if (attach.nama) {
       payload.berkas_nama = attach.nama;
       payload.berkas_data = attach.data;
+    }
+    if (propAttach.nama) {
+      payload.proposal_nama = propAttach.nama;
+      payload.proposal_data = propAttach.data;
     }
     const res = window.AdmisiStore.updateSuratKeluar(id, payload);
     if (!res.ok) {
@@ -2575,7 +2627,7 @@ window.AdmisiModules.persuratan = {
 
   async openAttachmentModal(type, id) {
     const db = window.AdmisiStore.getDB();
-    const list = type === 'masuk'
+    const list = (type === 'masuk' || type === 'masuk_proposal')
       ? (db.surat_masuk || [])
       : type === 'sk_st'
         ? (db.arsip_sk_st || [])
@@ -2585,7 +2637,8 @@ window.AdmisiModules.persuratan = {
     const item = list.find((x) => x.id === id);
     if (!item) return;
     const { escapeHtml } = window.AdmisiUtils;
-    let resolvedUrl = item.berkas_data || '';
+    let resolvedUrl = type === 'masuk_proposal' ? (item.proposal_data || '') : (item.berkas_data || '');
+    const fileNameDisplay = type === 'masuk_proposal' ? (item.proposal_nama || 'Proposal') : (item.berkas_nama || 'Berkas');
     if (resolvedUrl.startsWith('admisi-file://') && typeof window.AdmisiStore.resolveFileUrl === 'function') {
       window.AdmisiApp.toast('Memuat berkas...', 'info');
       resolvedUrl = await window.AdmisiStore.resolveFileUrl(resolvedUrl);
@@ -2601,18 +2654,18 @@ window.AdmisiModules.persuratan = {
       );
       return;
     }
-    const isImg = resolvedUrl.startsWith('data:image/') || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(item.berkas_nama || resolvedUrl);
-    const isPdf = resolvedUrl.startsWith('data:application/pdf') || /\.pdf(\?|$)/i.test(item.berkas_nama || resolvedUrl);
+    const isImg = resolvedUrl.startsWith('data:image/') || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(fileNameDisplay || resolvedUrl);
+    const isPdf = resolvedUrl.startsWith('data:application/pdf') || /\.pdf(\?|$)/i.test(fileNameDisplay || resolvedUrl);
 
     const body = `
       <div class="space-y-3 text-xs">
         <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
-          <div class="font-bold text-slate-800 truncate">${escapeHtml(item.berkas_nama)}</div>
-          <a href="${resolvedUrl}" download="${escapeHtml(item.berkas_nama)}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0">
+          <div class="font-bold text-slate-800">${escapeHtml(fileNameDisplay)}</div>
+          <a href="${resolvedUrl}" download="${escapeHtml(fileNameDisplay)}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0">
             <i class="fa-solid fa-download mr-1"></i>Unduh
           </a>
         </div>
-        ${isImg ? `<img src="${resolvedUrl}" alt="Lampiran Surat" class="max-h-[60vh] mx-auto rounded-xl border border-slate-200" />` : ''}
+        ${isImg ? `<img src="${resolvedUrl}" alt="Lampiran" class="max-h-[60vh] mx-auto rounded-xl border border-slate-200" />` : ''}
         ${isPdf ? `<iframe src="${resolvedUrl}" class="w-full h-[60vh] rounded-xl border border-slate-200"></iframe>` : ''}
         ${!isImg && !isPdf ? `<div class="p-6 text-center text-slate-500 border border-dashed border-slate-200 rounded-xl">Pratinjau langsung tidak tersedia untuk format ini. Silakan klik tombol <strong>Unduh</strong> di atas.</div>` : ''}
       </div>

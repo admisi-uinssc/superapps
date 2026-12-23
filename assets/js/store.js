@@ -1473,9 +1473,23 @@ window.AdmisiStore = (function () {
       disposisi_status: 'Belum Disposisi',
       disposisi_catatan: '',
       berkas_nama: payload.berkas_nama || '',
-      berkas_data: payload.berkas_data || ''
+      berkas_data: payload.berkas_data || '',
+      proposal_nama: payload.proposal_nama || '',
+      proposal_data: payload.proposal_data || ''
     };
     db.surat_masuk.unshift(item);
+    if (item.proposal_nama && item.proposal_data) {
+      if (!Array.isArray(db.arsip_proposal)) db.arsip_proposal = [];
+      db.arsip_proposal.unshift({
+        id: 'prop-sm-' + item.id,
+        judul: `Proposal: ${item.perihal || item.pengirim}`,
+        sekolah_pengirim: item.pengirim,
+        tanggal: item.tanggal_terima,
+        berkas_nama: item.proposal_nama,
+        berkas_data: item.proposal_data,
+        surat_masuk_id: item.id
+      });
+    }
     const synced = autoSyncSuratMasukToSchedule(item);
     pushNotification(
       synced ? 'Surat Masuk & Agenda Kalender' : 'Surat Masuk Baru',
@@ -1502,6 +1516,26 @@ window.AdmisiStore = (function () {
     if (payload.berkas_nama) {
       sm.berkas_nama = payload.berkas_nama;
       sm.berkas_data = payload.berkas_data || '';
+    }
+    if (payload.proposal_nama) {
+      sm.proposal_nama = payload.proposal_nama;
+      sm.proposal_data = payload.proposal_data || '';
+      if (!Array.isArray(db.arsip_proposal)) db.arsip_proposal = [];
+      const existingProp = db.arsip_proposal.find((p) => p.surat_masuk_id === sm.id);
+      if (existingProp) {
+        existingProp.berkas_nama = sm.proposal_nama;
+        existingProp.berkas_data = sm.proposal_data;
+      } else {
+        db.arsip_proposal.unshift({
+          id: 'prop-sm-' + sm.id,
+          judul: `Proposal: ${sm.perihal || sm.pengirim}`,
+          sekolah_pengirim: sm.pengirim,
+          tanggal: sm.tanggal_terima,
+          berkas_nama: sm.proposal_nama,
+          berkas_data: sm.proposal_data,
+          surat_masuk_id: sm.id
+        });
+      }
     }
     autoSyncSuratMasukToSchedule(sm);
     pushNotification('Surat Masuk Diperbarui', `${sm.no_agenda} dari ${sm.pengirim}`, 'persuratan');
