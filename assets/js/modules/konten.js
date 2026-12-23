@@ -321,6 +321,8 @@ window.AdmisiModules.konten = {
                         </select>
                       </td>
                       <td class="py-3 text-right whitespace-nowrap">
+                        ${roleCfg.canEdit && k.status_norm === 'Revisi' ? `<button type="button" onclick="AdmisiModules.konten.openRevisionLinkModal('${k.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold mr-1 cursor-pointer" title="Upload Link Hasil Revisi"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>Kirim Revisi</button>` : ''}
+                        ${roleCfg.canEdit && k.status_norm === 'Proses Editing' ? `<button type="button" onclick="AdmisiModules.konten.openRevisionLinkModal('${k.id}')" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 font-bold mr-1 cursor-pointer" title="Upload Link File Jadi"><i class="fa-solid fa-cloud-arrow-up"></i></button>` : ''}
                         ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.konten.openModal('${k.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
                         ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.konten.remove('${k.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                       </td>
@@ -336,6 +338,7 @@ window.AdmisiModules.konten = {
   },
 
   renderDashboardTab(list) {
+    const roleCfg = window.AdmisiStore.getRoleConfig();
     const { escapeHtml } = window.AdmisiUtils;
     const editors = this.getDutaEditors();
 
@@ -411,10 +414,11 @@ window.AdmisiModules.konten = {
                   <th class="p-2.5">Kontak WA</th>
                   <th class="p-2.5">Link Drive Terbaru</th>
                   <th class="p-2.5">Catatan Revisi</th>
+                  <th class="p-2.5 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${priorityList.length === 0 ? '<tr><td colspan="7" class="py-8 text-center text-slate-400">Semua konten sudah Selesai!</td></tr>' : priorityList.map((k) => {
+                ${priorityList.length === 0 ? '<tr><td colspan="8" class="py-8 text-center text-slate-400">Semua konten sudah Selesai!</td></tr>' : priorityList.map((k) => {
                   const link = this.getLatestDriveLink(k);
                   const waHref = this.waEditorUrl(k.editor_wa, k.kode_konten, k.judul, k.status_norm, k.catatan);
                   return `
@@ -426,6 +430,9 @@ window.AdmisiModules.konten = {
                       <td class="p-2.5">${waHref ? `<a href="${waHref}" target="_blank" class="text-emerald-700 font-bold hover:underline"><i class="fa-brands fa-whatsapp mr-1"></i>${escapeHtml(k.editor_wa)}</a>` : '-'}</td>
                       <td class="p-2.5">${link ? `<a href="${escapeHtml(link)}" target="_blank" class="text-indigo-600 font-bold hover:underline">Buka Tautan</a>` : '-'}</td>
                       <td class="p-2.5 text-rose-600 font-medium">${escapeHtml(k.catatan || '—')}</td>
+                      <td class="p-2.5 text-right whitespace-nowrap">
+                        ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.konten.openRevisionLinkModal('${k.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>${k.status_norm === 'Revisi' ? 'Kirim Revisi' : 'Upload File Jadi'}</button>` : '-'}
+                      </td>
                     </tr>
                   `;
                 }).join('')}
@@ -487,13 +494,108 @@ FIELD [Editor]
       return;
     }
     if (newStatus === 'Selesai' && !String(cur.link_hasil || '').trim()) {
-      this.openModal(id);
-      window.AdmisiApp.toast('Status Selesai wajib mengisi Link File Jadi (Google Drive).', 'warning');
+      this.openRevisionLinkModal(id);
+      window.AdmisiApp.toast('Silakan masukkan Link File Jadi (Google Drive) untuk menyelesaikan konten.', 'warning');
       return;
     }
     window.AdmisiStore.updateItem('kalender_konten', id, { status: newStatus });
+    if (newStatus === 'Selesai') {
+      this.archiveFinishedContent(cur);
+    }
     window.AdmisiApp.toast(`Status "${cur.judul}" diubah menjadi ${newStatus}.`, 'success');
     this.render();
+  },
+
+  openRevisionLinkModal(id) {
+    const list = window.AdmisiStore.getDB().kalender_konten || [];
+    const cur = list.find((r) => r.id === id);
+    if (!cur) return;
+    const { escapeHtml } = window.AdmisiUtils;
+    const curStatus = this.normalizeStage(cur.status || 'Proses Editing');
+
+    window.AdmisiApp.openModal(
+      `Upload Link Revisi / File Jadi — ${cur.kode_konten || ''}`,
+      `
+      <form onsubmit="AdmisiModules.konten.submitRevisionLink(event)" class="space-y-3 text-xs">
+        <input type="hidden" name="id" value="${escapeHtml(cur.id)}" />
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono font-bold text-indigo-700">${escapeHtml(cur.kode_konten || '-')}</span>
+            <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold ${this.getStatusBadge(curStatus)}">${escapeHtml(curStatus)}</span>
+          </div>
+          <div class="font-bold text-slate-900 text-sm">${escapeHtml(cur.judul || '-')}</div>
+          <div class="text-[11px] text-slate-500">Editor: <span class="font-semibold text-slate-700">${escapeHtml(cur.editor_nama || cur.pic || '-')}</span></div>
+        </div>
+        ${cur.catatan ? `
+          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200">
+            <div class="font-bold text-rose-800 mb-0.5"><i class="fa-solid fa-comment-dots mr-1"></i>Catatan Revisi:</div>
+            <div class="text-rose-700">${escapeHtml(cur.catatan)}</div>
+          </div>
+        ` : ''}
+        <div>
+          <label class="block font-bold text-slate-800 mb-1">Link Google Drive Hasil Revisi / File Jadi *</label>
+          <input name="link_hasil" type="url" required autofocus onfocus="this.select()" value="${escapeHtml(cur.link_hasil || '')}" placeholder="https://drive.google.com/..." class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 focus:ring-2 focus:ring-emerald-500/20" />
+          ${cur.link_hasil ? `<div class="text-[10px] text-slate-400 mt-1">Link sebelumnya otomatis terpilih — cukup tempel (Ctrl+V) link baru untuk menggantinya.</div>` : ''}
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Status Setelah Upload</label>
+          <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold">
+            <option value="Selesai" selected>Selesai (Siap Tayang)</option>
+            <option value="Proses Editing">Proses Editing (Menunggu Review Lagi)</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>Simpan Link Revisi</button>
+        </div>
+      </form>
+      `
+    );
+  },
+
+  submitRevisionLink(e) {
+    e.preventDefault();
+    const form = Object.fromEntries(new FormData(e.target).entries());
+    const id = form.id;
+    const linkHasil = String(form.link_hasil || '').trim();
+    const newStatus = form.status || 'Selesai';
+    if (!linkHasil) {
+      window.AdmisiApp.toast('Link Google Drive wajib diisi.', 'error');
+      return;
+    }
+    const list = window.AdmisiStore.getDB().kalender_konten || [];
+    const cur = list.find((r) => r.id === id);
+    if (!cur) return;
+
+    window.AdmisiStore.updateItem('kalender_konten', id, {
+      link_hasil: linkHasil,
+      status: newStatus
+    });
+
+    if (newStatus === 'Selesai') {
+      this.archiveFinishedContent({ ...cur, link_hasil: linkHasil });
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast(`Link revisi "${cur.judul}" disimpan (${newStatus}).`, 'success');
+    this.render();
+  },
+
+  archiveFinishedContent(data) {
+    if (!data || !data.link_hasil || !/^https?:\/\//i.test(String(data.link_hasil).trim())) return;
+    const db = window.AdmisiStore.getDB();
+    const targetUrl = String(data.link_hasil).trim();
+    const exists = (db.rekap_link_promosi || []).some((l) => (l.url || '').trim() === targetUrl);
+    if (!exists && typeof window.AdmisiStore.addLinkPromosi === 'function') {
+      window.AdmisiStore.addLinkPromosi({
+        tanggal: data.tanggal_tayang || new Date().toISOString().slice(0, 10),
+        judul: data.judul || 'Konten Promosi',
+        platform: data.platform || 'Instagram',
+        url: targetUrl,
+        pic: data.editor_nama || data.pic || 'Tim Konten',
+        kategori: 'Konten Medsos'
+      });
+      window.AdmisiApp.toast('Konten Selesai & File Jadi otomatis diarsipkan ke Rekap Link Promosi!', 'success');
+    }
   },
 
   openModal(id = '') {
@@ -604,21 +706,8 @@ FIELD [Editor]
       window.AdmisiApp.toast(res.message, 'error');
       return;
     }
-    if (data.status === 'Selesai' && data.link_hasil && /^https?:\/\//i.test(data.link_hasil.trim())) {
-      const db = window.AdmisiStore.getDB();
-      const targetUrl = data.link_hasil.trim();
-      const exists = (db.rekap_link_promosi || []).some((l) => (l.url || '').trim() === targetUrl);
-      if (!exists && typeof window.AdmisiStore.addLinkPromosi === 'function') {
-        window.AdmisiStore.addLinkPromosi({
-          tanggal: data.tanggal_tayang || new Date().toISOString().slice(0, 10),
-          judul: data.judul || 'Konten Promosi',
-          platform: data.platform || 'Instagram',
-          url: targetUrl,
-          pic: data.editor_nama || data.pic || 'Tim Konten',
-          kategori: 'Konten Medsos'
-        });
-        window.AdmisiApp.toast('Konten Selesai & File Jadi otomatis diarsipkan ke Rekap Link Promosi!', 'success');
-      }
+    if (data.status === 'Selesai') {
+      this.archiveFinishedContent(data);
     }
     window.AdmisiApp.closeModal();
     window.AdmisiApp.toast('Data Alur Produksi disimpan!', 'success');
