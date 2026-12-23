@@ -15,6 +15,7 @@
     { "source": "/database-sekolah", "destination": "/" },
     { "source": "/media-kit", "destination": "/" },
     { "source": "/inventaris-promosi", "destination": "/" },
+    { "source": "/alur-produksi", "destination": "/" },
     { "source": "/kalender-konten", "destination": "/" },
     { "source": "/kunjungan-sekolah", "destination": "/" },
     { "source": "/kalender-kegiatan", "destination": "/" },
