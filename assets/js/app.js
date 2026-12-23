@@ -13,7 +13,7 @@ window.AdmisiApp = (function () {
     sekolah: '/database-sekolah',
     mediakit: '/media-kit',
     inventaris: '/inventaris-promosi',
-    konten: '/kalender-konten',
+    konten: '/alur-produksi',
     kunjungan: '/kunjungan-sekolah',
     kalender: '/kalender-kegiatan',
     pengaturan: '/pengaturan-unit',
@@ -84,8 +84,8 @@ window.AdmisiApp = (function () {
       subtitle: 'Kontrol Stok Brosur, Merchandise, Roll Banner & Peminjaman Alat Roadshow'
     },
     konten: {
-      title: 'Kalender Konten & Publikasi',
-      subtitle: 'Penjadwalan Produksi Konten Instagram, TikTok, YouTube, Website & WhatsApp'
+      title: 'Alur Produksi Konten & Dashboard',
+      subtitle: 'Tracking 8 Tahap Produksi Konten, Auto-Sync Editor Duta, Link Drive & Monitoring'
     },
     kunjungan: {
       title: 'Layanan Kunjungan Sekolah (Edu-Visit)',
@@ -125,7 +125,7 @@ window.AdmisiApp = (function () {
     { id: 'sekolah', label: 'Database Sekolah', icon: 'fa-solid fa-school', accent: 'from-[#065232] to-[#00873E]' },
     { id: 'mediakit', label: 'Media Kit Promosi', icon: 'fa-solid fa-photo-film', accent: 'from-[#00873E] to-[#B8862D]' },
     { id: 'inventaris', label: 'Inventaris Promosi', icon: 'fa-solid fa-boxes-stacked', accent: 'from-[#042417] to-[#B8862D]' },
-    { id: 'konten', label: 'Kalender Konten', icon: 'fa-solid fa-clapperboard', accent: 'from-[#065232] to-[#d99b26]' },
+    { id: 'konten', label: 'Alur Produksi', icon: 'fa-solid fa-clapperboard', accent: 'from-[#065232] to-[#d99b26]' },
     { id: 'kunjungan', label: 'Kunjungan Sekolah', icon: 'fa-solid fa-bus', accent: 'from-[#046c32] to-[#B8862D]' },
     { id: 'kalender', label: 'Kalender Kegiatan', icon: 'fa-solid fa-calendar-days', accent: 'from-[#065232] to-[#d4a23d]' },
     { id: 'pengaturan', label: 'Pengaturan Unit', icon: 'fa-solid fa-sliders', accent: 'from-[#042417] to-[#00873E]' },
