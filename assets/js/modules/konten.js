@@ -341,8 +341,7 @@ window.AdmisiModules.konten = {
                         </select>
                       </td>
                       <td class="py-3 text-right whitespace-nowrap">
-                        ${roleCfg.canEdit && k.status_norm === 'Revisi' ? `<button type="button" onclick="AdmisiModules.konten.openRevisionLinkModal('${k.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold mr-1 cursor-pointer" title="Upload Link Hasil Revisi"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>Kirim Revisi</button>` : ''}
-                        ${roleCfg.canEdit && k.status_norm === 'Proses Editing' ? `<button type="button" onclick="AdmisiModules.konten.openRevisionLinkModal('${k.id}')" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 font-bold mr-1 cursor-pointer" title="Upload Link File Jadi"><i class="fa-solid fa-cloud-arrow-up"></i></button>` : ''}
+                        ${roleCfg.canEdit && (k.status_norm === 'Revisi' || k.status_norm === 'Proses Editing') ? `<button type="button" onclick="AdmisiModules.konten.openSendToEditorModal('${k.id}')" class="px-2.5 py-1 rounded-lg ${k.status_norm === 'Revisi' ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'} text-[10px] font-bold mr-1 cursor-pointer" title="Kirim Catatan Revisi ke Editor"><i class="fa-solid fa-paper-plane mr-1"></i>Kirim ke Editor</button>` : ''}
                         ${roleCfg.canEdit && k.status_norm === 'Selesai' ? `<button type="button" onclick="AdmisiModules.konten.quickChangeStatus('${k.id}', 'Siap Tayang')" class="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold mr-1 cursor-pointer" title="Reviewer: ACC Siap Tayang"><i class="fa-solid fa-check-double mr-1"></i>Siap Tayang</button>` : ''}
                         ${roleCfg.canEdit && k.status_norm === 'Siap Tayang' ? `<button type="button" onclick="AdmisiModules.konten.quickChangeStatus('${k.id}', 'Sudah Tayang')" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold mr-1 cursor-pointer" title="Reviewer: Tandai Sudah Tayang"><i class="fa-solid fa-bullhorn mr-1"></i>Sudah Tayang</button>` : ''}
                         ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.konten.openModal('${k.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
@@ -543,8 +542,8 @@ FIELD [Editor]
     const cur = list.find((r) => r.id === id);
     if (!cur) return;
     if (newStatus === 'Revisi' && !String(cur.catatan || '').trim()) {
-      this.openModal(id);
-      window.AdmisiApp.toast('Status Revisi wajib mengisi Catatan Revisi.', 'warning');
+      this.openSendToEditorModal(id);
+      window.AdmisiApp.toast('Status Revisi wajib mengisi Catatan Revisi untuk Editor.', 'warning');
       return;
     }
     if (this.isFinalStage(newStatus) && !String(cur.link_hasil || '').trim()) {
@@ -562,6 +561,78 @@ FIELD [Editor]
       this.archiveFinishedContent(cur);
     }
     window.AdmisiApp.toast(`Status "${cur.judul}" diubah menjadi ${newStatus}.`, 'success');
+    this.render();
+  },
+
+  openSendToEditorModal(id) {
+    const list = window.AdmisiStore.getDB().kalender_konten || [];
+    const cur = list.find((r) => r.id === id);
+    if (!cur) return;
+    const { escapeHtml } = window.AdmisiUtils;
+    const curStatus = this.normalizeStage(cur.status || 'Proses Editing');
+    const editorName = cur.editor_nama || cur.pic || 'Editor';
+
+    window.AdmisiApp.openModal(
+      `Kirim Catatan Revisi ke Editor — ${cur.kode_konten || ''}`,
+      `
+      <form onsubmit="AdmisiModules.konten.submitSendToEditor(event)" class="space-y-3 text-xs">
+        <input type="hidden" name="id" value="${escapeHtml(cur.id)}" />
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono font-bold text-indigo-700">${escapeHtml(cur.kode_konten || '-')}</span>
+            <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold ${this.getStatusBadge(curStatus)}">${escapeHtml(curStatus)}</span>
+          </div>
+          <div class="font-bold text-slate-900 text-sm">${escapeHtml(cur.judul || '-')}</div>
+          <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-slate-500">
+            <span>Editor Tujuan: <strong class="text-rose-700">${escapeHtml(editorName)}</strong>${cur.editor_wa ? ` (${escapeHtml(cur.editor_wa)})` : ''}</span>
+            <span>Reviewer / PIC: <strong class="text-slate-700">${escapeHtml(cur.reviewer || '-')}</strong></span>
+          </div>
+        </div>
+        ${cur.link_hasil ? `
+          <div class="text-[11px] text-slate-600">
+            Link Drive terakhir dari Editor: <a href="${escapeHtml(cur.link_hasil)}" target="_blank" class="text-indigo-600 font-bold hover:underline">Buka File Drive</a>
+          </div>
+        ` : ''}
+        <div>
+          <label class="block font-bold text-rose-800 mb-1">Catatan Revisi untuk Editor *</label>
+          <textarea name="catatan" rows="3" required autofocus placeholder="Contoh: Naikin level audionya, tambahkan judul yang menarik..." class="w-full px-3 py-2.5 rounded-xl border border-rose-300 bg-rose-50/30 focus:ring-2 focus:ring-rose-500/20">${escapeHtml(cur.catatan || '')}</textarea>
+        </div>
+        <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Batal</button>
+          <button type="submit" name="action_mode" value="save" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"><i class="fa-solid fa-paper-plane mr-1"></i>Kirim ke Editor</button>
+          ${cur.editor_wa ? `<button type="submit" name="action_mode" value="wa" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"><i class="fa-brands fa-whatsapp mr-1"></i>Simpan &amp; Chat WA Editor</button>` : ''}
+        </div>
+      </form>
+      `
+    );
+  },
+
+  submitSendToEditor(e) {
+    e.preventDefault();
+    const form = Object.fromEntries(new FormData(e.target).entries());
+    const id = form.id;
+    const catatan = String(form.catatan || '').trim();
+    if (!catatan) {
+      window.AdmisiApp.toast('Catatan Revisi untuk Editor wajib diisi.', 'error');
+      return;
+    }
+    const res = window.AdmisiStore.upsertCollectionItem('kalender_konten', 'ktn', {
+      id,
+      status: 'Revisi',
+      catatan
+    }, 'konten');
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      return;
+    }
+    const cur = res.data;
+    const submitter = e.submitter ? e.submitter.value : 'save';
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast(`Catatan revisi "${cur.judul}" dikirim ke ${cur.editor_nama || cur.pic || 'Editor'}.`, 'success');
+    if (submitter === 'wa' && cur.editor_wa) {
+      const waUrl = this.waEditorUrl(cur.editor_wa, cur.kode_konten, cur.judul, 'Revisi', catatan);
+      if (waUrl) window.open(waUrl, '_blank');
+    }
     this.render();
   },
 
