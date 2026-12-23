@@ -331,8 +331,10 @@ window.AdmisiModules.konten = {
                         <div class="flex flex-col gap-1 text-[10px] font-bold">
                           ${k.link_naskah ? `<a href="${escapeHtml(k.link_naskah)}" target="_blank" class="text-sky-700 hover:underline"><i class="fa-solid fa-file-lines mr-1"></i>Script</a>` : ''}
                           ${k.link_bank_konten ? `<a href="${escapeHtml(k.link_bank_konten)}" target="_blank" class="text-amber-700 hover:underline"><i class="fa-solid fa-folder-open mr-1"></i>Bank Konten</a>` : ''}
-                          ${k.link_revisi ? `<a href="${escapeHtml(k.link_revisi)}" target="_blank" class="text-violet-700 hover:underline"><i class="fa-solid fa-code-branch mr-1"></i>Link Revisi</a>` : ''}
-                          ${k.link_hasil && k.link_hasil !== k.link_revisi ? `<a href="${escapeHtml(k.link_hasil)}" target="_blank" class="text-emerald-700 hover:underline"><i class="fa-solid fa-circle-check mr-1"></i>File Jadi</a>` : (k.link_hasil && !k.link_revisi ? `<a href="${escapeHtml(k.link_hasil)}" target="_blank" class="text-emerald-700 hover:underline"><i class="fa-solid fa-circle-check mr-1"></i>File Jadi</a>` : '')}
+                          ${(k.status_norm === 'Siap Tayang' || k.status_norm === 'Sudah Tayang')
+                            ? `${(k.link_hasil || k.link_revisi) ? `<a href="${escapeHtml(k.link_hasil || k.link_revisi)}" target="_blank" class="text-emerald-700 hover:underline"><i class="fa-solid fa-circle-check mr-1"></i>File Jadi</a>` : ''}`
+                            : `${k.link_revisi ? `<a href="${escapeHtml(k.link_revisi)}" target="_blank" class="text-violet-700 hover:underline"><i class="fa-solid fa-code-branch mr-1"></i>Link Revisi</a>` : ''}${k.link_hasil && k.link_hasil !== k.link_revisi ? `<a href="${escapeHtml(k.link_hasil)}" target="_blank" class="text-emerald-700 hover:underline"><i class="fa-solid fa-circle-check mr-1"></i>File Jadi</a>` : (k.link_hasil && !k.link_revisi ? `<a href="${escapeHtml(k.link_hasil)}" target="_blank" class="text-emerald-700 hover:underline"><i class="fa-solid fa-circle-check mr-1"></i>File Jadi</a>` : '')}`
+                          }
                           ${!k.link_naskah && !k.link_bank_konten && !k.link_hasil && !k.link_revisi ? '<span class="text-slate-300 font-normal">-</span>' : ''}
                         </div>
                       </td>
@@ -561,12 +563,18 @@ FIELD [Editor]
       window.AdmisiApp.toast('Status Revisi wajib mengisi Catatan Revisi untuk Editor.', 'warning');
       return;
     }
-    if (this.isFinalStage(newStatus) && !String(cur.link_hasil || '').trim()) {
+    const finalLink = String(cur.link_hasil || cur.link_revisi || '').trim();
+    if (this.isFinalStage(newStatus) && !finalLink) {
       this.openRevisionLinkModal(id);
       window.AdmisiApp.toast(`Status ${newStatus} wajib memiliki Link File Jadi (Google Drive).`, 'warning');
       return;
     }
-    const res = window.AdmisiStore.upsertCollectionItem('kalender_konten', 'ktn', { id, status: newStatus }, 'konten');
+    const updatePayload = { id, status: newStatus };
+    if (newStatus === 'Siap Tayang' || newStatus === 'Sudah Tayang') {
+      updatePayload.link_hasil = finalLink;
+      updatePayload.link_revisi = '';
+    }
+    const res = window.AdmisiStore.upsertCollectionItem('kalender_konten', 'ktn', updatePayload, 'konten');
     if (!res.ok) {
       window.AdmisiApp.toast(res.message, 'error');
       this.render();
