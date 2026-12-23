@@ -1395,12 +1395,64 @@ window.AdmisiStore = (function () {
     return `B-${nextSeq}/Un.30/L.II.6/${kode}/${month}/${year}`;
   }
 
+  function classifySuratMasukAgenda(s) {
+    const text = `${s?.perihal || ''} ${s?.kategori || ''} ${s?.berkas_nama || ''}`.toLowerCase();
+    const isExpo = /(expo|edufair|pameran|career\s*day|carrer\s*day|carrerr\s*day|campus\s*fair)/i.test(text);
+    const isKunjungan = /(kunjungan|edu-?visit|campus\s*tour|sosialisasi|roadshow|studi\s*banding)/i.test(text);
+    if (!isExpo && !isKunjungan) return null;
+    return isExpo ? 'Edufair / Pameran' : 'Sosialisasi Sekolah';
+  }
+
+  function autoSyncSuratMasukToSchedule(item) {
+    const jenis = classifySuratMasukAgenda(item);
+    if (!jenis) return false;
+    if (!Array.isArray(db.jadwal_sosialisasi)) db.jadwal_sosialisasi = [];
+    const targetDate = item.tanggal_acara || item.tanggal_terima || new Date().toISOString().slice(0, 10);
+    const existing = db.jadwal_sosialisasi.find((j) => j.surat_masuk_id === item.id);
+    if (existing) {
+      existing.judul = item.perihal || item.kategori || existing.judul;
+      existing.jenis = jenis;
+      existing.tanggal = targetDate;
+      existing.lokasi = item.pengirim || existing.lokasi;
+      if (item.disposisi_pic && item.disposisi_pic !== '-') existing.pic = item.disposisi_pic;
+    } else {
+      db.jadwal_sosialisasi.unshift({
+        id: 'jsos-sm-' + (item.id || Date.now()),
+        surat_masuk_id: item.id,
+        judul: `[${jenis === 'Edufair / Pameran' ? 'Expo' : 'Kunjungan/Sosialisasi'}] ${item.perihal || item.kategori}`,
+        jenis,
+        tanggal: targetDate,
+        waktu: '08:00 - Selesai WIB',
+        lokasi: item.pengirim || '-',
+        pic: item.disposisi_pic && item.disposisi_pic !== '-' ? item.disposisi_pic : 'Tim Admisi & Promosi',
+        status: 'Terjadwal',
+        sumber: `Otomatis dari Surat Masuk (${item.no_agenda || ''})`
+      });
+    }
+    return true;
+  }
+
+  function syncExistingSuratMasukToCalendar() {
+    let changed = false;
+    (db.surat_masuk || []).forEach((s) => {
+      if (classifySuratMasukAgenda(s)) {
+        const exists = (db.jadwal_sosialisasi || []).some((j) => j.surat_masuk_id === s.id);
+        if (!exists && autoSyncSuratMasukToSchedule(s)) {
+          changed = true;
+        }
+      }
+    });
+    if (changed) save();
+    return changed;
+  }
+
   function addSuratMasuk(payload) {
     const item = {
       id: 'sm-' + Date.now(),
       no_agenda: getNextAgendaNumber(),
       no_surat_asal: payload.no_surat_asal.trim(),
       tanggal_terima: payload.tanggal_terima,
+      tanggal_acara: payload.tanggal_acara || payload.tanggal_terima,
       pengirim: payload.pengirim.trim(),
       kategori: payload.kategori,
       asal_disposisi: payload.asal_disposisi || 'Langsung ke Pusat Admisi',
@@ -1412,9 +1464,14 @@ window.AdmisiStore = (function () {
       berkas_data: payload.berkas_data || ''
     };
     db.surat_masuk.unshift(item);
-    pushNotification('Surat Masuk Baru', `${item.no_agenda} dari ${item.pengirim}`, 'persuratan');
+    const synced = autoSyncSuratMasukToSchedule(item);
+    pushNotification(
+      synced ? 'Surat Masuk & Agenda Kalender' : 'Surat Masuk Baru',
+      synced ? `${item.no_agenda} (${item.pengirim}) otomatis masuk Kalender Kegiatan` : `${item.no_agenda} dari ${item.pengirim}`,
+      synced ? 'kalender' : 'persuratan'
+    );
     save();
-    return { ok: true, data: item };
+    return { ok: true, data: item, calendarSynced: synced };
   }
 
   function updateSuratMasuk(id, payload) {
@@ -1425,6 +1482,7 @@ window.AdmisiStore = (function () {
     if (!sm) return { ok: false, message: 'Surat masuk tidak ditemukan.' };
     sm.no_surat_asal = (payload.no_surat_asal || sm.no_surat_asal).trim();
     sm.tanggal_terima = payload.tanggal_terima || sm.tanggal_terima;
+    if (payload.tanggal_acara) sm.tanggal_acara = payload.tanggal_acara;
     sm.pengirim = (payload.pengirim || '').trim();
     sm.kategori = payload.kategori || sm.kategori;
     sm.asal_disposisi = payload.asal_disposisi || sm.asal_disposisi || 'Langsung ke Pusat Admisi';
@@ -1433,6 +1491,7 @@ window.AdmisiStore = (function () {
       sm.berkas_nama = payload.berkas_nama;
       sm.berkas_data = payload.berkas_data || '';
     }
+    autoSyncSuratMasukToSchedule(sm);
     pushNotification('Surat Masuk Diperbarui', `${sm.no_agenda} dari ${sm.pengirim}`, 'persuratan');
     save();
     return { ok: true, data: sm };
@@ -2286,6 +2345,8 @@ window.AdmisiStore = (function () {
     recordLPJ,
     deleteKegiatanRAB,
     getNextAgendaNumber,
+    classifySuratMasukAgenda,
+    syncExistingSuratMasukToCalendar,
     getNextSuratKeluarNumber,
     isNomorSuratUsed,
     addSuratMasuk,

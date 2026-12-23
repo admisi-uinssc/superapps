@@ -1,8 +1,8 @@
 window.AdmisiModules = window.AdmisiModules || {};
 
 window.AdmisiModules.kalender = {
-  viewYear: 2027,
-  viewMonth: 0, // 0 = Januari 2027 (awal tahun anggaran RKKL 2027)
+  viewYear: new Date().getFullYear(),
+  viewMonth: new Date().getMonth(),
   viewMode: 'bulan', // 'bulan' | 'daftar'
 
   MONTH_NAMES: [
@@ -12,6 +12,9 @@ window.AdmisiModules.kalender = {
   DAY_NAMES: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
 
   getIntegratedEvents() {
+    if (typeof window.AdmisiStore.syncExistingSuratMasukToCalendar === 'function') {
+      window.AdmisiStore.syncExistingSuratMasukToCalendar();
+    }
     const db = window.AdmisiStore.getDB();
     const events = [];
 
@@ -36,15 +39,20 @@ window.AdmisiModules.kalender = {
     });
 
     db.surat_masuk.forEach((s) => {
+      const jenisAuto = typeof window.AdmisiStore.classifySuratMasukAgenda === 'function'
+        ? window.AdmisiStore.classifySuratMasukAgenda(s)
+        : null;
+      const alreadyInJadwal = (db.jadwal_sosialisasi || []).some((j) => j.surat_masuk_id === s.id);
+      if (alreadyInJadwal) return;
       events.push({
         id: s.id,
         source: 'persuratan',
-        date: s.tanggal_terima,
-        title: `[Surat] ${s.pengirim}`,
+        date: s.tanggal_acara || s.tanggal_terima,
+        title: jenisAuto ? `[${jenisAuto === 'Edufair / Pameran' ? 'Expo' : 'Kunjungan'}] ${s.pengirim}` : `[Surat] ${s.pengirim}`,
         subtitle: `${s.no_agenda} • ${s.perihal}`,
         status: s.disposisi_status,
         nominal: null,
-        color: 'bg-sky-500 text-white'
+        color: jenisAuto ? 'bg-emerald-600 text-white' : 'bg-sky-500 text-white'
       });
     });
 

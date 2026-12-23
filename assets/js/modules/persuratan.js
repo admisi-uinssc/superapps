@@ -239,16 +239,20 @@ window.AdmisiModules.persuratan = {
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Terima</label>
-                <input name="tanggal_terima" type="date" value="2026-12-14" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input name="tanggal_terima" type="date" value="${new Date().toISOString().slice(0, 10)}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
-                <select name="kategori_select" onchange="AdmisiModules.persuratan.onKategoriMasukChange(this, 'sm-kat-manual')" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                  ${this.PRESET_KATEGORI_MASUK.map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('')}
-                  <option value="__manual__">+ Tulis Kategori Manual...</option>
-                </select>
-                <input id="sm-kat-manual" name="kategori_manual" placeholder="Ketik kategori surat manual..." class="hidden mt-1.5 w-full px-3 py-2 rounded-xl border border-indigo-400 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Tgl Acara (Expo/Kunjungan)</label>
+                <input name="tanggal_acara" type="date" title="Opsional: otomatis masuk Kalender Kegiatan jika perihal Expo/Kunjungan" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+              <select name="kategori_select" onchange="AdmisiModules.persuratan.onKategoriMasukChange(this, 'sm-kat-manual')" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                ${this.PRESET_KATEGORI_MASUK.map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('')}
+                <option value="__manual__">+ Tulis Kategori Manual...</option>
+              </select>
+              <input id="sm-kat-manual" name="kategori_manual" placeholder="Ketik kategori surat manual..." class="hidden mt-1.5 w-full px-3 py-2 rounded-xl border border-indigo-400 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Pengirim / Instansi</label>
