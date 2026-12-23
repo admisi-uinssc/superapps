@@ -7,18 +7,19 @@ window.AdmisiModules.konten = {
   filterEditor: 'Semua',
   searchQuery: '',
 
-  STAGES: ['Proses Editing', 'Revisi', 'Selesai', 'Siap Tayang', 'Sudah Tayang'],
+  STAGES: ['Proses Editing', 'Revisi', 'Sudah Direvisi', 'Selesai', 'Siap Tayang', 'Sudah Tayang'],
 
   PLATFORMS: ['Instagram', 'TikTok', 'YouTube', 'Website', 'WhatsApp Channel'],
 
   isFinalStage(st) {
-    return st === 'Selesai' || st === 'Siap Tayang' || st === 'Sudah Tayang';
+    return st === 'Sudah Direvisi' || st === 'Selesai' || st === 'Siap Tayang' || st === 'Sudah Tayang';
   },
 
   getStatusBadge(st) {
     if (st === 'Sudah Tayang') return 'bg-indigo-100 text-indigo-800 border-indigo-200';
     if (st === 'Siap Tayang') return 'bg-sky-100 text-sky-800 border-sky-200';
     if (st === 'Selesai') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+    if (st === 'Sudah Direvisi') return 'bg-violet-100 text-violet-800 border-violet-200';
     if (st === 'Revisi') return 'bg-rose-100 text-rose-800 border-rose-200';
     return 'bg-amber-100 text-amber-800 border-amber-200';
   },
@@ -27,6 +28,7 @@ window.AdmisiModules.konten = {
     if (st === 'Sudah Tayang' || st === 'Tayang') return 'Sudah Tayang';
     if (st === 'Siap Tayang') return 'Siap Tayang';
     if (st === 'Selesai') return 'Selesai';
+    if (st === 'Sudah Direvisi' || st === 'Sudah di Revisi') return 'Sudah Direvisi';
     if (st === 'Revisi') return 'Revisi';
     return 'Proses Editing';
   },
@@ -113,6 +115,7 @@ window.AdmisiModules.konten = {
     const total = list.length;
     const cntEditing = list.filter((k) => k.status_norm === 'Proses Editing').length;
     const cntRevisi = list.filter((k) => k.status_norm === 'Revisi').length;
+    const cntSudahRevisi = list.filter((k) => k.status_norm === 'Sudah Direvisi').length;
     const cntSelesai = list.filter((k) => k.status_norm === 'Selesai').length;
     const cntSiapTayang = list.filter((k) => k.status_norm === 'Siap Tayang').length;
     const cntSudahTayang = list.filter((k) => k.status_norm === 'Sudah Tayang').length;
@@ -125,30 +128,34 @@ window.AdmisiModules.konten = {
 
     document.getElementById('main-content').innerHTML = `
       <div class="space-y-5">
-        <!-- 6 KPI Cards -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-slate-400">Total Konten</div>
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Total Konten</div>
             <div class="text-2xl font-extrabold text-slate-900 mt-1">${total}</div>
           </div>
-          <div class="bg-white rounded-2xl border border-amber-200 bg-amber-50/30 p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-amber-700">Proses Editing</div>
+          <div class="bg-white rounded-2xl border border-amber-200 bg-amber-50/30 p-3.5 shadow-xs">
+            <div class="text-[10px] font-bold uppercase text-amber-700">Proses Editing</div>
             <div class="text-2xl font-extrabold text-amber-700 mt-1">${cntEditing}</div>
           </div>
-          <div class="bg-white rounded-2xl border border-rose-200 bg-rose-50/30 p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-rose-600">Revisi</div>
+          <div class="bg-white rounded-2xl border border-rose-200 bg-rose-50/30 p-3.5 shadow-xs">
+            <div class="text-[10px] font-bold uppercase text-rose-600">Revisi</div>
             <div class="text-2xl font-extrabold text-rose-700 mt-1">${cntRevisi}</div>
           </div>
-          <div class="bg-white rounded-2xl border border-emerald-200 bg-emerald-50/30 p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-emerald-700">Selesai (Editor)</div>
+          <div class="bg-white rounded-2xl border border-violet-200 bg-violet-50/30 p-3.5 shadow-xs">
+            <div class="text-[10px] font-bold uppercase text-violet-700">Sudah Direvisi</div>
+            <div class="text-2xl font-extrabold text-violet-700 mt-1">${cntSudahRevisi}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-emerald-200 bg-emerald-50/30 p-3.5 shadow-xs">
+            <div class="text-[10px] font-bold uppercase text-emerald-700">Selesai</div>
             <div class="text-2xl font-extrabold text-emerald-700 mt-1">${cntSelesai}</div>
           </div>
-          <div class="bg-white rounded-2xl border border-sky-200 bg-sky-50/30 p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-sky-700">Siap Tayang</div>
+          <div class="bg-white rounded-2xl border border-sky-200 bg-sky-50/30 p-3.5 shadow-xs">
+            <div class="text-[10px] font-bold uppercase text-sky-700">Siap Tayang</div>
             <div class="text-2xl font-extrabold text-sky-700 mt-1">${cntSiapTayang}</div>
           </div>
-          <div class="bg-white rounded-2xl border border-indigo-200 bg-indigo-50/30 p-4 shadow-xs">
-            <div class="text-[11px] font-bold uppercase text-indigo-700">Sudah Tayang</div>
+          <div class="bg-white rounded-2xl border border-indigo-200 bg-indigo-50/30 p-3.5 shadow-xs">
+            <div class="text-[10px] font-bold uppercase text-indigo-700">Sudah Tayang</div>
             <div class="text-2xl font-extrabold text-indigo-700 mt-1">${cntSudahTayang}</div>
           </div>
         </div>
@@ -280,7 +287,7 @@ window.AdmisiModules.konten = {
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-bold text-slate-900">Tracker Alur Produksi Konten</h3>
-              <p class="text-xs text-slate-500">Status: Proses Editing, Revisi (wajib catatan), dan Selesai (wajib File Jadi).</p>
+              <p class="text-xs text-slate-500">Alur: Proses Editing &rarr; Revisi &rarr; Sudah Direvisi &rarr; Selesai &rarr; Siap Tayang &rarr; Sudah Tayang.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <input type="search" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.konten.searchQuery=this.value; AdmisiModules.konten.render();" placeholder="Cari kode, judul, editor..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-40" />
@@ -331,8 +338,9 @@ window.AdmisiModules.konten = {
                         <div class="flex flex-col gap-1 text-[10px] font-bold">
                           ${k.link_naskah ? `<a href="${escapeHtml(k.link_naskah)}" target="_blank" class="text-sky-700 hover:underline"><i class="fa-solid fa-file-lines mr-1"></i>Script</a>` : ''}
                           ${k.link_bank_konten ? `<a href="${escapeHtml(k.link_bank_konten)}" target="_blank" class="text-amber-700 hover:underline"><i class="fa-solid fa-folder-open mr-1"></i>Bank Konten</a>` : ''}
-                          ${k.link_hasil ? `<a href="${escapeHtml(k.link_hasil)}" target="_blank" class="text-emerald-700 hover:underline"><i class="fa-solid fa-circle-check mr-1"></i>File Jadi</a>` : ''}
-                          ${!k.link_naskah && !k.link_bank_konten && !k.link_hasil ? '<span class="text-slate-300 font-normal">-</span>' : ''}
+                          ${k.link_revisi ? `<a href="${escapeHtml(k.link_revisi)}" target="_blank" class="text-violet-700 hover:underline"><i class="fa-solid fa-code-branch mr-1"></i>Link Revisi</a>` : ''}
+                          ${k.link_hasil && k.link_hasil !== k.link_revisi ? `<a href="${escapeHtml(k.link_hasil)}" target="_blank" class="text-emerald-700 hover:underline"><i class="fa-solid fa-circle-check mr-1"></i>File Jadi</a>` : (k.link_hasil && !k.link_revisi ? `<a href="${escapeHtml(k.link_hasil)}" target="_blank" class="text-emerald-700 hover:underline"><i class="fa-solid fa-circle-check mr-1"></i>File Jadi</a>` : '')}
+                          ${!k.link_naskah && !k.link_bank_konten && !k.link_hasil && !k.link_revisi ? '<span class="text-slate-300 font-normal">-</span>' : ''}
                         </div>
                       </td>
                       <td class="py-3 pr-3">
@@ -341,8 +349,8 @@ window.AdmisiModules.konten = {
                         </select>
                       </td>
                       <td class="py-3 text-right whitespace-nowrap">
-                        ${roleCfg.canEdit && (k.status_norm === 'Revisi' || k.status_norm === 'Proses Editing') ? `<button type="button" onclick="AdmisiModules.konten.openSendToEditorModal('${k.id}')" class="px-2.5 py-1 rounded-lg ${k.status_norm === 'Revisi' ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'} text-[10px] font-bold mr-1 cursor-pointer" title="Kirim Catatan Revisi ke Editor"><i class="fa-solid fa-paper-plane mr-1"></i>Kirim ke Editor</button>` : ''}
-                        ${roleCfg.canEdit && k.status_norm === 'Selesai' ? `<button type="button" onclick="AdmisiModules.konten.quickChangeStatus('${k.id}', 'Siap Tayang')" class="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold mr-1 cursor-pointer" title="Reviewer: ACC Siap Tayang"><i class="fa-solid fa-check-double mr-1"></i>Siap Tayang</button>` : ''}
+                        ${roleCfg.canEdit && (k.status_norm === 'Revisi' || k.status_norm === 'Proses Editing' || k.status_norm === 'Sudah Direvisi') ? `<button type="button" onclick="AdmisiModules.konten.openSendToEditorModal('${k.id}')" class="px-2.5 py-1 rounded-lg ${k.status_norm === 'Revisi' ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'} text-[10px] font-bold mr-1 cursor-pointer" title="Kirim Catatan Revisi ke Editor"><i class="fa-solid fa-paper-plane mr-1"></i>Kirim ke Editor</button>` : ''}
+                        ${roleCfg.canEdit && (k.status_norm === 'Sudah Direvisi' || k.status_norm === 'Selesai') ? `<button type="button" onclick="AdmisiModules.konten.quickChangeStatus('${k.id}', 'Siap Tayang')" class="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold mr-1 cursor-pointer" title="Reviewer: ACC Siap Tayang"><i class="fa-solid fa-check-double mr-1"></i>Siap Tayang</button>` : ''}
                         ${roleCfg.canEdit && k.status_norm === 'Siap Tayang' ? `<button type="button" onclick="AdmisiModules.konten.quickChangeStatus('${k.id}', 'Sudah Tayang')" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold mr-1 cursor-pointer" title="Reviewer: Tandai Sudah Tayang"><i class="fa-solid fa-bullhorn mr-1"></i>Sudah Tayang</button>` : ''}
                         ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.konten.openModal('${k.id}')" class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
                         ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.konten.remove('${k.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
@@ -370,13 +378,14 @@ window.AdmisiModules.konten = {
       });
       const editing = tasks.filter((t) => t.status_norm === 'Proses Editing').length;
       const revisi = tasks.filter((t) => t.status_norm === 'Revisi').length;
+      const sudahRevisi = tasks.filter((t) => t.status_norm === 'Sudah Direvisi').length;
       const selesai = tasks.filter((t) => t.status_norm === 'Selesai').length;
       const siapTayang = tasks.filter((t) => t.status_norm === 'Siap Tayang').length;
       const sudahTayang = tasks.filter((t) => t.status_norm === 'Sudah Tayang').length;
-      return { ...d, editing, revisi, selesai, siapTayang, sudahTayang, total: tasks.length };
+      return { ...d, editing, revisi, sudahRevisi, selesai, siapTayang, sudahTayang, total: tasks.length };
     });
 
-    const stageOrder = { 'Revisi': 0, 'Proses Editing': 1, 'Selesai': 2, 'Siap Tayang': 3 };
+    const stageOrder = { 'Revisi': 0, 'Proses Editing': 1, 'Sudah Direvisi': 2, 'Selesai': 3, 'Siap Tayang': 4 };
     const priorityList = [...list]
       .filter((k) => k.status_norm !== 'Sudah Tayang')
       .filter((k) => this.filterEditor === 'Semua' || (k.editor_nama || k.pic) === this.filterEditor)
@@ -403,6 +412,7 @@ window.AdmisiModules.konten = {
                   <th class="p-2.5">Peran / Gelar</th>
                   <th class="p-2.5 text-center">Proses Editing</th>
                   <th class="p-2.5 text-center">Revisi</th>
+                  <th class="p-2.5 text-center">Sudah Direvisi</th>
                   <th class="p-2.5 text-center">Selesai</th>
                   <th class="p-2.5 text-center">Siap Tayang</th>
                   <th class="p-2.5 text-center">Sudah Tayang</th>
@@ -410,13 +420,14 @@ window.AdmisiModules.konten = {
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${workload.length === 0 ? '<tr><td colspan="9" class="py-6 text-center text-slate-400">Belum ada data Duta Kampus.</td></tr>' : workload.map((w) => `
+                ${workload.length === 0 ? '<tr><td colspan="10" class="py-6 text-center text-slate-400">Belum ada data Duta Kampus.</td></tr>' : workload.map((w) => `
                   <tr class="hover:bg-slate-50">
                     <td class="p-2.5 font-mono text-indigo-700 font-bold">${escapeHtml(w.nim)}</td>
                     <td class="p-2.5 font-bold text-slate-900">${escapeHtml(w.nama)}</td>
                     <td class="p-2.5 text-slate-600">${escapeHtml(w.gelar)}</td>
                     <td class="p-2.5 text-center font-bold text-amber-700">${w.editing}</td>
                     <td class="p-2.5 text-center font-bold ${w.revisi > 0 ? 'text-rose-600' : 'text-slate-400'}">${w.revisi}</td>
+                    <td class="p-2.5 text-center font-bold text-violet-700">${w.sudahRevisi}</td>
                     <td class="p-2.5 text-center font-bold text-emerald-700">${w.selesai}</td>
                     <td class="p-2.5 text-center font-bold text-sky-700">${w.siapTayang}</td>
                     <td class="p-2.5 text-center font-bold text-indigo-700">${w.sudahTayang}</td>
@@ -476,8 +487,8 @@ window.AdmisiModules.konten = {
                         ${k.catatan_editor ? `<div class="text-[10px] text-emerald-700 mt-0.5"><i class="fa-solid fa-reply mr-1"></i>Editor: ${escapeHtml(k.catatan_editor)}</div>` : ''}
                       </td>
                       <td class="p-2.5 text-right whitespace-nowrap">
-                        ${k.status_norm === 'Selesai' || k.status_norm === 'Siap Tayang' ? `
-                          ${roleCfg.canEdit && k.status_norm === 'Selesai' ? `<button type="button" onclick="AdmisiModules.konten.quickChangeStatus('${k.id}', 'Siap Tayang')" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold cursor-pointer"><i class="fa-solid fa-check-double mr-1"></i>ACC Siap Tayang</button>` : ''}
+                        ${k.status_norm === 'Sudah Direvisi' || k.status_norm === 'Selesai' || k.status_norm === 'Siap Tayang' ? `
+                          ${roleCfg.canEdit && (k.status_norm === 'Sudah Direvisi' || k.status_norm === 'Selesai') ? `<button type="button" onclick="AdmisiModules.konten.quickChangeStatus('${k.id}', 'Siap Tayang')" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold cursor-pointer"><i class="fa-solid fa-check-double mr-1"></i>ACC Siap Tayang</button>` : ''}
                           ${roleCfg.canEdit && k.status_norm === 'Siap Tayang' ? `<button type="button" onclick="AdmisiModules.konten.quickChangeStatus('${k.id}', 'Sudah Tayang')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold cursor-pointer"><i class="fa-solid fa-bullhorn mr-1"></i>Tandai Sudah Tayang</button>` : ''}
                           ${!roleCfg.canEdit ? `<span class="text-[10px] font-semibold text-slate-400">Menunggu Reviewer</span>` : ''}
                         ` : `
@@ -678,8 +689,9 @@ FIELD [Editor]
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Status Setelah Dikirim</label>
           <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold">
-            <option value="Proses Editing" ${isRevisi ? 'selected' : ''}>Proses Editing (Menunggu Cek Reviewer)</option>
-            <option value="Selesai" ${!isRevisi ? 'selected' : ''}>Selesai (Siap Tayang)</option>
+            <option value="Sudah Direvisi" ${isRevisi ? 'selected' : ''}>Sudah Direvisi (Menunggu Cek Reviewer)</option>
+            <option value="Selesai" ${!isRevisi ? 'selected' : ''}>Selesai (Siap Dicek / Tayang)</option>
+            <option value="Proses Editing">Proses Editing</option>
           </select>
         </div>
         <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -696,7 +708,7 @@ FIELD [Editor]
     const form = Object.fromEntries(new FormData(e.target).entries());
     const id = form.id;
     const linkHasil = String(form.link_hasil || '').trim();
-    const newStatus = form.status || 'Proses Editing';
+    const newStatus = form.status || 'Sudah Direvisi';
     const catatanEditor = String(form.catatan_editor || '').trim();
     const res = window.AdmisiStore.submitKontenRevisionLink(id, {
       link_hasil: linkHasil,

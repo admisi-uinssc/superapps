@@ -1,4 +1,4 @@
-const CACHE_NAME = 'admisi-superapps-v128';
+const CACHE_NAME = 'admisi-superapps-v129';
 const CORE_ASSETS = [
   '/',
   '/index.html',

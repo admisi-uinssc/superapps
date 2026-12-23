@@ -1766,12 +1766,13 @@ window.AdmisiStore = (function () {
     const linkHasil = String(payload.link_hasil || '').trim();
     if (!linkHasil) return { ok: false, message: 'Link Google Drive wajib diisi.' };
     const cur = db.kalender_konten[idx];
-    const nextStatus = payload.status || 'Proses Editing';
+    const nextStatus = payload.status || 'Sudah Direvisi';
     const catatanEditor = String(payload.catatan_editor || '').trim();
     const nowStr = new Date().toISOString().slice(0, 10);
     db.kalender_konten[idx] = {
       ...cur,
       link_hasil: linkHasil,
+      link_revisi: nextStatus === 'Sudah Direvisi' ? linkHasil : (cur.link_revisi || ''),
       status: nextStatus,
       catatan_editor: catatanEditor || cur.catatan_editor || '',
       revisi_dikirim_at: nowStr,
