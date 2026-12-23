@@ -120,10 +120,17 @@ window.AdmisiModules.konten = {
     const cntSiapTayang = list.filter((k) => k.status_norm === 'Siap Tayang').length;
     const cntSudahTayang = list.filter((k) => k.status_norm === 'Sudah Tayang').length;
 
+    const isSuperAdmin = typeof window.AdmisiStore.isSuperAdmin === 'function'
+      ? window.AdmisiStore.isSuperAdmin()
+      : window.AdmisiStore.getRoleConfig().canEdit;
+    if (!isSuperAdmin && this.activeTab === 'laporan') {
+      this.activeTab = 'dashboard';
+    }
+
     const tabs = [
       { id: 'tracker', label: 'Tracker Alur Produksi', icon: 'fa-diagram-project' },
       { id: 'dashboard', label: 'Dashboard Editor & Prioritas', icon: 'fa-gauge-high' },
-      { id: 'laporan', label: `Laporan Tayang (${cntSiapTayang + cntSudahTayang})`, icon: 'fa-file-contract' },
+      ...(isSuperAdmin ? [{ id: 'laporan', label: `Laporan Tayang (${cntSiapTayang + cntSudahTayang})`, icon: 'fa-file-contract' }] : []),
       { id: 'panduan', label: 'Panduan Alur & Rumus', icon: 'fa-folder-tree' }
     ];
 
@@ -171,6 +178,7 @@ window.AdmisiModules.konten = {
               </button>
             `).join('')}
           </div>
+          ${isSuperAdmin ? `
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="AdmisiModules.konten.activeTab === 'laporan' ? AdmisiModules.konten.exportLaporanExcel() : AdmisiModules.konten.exportExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
               <i class="fa-solid fa-file-excel mr-1"></i>Ekspor Excel
@@ -182,11 +190,12 @@ window.AdmisiModules.konten = {
               <i class="fa-solid fa-file-csv mr-1"></i>CSV
             </button>
           </div>
+          ` : ''}
         </div>
 
         ${this.activeTab === 'tracker' ? this.renderTrackerTab(list) : ''}
         ${this.activeTab === 'dashboard' ? this.renderDashboardTab(list) : ''}
-        ${this.activeTab === 'laporan' ? this.renderLaporanTab(list) : ''}
+        ${isSuperAdmin && this.activeTab === 'laporan' ? this.renderLaporanTab(list) : ''}
         ${this.activeTab === 'panduan' ? this.renderPanduanTab() : ''}
       </div>
     `;
