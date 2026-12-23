@@ -625,7 +625,7 @@ window.AdmisiModules.persuratan = {
             </div>
           </div>
 
-          <div class="border border-slate-300 rounded-xl p-6 sm:p-8 bg-white text-slate-900 text-xs leading-relaxed font-serif space-y-4">
+          <div class="border border-slate-300 rounded-xl p-6 sm:p-8 bg-white text-slate-900 text-xs leading-relaxed font-sans space-y-4" style="font-family: Arial, Helvetica, sans-serif;">
             <!-- Kop Resmi UINSSC dengan Logo -->
             <div class="flex items-center gap-4 border-b-[3px] border-slate-900 pb-3">
               <img src="/assets/img/logo-uinssc-kop.png" alt="Logo UINSSC" class="w-16 sm:w-20 h-auto object-contain shrink-0" />
@@ -948,7 +948,7 @@ window.AdmisiModules.persuratan = {
               </div>
             </div>
 
-            <div class="border border-slate-300 rounded-xl p-6 sm:p-8 bg-white text-slate-900 text-xs leading-relaxed font-serif space-y-4">
+            <div class="border border-slate-300 rounded-xl p-6 sm:p-8 bg-white text-slate-900 text-xs leading-relaxed font-sans space-y-4" style="font-family: Arial, Helvetica, sans-serif;">
               ${t.tplId === 'surat_dispensasi' ? `
                 <div class="flex items-center gap-4 border-b-[3px] border-slate-900 pb-3">
                   <img src="/assets/img/logo-admisi-kop.png" alt="Logo Admisi UINSSC" class="w-16 sm:w-20 h-auto object-contain shrink-0" />
@@ -1292,8 +1292,8 @@ window.AdmisiModules.persuratan = {
         @media print {
           @page { size: A4 portrait; margin: 15mm 20mm; }
           body > *:not(#surat-print-area) { display: none !important; }
-          #surat-print-area { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; font-family: 'Times New Roman', Times, serif !important; font-size: 12pt !important; line-height: 1.5 !important; }
-          #surat-print-area p, #surat-print-area td, #surat-print-area th, #surat-print-area li { font-family: 'Times New Roman', Times, serif !important; font-size: 12pt !important; }
+          #surat-print-area { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; font-family: Arial, Helvetica, sans-serif !important; font-size: 12pt !important; line-height: 1.5 !important; }
+          #surat-print-area p, #surat-print-area td, #surat-print-area th, #surat-print-area li { font-family: Arial, Helvetica, sans-serif !important; font-size: 12pt !important; }
           #surat-print-area .kop { display: flex; align-items: center; gap: 16px; border-bottom: 3px solid #000; padding-bottom: 8px; margin-bottom: 16px; }
           #surat-print-area .kop img { width: 82px; height: auto; }
           #surat-print-area .kop-text { flex: 1; text-align: center; line-height: 1.25; }
@@ -1336,8 +1336,8 @@ window.AdmisiModules.persuratan = {
         </div>
         <div class="overflow-y-auto max-h-[60vh] border border-slate-200 rounded-xl p-6 bg-white text-slate-900">
           <style>
-            .surat-prev { font-family: 'Times New Roman', Times, serif; font-size: 12pt; line-height: 1.5; }
-            .surat-prev p, .surat-prev td, .surat-prev th { font-family: 'Times New Roman', Times, serif; font-size: 12pt; }
+            .surat-prev { font-family: Arial, Helvetica, sans-serif; font-size: 12pt; line-height: 1.5; }
+            .surat-prev p, .surat-prev td, .surat-prev th { font-family: Arial, Helvetica, sans-serif; font-size: 12pt; }
             .surat-prev .kop { display: flex; align-items: center; gap: 16px; border-bottom: 3px solid #000; padding-bottom: 8px; margin-bottom: 14px; }
             .surat-prev .kop img { width: 72px; height: auto; }
             .surat-prev .kop-text { flex: 1; text-align: center; line-height: 1.25; }
@@ -1388,7 +1388,7 @@ window.AdmisiModules.persuratan = {
       <head><meta charset="utf-8"><title>${escapeHtml(letter.nomor_surat || 'Surat Resmi UINSSC')}</title>
       <style>@page Section1 { size: 21cm 29.7cm; margin: 1.5cm 2cm; } div.Section1 { page: Section1; }</style>
       </head>
-      <body style="font-family:'Times New Roman',Times,serif;font-size:12pt;line-height:1.5;"><div class="Section1">
+      <body style="font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.5;"><div class="Section1">
         <table style="width:100%;border-bottom:3px solid #000;padding-bottom:6px;margin-bottom:14px;">
           <tr>
             <td style="width:85px;vertical-align:middle;"><img src="${logoUrl}" width="76" /></td>
