@@ -1759,6 +1759,36 @@ window.AdmisiStore = (function () {
     return { ok: true };
   }
 
+  function submitKontenRevisionLink(id, payload = {}) {
+    if (!Array.isArray(db.kalender_konten)) db.kalender_konten = [];
+    const idx = db.kalender_konten.findIndex((r) => r.id === id);
+    if (idx === -1) return { ok: false, message: 'Data konten tidak ditemukan.' };
+    const linkHasil = String(payload.link_hasil || '').trim();
+    if (!linkHasil) return { ok: false, message: 'Link Google Drive wajib diisi.' };
+    const cur = db.kalender_konten[idx];
+    const nextStatus = payload.status || 'Proses Editing';
+    const catatanEditor = String(payload.catatan_editor || '').trim();
+    const nowStr = new Date().toISOString().slice(0, 10);
+    db.kalender_konten[idx] = {
+      ...cur,
+      link_hasil: linkHasil,
+      status: nextStatus,
+      catatan_editor: catatanEditor || cur.catatan_editor || '',
+      revisi_dikirim_at: nowStr,
+      updated_at: nowStr
+    };
+    const editorLabel = cur.editor_nama || cur.pic || 'Editor';
+    const reviewerLabel = cur.reviewer || 'Reviewer';
+    pushNotification(
+      'Link Revisi Dikirim ke Reviewer',
+      `${editorLabel} mengirim link revisi "${cur.judul || cur.kode_konten}" ke ${reviewerLabel}.`,
+      'konten'
+    );
+    logActivity('konten', 'Kirim Link Revisi', `${cur.kode_konten || cur.id} -> ${reviewerLabel}`);
+    save();
+    return { ok: true, data: db.kalender_konten[idx] };
+  }
+
   function updateStatusProspek(id, status) {
     const vis = db.pengunjung_admisi.find((v) => v.id === id);
     if (!vis) return;
@@ -2441,6 +2471,7 @@ window.AdmisiStore = (function () {
     addSurveyKepuasan,
     deleteSurveyKepuasan,
     upsertCollectionItem,
-    deleteCollectionItem
+    deleteCollectionItem,
+    submitKontenRevisionLink
   };
 })();

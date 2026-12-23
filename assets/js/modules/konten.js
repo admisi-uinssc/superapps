@@ -4,6 +4,7 @@ window.AdmisiModules.konten = {
   activeTab: 'tracker', // 'tracker' | 'dashboard' | 'panduan'
   filterPlatform: 'Semua',
   filterStatus: 'Semua',
+  filterEditor: 'Semua',
   searchQuery: '',
 
   STAGES: ['Proses Editing', 'Revisi', 'Selesai'],
@@ -355,6 +356,7 @@ window.AdmisiModules.konten = {
 
     const priorityList = [...list]
       .filter((k) => k.status_norm !== 'Selesai')
+      .filter((k) => this.filterEditor === 'Semua' || (k.editor_nama || k.pic) === this.filterEditor)
       .sort((a, b) => {
         if (a.status_norm === 'Revisi' && b.status_norm !== 'Revisi') return -1;
         if (b.status_norm === 'Revisi' && a.status_norm !== 'Revisi') return 1;
@@ -399,9 +401,18 @@ window.AdmisiModules.konten = {
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
-          <div>
-            <h3 class="text-sm font-bold text-slate-900">Daftar Konten Prioritas (Revisi &amp; Proses Editing)</h3>
-            <p class="text-xs text-slate-500">Konten berstatus Revisi diprioritaskan paling atas lengkap dengan catatan revisi dan kontak WA Editor.</p>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Daftar Tugas Editor &amp; Kirim Link Revisi ke Reviewer</h3>
+              <p class="text-xs text-slate-500">Editor dapat langsung klik <strong>Kirim ke Reviewer</strong> untuk mengunggah link Google Drive hasil revisi tanpa mengisi ulang form.</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <label class="font-semibold text-slate-600">Filter Editor:</label>
+              <select onchange="AdmisiModules.konten.filterEditor=this.value; AdmisiModules.konten.render();" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
+                <option value="Semua" ${this.filterEditor === 'Semua' ? 'selected' : ''}>Semua Editor</option>
+                ${editors.map((d) => `<option value="${escapeHtml(d.nama)}" ${this.filterEditor === d.nama ? 'selected' : ''}>${escapeHtml(d.nama)}</option>`).join('')}
+              </select>
+            </div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -411,14 +422,14 @@ window.AdmisiModules.konten = {
                   <th class="p-2.5">Judul Konten</th>
                   <th class="p-2.5">Status</th>
                   <th class="p-2.5">Editor</th>
-                  <th class="p-2.5">Kontak WA</th>
+                  <th class="p-2.5">Reviewer</th>
                   <th class="p-2.5">Link Drive Terbaru</th>
                   <th class="p-2.5">Catatan Revisi</th>
-                  <th class="p-2.5 text-right">Aksi</th>
+                  <th class="p-2.5 text-right">Kirim ke Reviewer</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${priorityList.length === 0 ? '<tr><td colspan="8" class="py-8 text-center text-slate-400">Semua konten sudah Selesai!</td></tr>' : priorityList.map((k) => {
+                ${priorityList.length === 0 ? '<tr><td colspan="8" class="py-8 text-center text-slate-400">Tidak ada tugas editing atau revisi yang aktif.</td></tr>' : priorityList.map((k) => {
                   const link = this.getLatestDriveLink(k);
                   const waHref = this.waEditorUrl(k.editor_wa, k.kode_konten, k.judul, k.status_norm, k.catatan);
                   return `
@@ -426,12 +437,20 @@ window.AdmisiModules.konten = {
                       <td class="p-2.5 font-mono font-bold text-indigo-700">${escapeHtml(k.kode_konten)}</td>
                       <td class="p-2.5 font-bold text-slate-900">${escapeHtml(k.judul)}</td>
                       <td class="p-2.5"><span class="px-2 py-0.5 rounded-full border text-[10px] font-bold ${this.getStatusBadge(k.status_norm)}">${escapeHtml(k.status_norm)}</span></td>
-                      <td class="p-2.5 font-semibold">${escapeHtml(k.editor_nama || k.pic || '-')}</td>
-                      <td class="p-2.5">${waHref ? `<a href="${waHref}" target="_blank" class="text-emerald-700 font-bold hover:underline"><i class="fa-brands fa-whatsapp mr-1"></i>${escapeHtml(k.editor_wa)}</a>` : '-'}</td>
+                      <td class="p-2.5">
+                        <div class="font-semibold">${escapeHtml(k.editor_nama || k.pic || '-')}</div>
+                        ${waHref ? `<a href="${waHref}" target="_blank" class="text-[10px] text-emerald-700 font-bold hover:underline"><i class="fa-brands fa-whatsapp mr-1"></i>${escapeHtml(k.editor_wa)}</a>` : ''}
+                      </td>
+                      <td class="p-2.5 font-semibold text-slate-700">${escapeHtml(k.reviewer || '-')}</td>
                       <td class="p-2.5">${link ? `<a href="${escapeHtml(link)}" target="_blank" class="text-indigo-600 font-bold hover:underline">Buka Tautan</a>` : '-'}</td>
-                      <td class="p-2.5 text-rose-600 font-medium">${escapeHtml(k.catatan || '—')}</td>
+                      <td class="p-2.5">
+                        ${k.catatan ? `<div class="text-rose-600 font-medium">${escapeHtml(k.catatan)}</div>` : '<span class="text-slate-400">—</span>'}
+                        ${k.catatan_editor ? `<div class="text-[10px] text-emerald-700 mt-0.5"><i class="fa-solid fa-reply mr-1"></i>Editor: ${escapeHtml(k.catatan_editor)}</div>` : ''}
+                      </td>
                       <td class="p-2.5 text-right whitespace-nowrap">
-                        ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.konten.openRevisionLinkModal('${k.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>${k.status_norm === 'Revisi' ? 'Kirim Revisi' : 'Upload File Jadi'}</button>` : '-'}
+                        <button type="button" onclick="AdmisiModules.konten.openRevisionLinkModal('${k.id}')" class="px-2.5 py-1.5 rounded-lg ${k.status_norm === 'Revisi' ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-indigo-600 hover:bg-indigo-700 text-white'} text-[10px] font-bold cursor-pointer">
+                          <i class="fa-solid fa-paper-plane mr-1"></i>${k.status_norm === 'Revisi' ? 'Kirim Revisi' : 'Upload Link Jadi'}
+                        </button>
                       </td>
                     </tr>
                   `;
@@ -498,7 +517,12 @@ FIELD [Editor]
       window.AdmisiApp.toast('Silakan masukkan Link File Jadi (Google Drive) untuk menyelesaikan konten.', 'warning');
       return;
     }
-    window.AdmisiStore.updateItem('kalender_konten', id, { status: newStatus });
+    const res = window.AdmisiStore.upsertCollectionItem('kalender_konten', 'ktn', { id, status: newStatus }, 'konten');
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
+      this.render();
+      return;
+    }
     if (newStatus === 'Selesai') {
       this.archiveFinishedContent(cur);
     }
@@ -512,9 +536,10 @@ FIELD [Editor]
     if (!cur) return;
     const { escapeHtml } = window.AdmisiUtils;
     const curStatus = this.normalizeStage(cur.status || 'Proses Editing');
+    const isRevisi = curStatus === 'Revisi';
 
     window.AdmisiApp.openModal(
-      `Upload Link Revisi / File Jadi — ${cur.kode_konten || ''}`,
+      `Kirim Link Revisi ke Reviewer — ${cur.kode_konten || ''}`,
       `
       <form onsubmit="AdmisiModules.konten.submitRevisionLink(event)" class="space-y-3 text-xs">
         <input type="hidden" name="id" value="${escapeHtml(cur.id)}" />
@@ -524,29 +549,36 @@ FIELD [Editor]
             <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold ${this.getStatusBadge(curStatus)}">${escapeHtml(curStatus)}</span>
           </div>
           <div class="font-bold text-slate-900 text-sm">${escapeHtml(cur.judul || '-')}</div>
-          <div class="text-[11px] text-slate-500">Editor: <span class="font-semibold text-slate-700">${escapeHtml(cur.editor_nama || cur.pic || '-')}</span></div>
+          <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-slate-500">
+            <span>Editor: <strong class="text-slate-700">${escapeHtml(cur.editor_nama || cur.pic || '-')}</strong></span>
+            <span>Reviewer / PIC: <strong class="text-indigo-700">${escapeHtml(cur.reviewer || 'Reviewer Admisi')}</strong></span>
+          </div>
         </div>
         ${cur.catatan ? `
           <div class="p-3 rounded-xl bg-rose-50 border border-rose-200">
-            <div class="font-bold text-rose-800 mb-0.5"><i class="fa-solid fa-comment-dots mr-1"></i>Catatan Revisi:</div>
+            <div class="font-bold text-rose-800 mb-0.5"><i class="fa-solid fa-comment-dots mr-1"></i>Catatan Revisi dari Reviewer:</div>
             <div class="text-rose-700">${escapeHtml(cur.catatan)}</div>
           </div>
         ` : ''}
         <div>
           <label class="block font-bold text-slate-800 mb-1">Link Google Drive Hasil Revisi / File Jadi *</label>
           <input name="link_hasil" type="url" required autofocus onfocus="this.select()" value="${escapeHtml(cur.link_hasil || '')}" placeholder="https://drive.google.com/..." class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 focus:ring-2 focus:ring-emerald-500/20" />
-          ${cur.link_hasil ? `<div class="text-[10px] text-slate-400 mt-1">Link sebelumnya otomatis terpilih — cukup tempel (Ctrl+V) link baru untuk menggantinya.</div>` : ''}
+          ${cur.link_hasil ? `<div class="text-[10px] text-slate-400 mt-1">Link sebelumnya otomatis terpilih — cukup tempel (Ctrl+V) link revisi baru untuk menggantinya.</div>` : ''}
         </div>
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">Status Setelah Upload</label>
+          <label class="block font-semibold text-slate-700 mb-1">Catatan Editor untuk Reviewer (Opsional)</label>
+          <input name="catatan_editor" value="${escapeHtml(cur.catatan_editor || '')}" placeholder="Contoh: Sudah diperbaiki bagian audio & subtitle" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Status Setelah Dikirim</label>
           <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold">
-            <option value="Selesai" selected>Selesai (Siap Tayang)</option>
-            <option value="Proses Editing">Proses Editing (Menunggu Review Lagi)</option>
+            <option value="Proses Editing" ${isRevisi ? 'selected' : ''}>Proses Editing (Menunggu Cek Reviewer)</option>
+            <option value="Selesai" ${!isRevisi ? 'selected' : ''}>Selesai (Siap Tayang)</option>
           </select>
         </div>
         <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
           <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Batal</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>Simpan Link Revisi</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"><i class="fa-solid fa-paper-plane mr-1"></i>Kirim ke Reviewer</button>
         </div>
       </form>
       `
@@ -558,25 +590,23 @@ FIELD [Editor]
     const form = Object.fromEntries(new FormData(e.target).entries());
     const id = form.id;
     const linkHasil = String(form.link_hasil || '').trim();
-    const newStatus = form.status || 'Selesai';
-    if (!linkHasil) {
-      window.AdmisiApp.toast('Link Google Drive wajib diisi.', 'error');
+    const newStatus = form.status || 'Proses Editing';
+    const catatanEditor = String(form.catatan_editor || '').trim();
+    const res = window.AdmisiStore.submitKontenRevisionLink(id, {
+      link_hasil: linkHasil,
+      status: newStatus,
+      catatan_editor: catatanEditor
+    });
+    if (!res.ok) {
+      window.AdmisiApp.toast(res.message, 'error');
       return;
     }
-    const list = window.AdmisiStore.getDB().kalender_konten || [];
-    const cur = list.find((r) => r.id === id);
-    if (!cur) return;
-
-    window.AdmisiStore.updateItem('kalender_konten', id, {
-      link_hasil: linkHasil,
-      status: newStatus
-    });
 
     if (newStatus === 'Selesai') {
-      this.archiveFinishedContent({ ...cur, link_hasil: linkHasil });
+      this.archiveFinishedContent(res.data);
     }
     window.AdmisiApp.closeModal();
-    window.AdmisiApp.toast(`Link revisi "${cur.judul}" disimpan (${newStatus}).`, 'success');
+    window.AdmisiApp.toast(`Link revisi "${res.data.judul}" dikirim ke ${res.data.reviewer || 'Reviewer'} (${newStatus}).`, 'success');
     this.render();
   },
 
