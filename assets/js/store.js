@@ -437,41 +437,48 @@ window.AdmisiStore = (function () {
       return { ok: true, session: currentSession };
     }
 
-    // Login Duta Kampus pada portal Admin Biasa (Username = Nama Duta, Password = NIM / password_plain)
-    if (portal === 'admin') {
-      const pTrim = p.trim();
-      const normName = (val) => String(val || '')
-        .trim()
-        .toLowerCase()
-        .replace(/[’‘`´]/g, "'")
-        .replace(/\s+/g, ' ');
-      const stripPunct = (val) => normName(val).replace(/['.,-]/g, '').replace(/\s+/g, '');
-      const uNorm = normName(u);
-      const uStripped = stripPunct(u);
-      const dutas = (Array.isArray(db.duta_kampus) && db.duta_kampus.length > 0)
-        ? db.duta_kampus
-        : (window.AdmisiData.INITIAL_DB.duta_kampus || []);
-      const duta = dutas.find((d) =>
-        normName(d.nama_lengkap) === uNorm ||
-        (uStripped && stripPunct(d.nama_lengkap) === uStripped) ||
-        String(d.nim || '').trim() === uNorm
-      );
-      const expectedPass = String(duta ? (duta.password_plain || duta.nim || '') : '').trim();
-      if (duta && expectedPass && pTrim === expectedPass) {
-        clearLoginGuard();
-        currentSession = {
-          id: duta.id,
-          duta_id: duta.id,
-          username: duta.nama_lengkap,
-          name: `${duta.nama_lengkap} (${duta.gelar})`,
-          role: 'Admin Biasa',
-          portal: 'admin',
-          avatar_data: duta.avatar_data || '',
-          loginAt: new Date().toISOString()
-        };
-        localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
-        return { ok: true, session: currentSession };
+    // Login Duta Kampus pada portal Admin Biasa (Username = Nama Duta / NIM / Email, Password = NIM / password_plain)
+    const pTrim = p.trim();
+    const normName = (val) => String(val || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[’‘`´]/g, "'")
+      .replace(/[–—‐‑‒]/g, '-')
+      .replace(/\s+/g, ' ');
+    const stripPunct = (val) => normName(val).replace(/['.,\-]/g, '').replace(/\s+/g, '');
+    const uNorm = normName(u);
+    const uStripped = stripPunct(u);
+    const dutas = (Array.isArray(db.duta_kampus) && db.duta_kampus.length > 0)
+      ? db.duta_kampus
+      : (window.AdmisiData.INITIAL_DB.duta_kampus || []);
+    let duta = dutas.find((d) =>
+      normName(d.nama_lengkap) === uNorm ||
+      (uStripped && stripPunct(d.nama_lengkap) === uStripped) ||
+      String(d.nim || '').trim() === uNorm ||
+      (d.email && String(d.email).trim().toLowerCase() === uNorm)
+    );
+    if (!duta && uStripped.length >= 5) {
+      const prefixMatches = dutas.filter((d) => stripPunct(d.nama_lengkap).startsWith(uStripped));
+      if (prefixMatches.length === 1) duta = prefixMatches[0];
+    }
+    const expectedPass = String(duta ? (duta.password_plain || duta.nim || '') : '').trim();
+    if (duta && expectedPass && pTrim === expectedPass) {
+      if (portal !== 'admin') {
+        return { ok: false, message: 'Akun Duta Kampus login melalui tab portal Admin Biasa (Uploader).' };
       }
+      clearLoginGuard();
+      currentSession = {
+        id: duta.id,
+        duta_id: duta.id,
+        username: duta.nama_lengkap,
+        name: `${duta.nama_lengkap} (${duta.gelar})`,
+        role: 'Admin Biasa',
+        portal: 'admin',
+        avatar_data: duta.avatar_data || '',
+        loginAt: new Date().toISOString()
+      };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
+      return { ok: true, session: currentSession };
     }
 
     const lockedUntil = recordFailedLogin();

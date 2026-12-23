@@ -37,6 +37,7 @@ window.AdmisiModules.persuratan = {
     tempat: 'Auditorium Gedung Siber UIN Siber Syekh Nurjati Cirebon',
     isi_surat: '',
     penandatangan: 'Kepala Pusat Admisi dan Promosi',
+    nama_pejabat: 'Basiran, S.A., M.A',
     nip: '',
     tembusan: 'Bapak Rektor UIN Siber Syekh Nurjati Cirebon (sebagai laporan).',
     berkas_nama: '',
@@ -583,6 +584,10 @@ window.AdmisiModules.persuratan = {
             ` : ''}
           </div>
 
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nama Pejabat &amp; Gelar</label>
+            <input value="${escapeHtml(b.nama_pejabat || 'Basiran, S.A., M.A')}" oninput="AdmisiModules.persuratan.balasanData.nama_pejabat=this.value" placeholder="Basiran, S.A., M.A" class="w-full px-3 py-1.5 rounded-xl border border-slate-200" />
+          </div>
           <button type="button" onclick="AdmisiModules.persuratan.render()" class="w-full py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">
             <i class="fa-solid fa-eye mr-1"></i>Perbarui Pratinjau Surat
           </button>
@@ -657,7 +662,7 @@ window.AdmisiModules.persuratan = {
                 <div>UIN Siber Syekh Nurjati Cirebon</div>
                 <img src="/assets/img/stempel-uinssc.png" alt="Stempel UINSSC" class="absolute -left-5 top-10 w-32 h-32 object-contain opacity-90 pointer-events-none z-10" />
                 <div class="relative z-20 my-1 pl-8"><img src="${b.ttd_image_data || unit.ttd_image_data || '/assets/img/ttd-basiran.png'}" alt="TTD" class="h-16 max-w-[180px] object-contain" /></div>
-                <div class="relative z-20 font-bold underline">${escapeHtml(unit.pimpinan_unit || 'Basiran, S.Ag., M.A.')}</div>
+                <div class="relative z-20 font-bold underline">${escapeHtml(b.nama_pejabat || (unit.pimpinan_unit && unit.pimpinan_unit !== 'Basiran' ? unit.pimpinan_unit : 'Basiran, S.A., M.A'))}</div>
                 ${b.nip ? `<div class="relative z-20 text-[11px]">NIP. ${escapeHtml(b.nip)}</div>` : ''}
               </div>
             </div>
@@ -719,6 +724,7 @@ window.AdmisiModules.persuratan = {
       isi_surat: b.isi_surat || '',
       tembusan: b.tembusan || '',
       penandatangan: b.penandatangan.trim() || 'Kepala Pusat Admisi dan Promosi',
+      nama_pejabat: (b.nama_pejabat || 'Basiran, S.A., M.A').trim(),
       status_kirim: 'Terkirim',
       berkas_nama: b.berkas_nama || '',
       berkas_data: b.berkas_data || ''
@@ -905,7 +911,11 @@ window.AdmisiModules.persuratan = {
               <label class="block font-semibold text-slate-700 mb-1">Isi Tabel Lampiran (pisahkan kolom dengan tanda <code class="text-indigo-600">|</code>)</label>
               <textarea rows="6" oninput="AdmisiModules.persuratan.templateData.lampiran_tabel=this.value" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-[11px]">${escapeHtml(t.lampiran_tabel || '')}</textarea>
             </div>
-            <button type="button" onclick="AdmisiModules.persuratan.render()" class="w-full py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">
+            <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nama Pejabat &amp; Gelar</label>
+            <input value="${escapeHtml(b.nama_pejabat || 'Basiran, S.A., M.A')}" oninput="AdmisiModules.persuratan.balasanData.nama_pejabat=this.value" placeholder="Basiran, S.A., M.A" class="w-full px-3 py-1.5 rounded-xl border border-slate-200" />
+          </div>
+          <button type="button" onclick="AdmisiModules.persuratan.render()" class="w-full py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">
               <i class="fa-solid fa-eye mr-1"></i>Perbarui Pratinjau
             </button>
           </div>
@@ -1259,7 +1269,7 @@ window.AdmisiModules.persuratan = {
           ${hasUinLine ? '' : '<div>UIN Siber Syekh Nurjati Cirebon</div>'}
           <img src="${stempelUrl}" alt="Stempel UINSSC" style="position:absolute;left:-20px;top:36px;width:132px;height:132px;object-fit:contain;opacity:0.9;pointer-events:none;z-index:1;" />
           <div style="position:relative;z-index:2;margin:4px 0 4px 32px;"><img src="${ttdImgData}" alt="TTD" style="height:68px;max-width:190px;object-fit:contain;" /></div>
-          <div style="position:relative;z-index:2;font-weight:700;text-decoration:underline;">${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || 'Basiran, S.Ag., M.A.')}</div>
+          <div style="position:relative;z-index:2;font-weight:700;text-decoration:underline;">${escapeHtml(letter.nama_pejabat || (unit.pimpinan_unit && unit.pimpinan_unit !== 'Basiran' ? unit.pimpinan_unit : 'Basiran, S.A., M.A'))}</div>
           ${letter.nip ? `<div style="position:relative;z-index:2;">NIP. ${escapeHtml(letter.nip)}</div>` : ''}
         </div>
       </div>
@@ -1396,7 +1406,7 @@ window.AdmisiModules.persuratan = {
         <p>Kepada Yth.<br/><b>${escapeHtml(letter.tujuan || 'Tujuan Surat')}</b><br/>di Tempat</p>
         <div style="text-align:justify;">${this.formatLetterBodyHtml(bodyText)}</div>
         <br/><br/>
-        <p style="margin-left:50%;">Hormat kami,<br/>${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/>UIN Siber Syekh Nurjati Cirebon<br/><img src="${letter.ttd_image_data || unit.ttd_image_data || `${window.location.origin}/assets/img/ttd-stempel-basiran.png`}" height="96" /><br/><b><u>${escapeHtml(letter.nama_pejabat || unit.pimpinan_unit || 'Basiran, S.Ag., M.A.')}</u></b>${letter.nip ? `<br/>NIP. ${escapeHtml(letter.nip)}` : ''}</p>
+        <p style="margin-left:50%;">Hormat kami,<br/>${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/>UIN Siber Syekh Nurjati Cirebon<br/><img src="${letter.ttd_image_data || unit.ttd_image_data || `${window.location.origin}/assets/img/ttd-stempel-basiran.png`}" height="96" /><br/><b><u>${escapeHtml(letter.nama_pejabat || (unit.pimpinan_unit && unit.pimpinan_unit !== 'Basiran' ? unit.pimpinan_unit : 'Basiran, S.A., M.A'))}</u></b>${letter.nip ? `<br/>NIP. ${escapeHtml(letter.nip)}` : ''}</p>
         ${letter.tembusan ? `<p style="font-size:11pt;"><b><u>Tembusan Yth.:</u></b><br/>${escapeHtml(letter.tembusan).replace(/\n/g, '<br/>')}</p>` : ''}
         ${letter.lampiran_tabel ? `<br clear="all" style="page-break-before:always;" />${this.buildLampiranTableHtml(letter.lampiran_judul, letter.lampiran_tabel, true)}` : ''}
       </div></body></html>
