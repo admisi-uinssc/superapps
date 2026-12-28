@@ -672,8 +672,8 @@ window.AdmisiModules.persuratan = {
               </select>
             </div>
             <div>
-              <label class="block font-semibold text-slate-700 mb-1">Tembusan Yth. (Opsional)</label>
-              <input value="${escapeHtml(b.tembusan || '')}" oninput="AdmisiModules.persuratan.balasanData.tembusan=this.value" placeholder="Bapak Rektor UINSSC..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              <label class="block font-semibold text-slate-700 mb-1">Tembusan Yth. (Opsional, tekan Enter untuk baris baru)</label>
+              <textarea rows="2" oninput="AdmisiModules.persuratan.balasanData.tembusan=this.value" placeholder="Bapak Rektor UINSSC..." class="w-full px-3 py-2 rounded-xl border border-slate-200">${escapeHtml(b.tembusan || '')}</textarea>
             </div>
           </div>
 
@@ -771,9 +771,9 @@ window.AdmisiModules.persuratan = {
               </div>
             </div>
             ${b.tembusan ? `
-              <div class="pt-3 text-[11px]">
+              <div class="pt-6 text-[11px] clear-both">
                 <div class="font-bold underline">Tembusan Yth.:</div>
-                <div class="whitespace-pre-line">${escapeHtml(b.tembusan)}</div>
+                <div class="whitespace-pre-line break-words">${escapeHtml(b.tembusan)}</div>
               </div>
             ` : ''}
           </div>
@@ -1005,8 +1005,8 @@ window.AdmisiModules.persuratan = {
               </div>
             </div>
             <div>
-              <label class="block font-semibold text-slate-700 mb-1">Tembusan (Opsional)</label>
-              <input value="${escapeHtml(t.tembusan || '')}" oninput="AdmisiModules.persuratan.templateData.tembusan=this.value" placeholder="Rektor UIN Siber Syekh Nurjati Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              <label class="block font-semibold text-slate-700 mb-1">Tembusan (Opsional, tekan Enter untuk baris baru)</label>
+              <textarea rows="2" oninput="AdmisiModules.persuratan.templateData.tembusan=this.value" placeholder="Rektor UIN Siber Syekh Nurjati Cirebon" class="w-full px-3 py-2 rounded-xl border border-slate-200">${escapeHtml(t.tembusan || '')}</textarea>
             </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Judul Lampiran Tabel</label>
@@ -1105,9 +1105,9 @@ window.AdmisiModules.persuratan = {
                 </div>
               </div>
               ${t.tembusan ? `
-                <div class="pt-3 text-[11px]">
+                <div class="pt-6 text-[11px] clear-both">
                   <div class="font-bold underline">Tembusan Yth.:</div>
-                  <div class="whitespace-pre-line">${escapeHtml(t.tembusan)}</div>
+                  <div class="whitespace-pre-line break-words">${escapeHtml(t.tembusan)}</div>
                 </div>
               ` : ''}
 
@@ -1377,7 +1377,7 @@ window.AdmisiModules.persuratan = {
       ${letter.tembusan ? `
         <div class="tembusan">
           <div style="font-weight:700;text-decoration:underline;">Tembusan Yth.:</div>
-          <div style="white-space:pre-line;">${escapeHtml(letter.tembusan)}</div>
+          <div style="white-space:pre-line;word-break:break-word;">${escapeHtml(letter.tembusan)}</div>
         </div>
       ` : ''}
       ${letter.lampiran_tabel ? `
@@ -1407,7 +1407,7 @@ window.AdmisiModules.persuratan = {
           #surat-print-area .ttd { display: flex; justify-content: flex-end; margin-top: 20px; }
           #surat-print-area .ttd-box { width: 260px; }
           #surat-print-area .space { height: 64px; }
-          #surat-print-area .tembusan { margin-top: 20px; font-size: 11pt; }
+          #surat-print-area .tembusan { margin-top: 28px; font-size: 11pt; page-break-inside: avoid; }
         }
       </style>
     `;
@@ -2517,8 +2517,8 @@ window.AdmisiModules.persuratan = {
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Tembusan Yth. (Opsional)</label>
-            <input name="tembusan" value="${escapeHtml(sk.tembusan || '')}" placeholder="Rektor UINSSC..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tembusan Yth. (Opsional, tekan Enter untuk baris baru)</label>
+            <textarea name="tembusan" rows="2" placeholder="Rektor UINSSC..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">${escapeHtml(sk.tembusan || '')}</textarea>
           </div>
         </div>
         <div>
