@@ -1368,8 +1368,8 @@ window.AdmisiModules.persuratan = {
           <div>Hormat kami,</div>
           <div style="white-space:pre-line;">${escapeHtml(penandatanganText)},</div>
           ${hasUinLine ? '' : '<div>UIN Siber Syekh Nurjati Cirebon</div>'}
-          <img src="${stempelUrl}" alt="Stempel UINSSC" style="position:absolute;left:-20px;top:36px;width:132px;height:132px;object-fit:contain;opacity:0.9;pointer-events:none;z-index:1;" />
-          <div style="position:relative;z-index:2;margin:4px 0 4px 32px;"><img src="${ttdImgData}" alt="TTD" style="height:68px;max-width:190px;object-fit:contain;" /></div>
+          <img src="${stempelUrl}" alt="Stempel UINSSC" style="position:absolute;left:-18px;top:32px;width:120px;height:120px;object-fit:contain;opacity:0.9;pointer-events:none;z-index:1;" />
+          <div style="position:relative;z-index:2;margin:2px 0 2px 32px;"><img src="${ttdImgData}" alt="TTD" style="height:60px;max-width:185px;object-fit:contain;" /></div>
           <div style="position:relative;z-index:2;font-weight:700;text-decoration:underline;">${escapeHtml(letter.nama_pejabat || (unit.pimpinan_unit && unit.pimpinan_unit !== 'Basiran' ? unit.pimpinan_unit : 'Basiran, S.A., M.A'))}</div>
           ${letter.nip ? `<div style="position:relative;z-index:2;">NIP. ${escapeHtml(letter.nip)}</div>` : ''}
         </div>
@@ -1391,24 +1391,24 @@ window.AdmisiModules.persuratan = {
     const printStyleCss = `
       <style id="surat-print-style">
         @media print {
-          @page { size: A4 portrait; margin: 12mm 18mm; }
+          @page { size: A4 portrait; margin: 10mm 16mm; }
           body > *:not(#surat-print-area) { display: none !important; }
-          #surat-print-area { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; font-family: Arial, Helvetica, sans-serif !important; font-size: 11pt !important; line-height: 1.4 !important; }
-          #surat-print-area p, #surat-print-area td, #surat-print-area th, #surat-print-area li { font-family: Arial, Helvetica, sans-serif !important; font-size: 11pt !important; }
-          #surat-print-area .body p { margin: 0 0 8px 0; }
-          #surat-print-area .kop { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid #000; padding-bottom: 6px; margin-bottom: 12px; }
-          #surat-print-area .kop img { width: 74px; height: auto; }
+          #surat-print-area { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; font-family: Arial, Helvetica, sans-serif !important; font-size: 12pt !important; line-height: 1.35 !important; }
+          #surat-print-area p, #surat-print-area td, #surat-print-area th, #surat-print-area li { font-family: Arial, Helvetica, sans-serif !important; font-size: 12pt !important; }
+          #surat-print-area .body p { margin: 0 0 6px 0; }
+          #surat-print-area .kop { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid #000; padding-bottom: 5px; margin-bottom: 10px; }
+          #surat-print-area .kop img { width: 70px; height: auto; }
           #surat-print-area .kop-text { flex: 1; text-align: center; line-height: 1.2; }
-          #surat-print-area .kop-text .k1 { font-size: 11.5pt; font-weight: 700; text-transform: uppercase; font-family: Arial, Helvetica, sans-serif; }
-          #surat-print-area .kop-text .k2 { font-size: 11.5pt; font-weight: 400; text-transform: uppercase; font-family: Arial, Helvetica, sans-serif; }
+          #surat-print-area .kop-text .k1 { font-size: 12pt; font-weight: 700; text-transform: uppercase; font-family: Arial, Helvetica, sans-serif; }
+          #surat-print-area .kop-text .k2 { font-size: 12pt; font-weight: 400; text-transform: uppercase; font-family: Arial, Helvetica, sans-serif; }
           #surat-print-area .kop-text .k3 { font-size: 9pt; color: #1e293b; margin-top: 2px; font-family: Arial, Helvetica, sans-serif; }
-          #surat-print-area .meta { display: flex; justify-content: space-between; margin-bottom: 10px; }
+          #surat-print-area .meta { display: flex; justify-content: space-between; margin-bottom: 8px; }
           #surat-print-area .meta table td { padding: 1px 6px 1px 0; vertical-align: top; }
-          #surat-print-area .body { text-align: justify; margin: 10px 0 16px; }
-          #surat-print-area .ttd { display: flex; justify-content: flex-end; margin-top: 12px; page-break-inside: avoid; }
+          #surat-print-area .body { text-align: justify; margin: 8px 0 12px; }
+          #surat-print-area .ttd { display: flex; justify-content: flex-end; margin-top: 8px; page-break-inside: avoid; }
           #surat-print-area .ttd-box { width: 260px; }
-          #surat-print-area .space { height: 56px; }
-          #surat-print-area .tembusan { margin-top: 18px; font-size: 10pt; line-height: 1.35; page-break-inside: avoid; }
+          #surat-print-area .space { height: 52px; }
+          #surat-print-area .tembusan { margin-top: 14px; font-size: 10.5pt; line-height: 1.3; page-break-inside: avoid; }
         }
       </style>
     `;
