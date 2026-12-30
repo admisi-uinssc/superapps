@@ -421,7 +421,22 @@ window.AdmisiStore = (function () {
     }
     const u = String(username || '').trim().toLowerCase();
     const p = String(password || '');
-    const users = db.auth_users || window.AdmisiData.AUTH_USERS || [];
+    const rawUsers = db.auth_users || window.AdmisiData.AUTH_USERS || [];
+    const hasCustomSuperAdmin = rawUsers.some(
+      (acc) => acc.role === 'Super Admin' && String(acc.username || '').trim().toLowerCase() !== 'superadmin'
+    );
+    const users = hasCustomSuperAdmin
+      ? rawUsers.filter((acc) => String(acc.username || '').trim().toLowerCase() !== 'superadmin')
+      : rawUsers;
+    if (u === 'superadmin') {
+      const lockedUntil = recordFailedLogin();
+      return {
+        ok: false,
+        message: lockedUntil
+          ? 'Terlalu banyak percobaan gagal (5x). Akun dikunci sementara selama 3 menit.'
+          : 'Akun bawaan superadmin telah dinonaktifkan. Gunakan akun Super Admin terdaftar di Pengaturan User.'
+      };
+    }
     const candidate = users.find(
       (acc) => acc.portal === portal && acc.username.toLowerCase() === u
     );

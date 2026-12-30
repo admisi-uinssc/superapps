@@ -1,13 +1,6 @@
 window.AdmisiData = {
   AUTH_USERS: [
     {
-      username: 'superadmin',
-      password: 'superadmin123',
-      name: 'Basiran (Super Admin)',
-      role: 'Super Admin',
-      portal: 'superadmin'
-    },
-    {
       username: 'admin',
       password: 'admin123',
       name: 'Lulu Atulmaula (Operator Upload)',
@@ -511,14 +504,6 @@ window.AdmisiData = {
     ],
 
     auth_users: [
-      {
-        id: 'usr-1',
-        username: 'superadmin',
-        password: 'superadmin123',
-        name: 'Basiran (Super Admin)',
-        role: 'Super Admin',
-        portal: 'superadmin'
-      },
       {
         id: 'usr-2',
         username: 'admin',

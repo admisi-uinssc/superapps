@@ -804,8 +804,8 @@ window.AdmisiApp = (function () {
     const u = document.getElementById('login-username');
     const p = document.getElementById('login-password');
     if (selectedPortal === 'superadmin') {
-      if (u) u.value = 'superadmin';
-      if (p) p.value = 'superadmin123';
+      if (u) u.value = '';
+      if (p) p.value = '';
     } else {
       if (u) u.value = 'admin';
       if (p) p.value = 'admin123';
