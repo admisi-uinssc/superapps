@@ -44,6 +44,20 @@ window.AdmisiData = {
       canDisposisi: false,
       canManageUnit: false,
       canReset: false
+    },
+    'Duta Kampus': {
+      label: 'Duta Kampus',
+      desc: 'Akses Menu Duta (Input, Edit & Hapus di Menu Khusus Duta)',
+      icon: 'fa-crown',
+      color: 'bg-emerald-500/20 text-emerald-300',
+      canEdit: true,
+      canDelete: true,
+      canApproveRAB: false,
+      canManageMasterRKKL: false,
+      canRecordLPJ: false,
+      canDisposisi: true,
+      canManageUnit: false,
+      canReset: false
     }
   },
 

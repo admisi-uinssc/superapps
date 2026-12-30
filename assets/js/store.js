@@ -472,7 +472,7 @@ window.AdmisiStore = (function () {
         duta_id: duta.id,
         username: duta.nama_lengkap,
         name: `${duta.nama_lengkap} (${duta.gelar})`,
-        role: 'Admin Biasa',
+        role: 'Duta Kampus',
         portal: 'admin',
         avatar_data: duta.avatar_data || '',
         loginAt: new Date().toISOString()
@@ -706,6 +706,10 @@ window.AdmisiStore = (function () {
 
   function isSuperAdmin() {
     return getRole() === 'Super Admin';
+  }
+
+  function isDutaOrSuperAdmin() {
+    return isSuperAdmin() || Boolean(getDutaSessionId());
   }
 
   function getDutaSessionId() {
@@ -1501,8 +1505,8 @@ window.AdmisiStore = (function () {
   }
 
   function updateSuratMasuk(id, payload) {
-    if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit surat masuk.' };
+    if (!isDutaOrSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin atau Duta yang dapat mengedit surat masuk.' };
     }
     const sm = db.surat_masuk.find((s) => s.id === id);
     if (!sm) return { ok: false, message: 'Surat masuk tidak ditemukan.' };
@@ -1544,8 +1548,8 @@ window.AdmisiStore = (function () {
   }
 
   function deleteSuratMasuk(id) {
-    if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus surat masuk.' };
+    if (!isDutaOrSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin atau Duta yang dapat menghapus surat masuk.' };
     }
     const target = db.surat_masuk.find((s) => s.id === id);
     if (!target) return { ok: false, message: 'Surat masuk tidak ditemukan.' };
@@ -1713,8 +1717,8 @@ window.AdmisiStore = (function () {
   }
 
   function deleteSurveyKepuasan(id) {
-    if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data survey.' };
+    if (!isDutaOrSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin atau Duta yang dapat menghapus data survey.' };
     }
     if (!Array.isArray(db.survey_kepuasan)) db.survey_kepuasan = [];
     db.survey_kepuasan = db.survey_kepuasan.filter((s) => s.id !== id);
@@ -1726,8 +1730,8 @@ window.AdmisiStore = (function () {
   function upsertCollectionItem(colKey, idPrefix, payload = {}, auditModule = 'sistem') {
     if (!Array.isArray(db[colKey])) db[colKey] = [];
     const isEdit = Boolean(payload.id);
-    if (isEdit && !isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit data.' };
+    if (isEdit && !isDutaOrSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin atau Duta yang dapat mengedit data.' };
     }
     if (isEdit) {
       const idx = db[colKey].findIndex((r) => r.id === payload.id);
@@ -1749,8 +1753,8 @@ window.AdmisiStore = (function () {
   }
 
   function deleteCollectionItem(colKey, id, auditModule = 'sistem') {
-    if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data.' };
+    if (!isDutaOrSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin atau Duta yang dapat menghapus data.' };
     }
     if (!Array.isArray(db[colKey])) db[colKey] = [];
     db[colKey] = db[colKey].filter((r) => r.id !== id);
@@ -1800,8 +1804,8 @@ window.AdmisiStore = (function () {
   }
 
   function updatePengunjung(id, payload) {
-    if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit data pengunjung.' };
+    if (!isDutaOrSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin atau Duta yang dapat mengedit data pengunjung.' };
     }
     const vis = db.pengunjung_admisi.find((v) => v.id === id);
     if (!vis) return { ok: false, message: 'Data pengunjung tidak ditemukan.' };
@@ -1822,8 +1826,8 @@ window.AdmisiStore = (function () {
   }
 
   function deletePengunjung(id) {
-    if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data pengunjung.' };
+    if (!isDutaOrSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin atau Duta yang dapat menghapus data pengunjung.' };
     }
     const target = db.pengunjung_admisi.find((v) => v.id === id);
     if (!target) return { ok: false, message: 'Data pengunjung tidak ditemukan.' };
@@ -2252,8 +2256,8 @@ window.AdmisiStore = (function () {
   }
 
   function updateSingleDutaAbsensi(tanggal, dutaId, payload) {
-    if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat mengedit data absensi.' };
+    if (!isDutaOrSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin atau Duta yang dapat mengedit data absensi.' };
     }
     if (!Array.isArray(db.duta_absensi)) db.duta_absensi = [];
     const tgl = (tanggal || new Date().toISOString().slice(0, 10)).trim();
@@ -2274,8 +2278,8 @@ window.AdmisiStore = (function () {
   }
 
   function deleteDutaAbsensi(tanggal, dutaId) {
-    if (!isSuperAdmin()) {
-      return { ok: false, message: 'Hanya Super Admin yang dapat menghapus data absensi.' };
+    if (!isDutaOrSuperAdmin()) {
+      return { ok: false, message: 'Hanya Super Admin atau Duta yang dapat menghapus data absensi.' };
     }
     const tgl = (tanggal || new Date().toISOString().slice(0, 10)).trim();
     const duta = (db.duta_kampus || []).find((d) => d.id === dutaId);
@@ -2377,7 +2381,7 @@ window.AdmisiStore = (function () {
   }
 
   function deleteDutaLaporan(id) {
-    if (!isSuperAdmin()) return { ok: false, message: 'Hanya Super Admin yang dapat menghapus laporan.' };
+    if (!isDutaOrSuperAdmin()) return { ok: false, message: 'Hanya Super Admin atau Duta yang dapat menghapus laporan.' };
     db.duta_laporan = (db.duta_laporan || []).filter((l) => l.id !== id);
     save();
     return { ok: true };

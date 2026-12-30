@@ -110,7 +110,7 @@ window.AdmisiApp = (function () {
   };
 
   const ADMIN_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'berita', 'pengunjung', 'rekapwa', 'pmb', 'duta', 'sekolah', 'mediakit', 'inventaris', 'konten', 'kunjungan'];
-  const DUTA_ALLOWED_ROUTES = ['launcher', 'persuratan', 'promosi', 'berita', 'pengunjung', 'rekapwa', 'pmb', 'duta', 'sekolah', 'mediakit', 'inventaris', 'konten', 'kunjungan'];
+  const DUTA_ALLOWED_ROUTES = ['launcher', 'duta', 'persuratan', 'promosi', 'berita', 'pengunjung', 'rekapwa', 'sekolah', 'mediakit', 'konten', 'kunjungan'];
 
   const LAUNCHER_MODULES = [
     { id: 'dashboard', label: 'Dashboard Eksekutif', icon: 'fa-solid fa-chart-pie', accent: 'from-[#065232] to-[#B8862D]' },
