@@ -402,6 +402,9 @@ window.AdmisiModules.persuratan = {
                           <button onclick="AdmisiModules.persuratan.printDisposisi('${s.id}')" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition cursor-pointer" title="Cetak Lembar Disposisi Resmi">
                             <i class="fa-solid fa-print"></i>
                           </button>
+                          <button onclick="AdmisiModules.persuratan.sendWaDisposisi('${s.id}')" class="px-2 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold transition cursor-pointer" title="Kirim Disposisi ke WA PIC / Tim">
+                            <i class="fa-brands fa-whatsapp"></i>
+                          </button>
                           <button onclick="AdmisiModules.persuratan.replyFromSuratMasuk('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold transition cursor-pointer" title="Buat Surat Balasan Resmi ke Sekolah">
                             <i class="fa-solid fa-reply mr-1"></i>Balas
                           </button>
@@ -968,8 +971,38 @@ window.AdmisiModules.persuratan = {
     `;
   },
 
+  importKeluarToTemplate(id) {
+    const db = window.AdmisiStore.getDB();
+    const sk = (db.surat_keluar || []).find((s) => s.id === id);
+    if (!sk) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const nextNum = window.AdmisiStore.getNextSuratKeluarNumber(today);
+    if (!this.templateData) this.initTemplateData();
+    this.templateData = {
+      ...this.templateData,
+      nomor_surat: nextNum,
+      tanggal_surat: today,
+      tujuan: sk.tujuan || '',
+      perihal: sk.perihal || '',
+      sifat: sk.sifat || 'Penting',
+      tembusan: sk.tembusan || '',
+      penandatangan: sk.penandatangan || 'Kepala Pusat Admisi dan Promosi',
+      nama_pejabat: sk.nama_pejabat || 'Basiran, S.A., M.A',
+      nip: sk.nip || '',
+      ttd_image_data: sk.ttd_image_data || '',
+      isi_surat: sk.isi_surat || this.templateData.isi_surat || '',
+      lampiran_judul: sk.lampiran_judul || this.templateData.lampiran_judul || '',
+      lampiran_tabel: sk.lampiran_tabel || this.templateData.lampiran_tabel || ''
+    };
+    this.activeTab = 'buat';
+    this.buatMode = 'template';
+    window.AdmisiApp.toast(`Surat ${sk.nomor_surat} diimpor ke Template Surat dengan nomor baru ${nextNum}.`, 'success');
+    this.render();
+  },
+
   renderTemplateTab() {
     if (!this.templateData) this.initTemplateData();
+    const db = window.AdmisiStore.getDB();
     const t = this.templateData;
     const { escapeHtml } = window.AdmisiUtils;
     const lampiranHtml = this.buildLampiranTableHtml(t.lampiran_judul, t.lampiran_tabel, false);
@@ -997,6 +1030,13 @@ window.AdmisiModules.persuratan = {
             <div>
               <h3 class="text-sm font-bold text-slate-900">Edit Template Surat Resmi</h3>
               <p class="text-[11px] text-slate-500">Sesuaikan nomor, tujuan, tanggal, isi, dan lampiran sebelum disimpan atau dicetak.</p>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Impor dari Arsip Surat Keluar (Opsional)</label>
+              <select onchange="if(this.value) AdmisiModules.persuratan.importKeluarToTemplate(this.value)" class="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/40 font-semibold text-indigo-800">
+                <option value="">-- Duplikat &amp; Edit dari Surat Keluar --</option>
+                ${(db.surat_keluar || []).map((sk) => `<option value="${sk.id}">${escapeHtml(sk.nomor_surat)} - ${escapeHtml(sk.tujuan)} (${escapeHtml(sk.perihal)})</option>`).join('')}
+              </select>
             </div>
             <div class="grid grid-cols-2 gap-2.5">
               <div>
@@ -1223,6 +1263,25 @@ window.AdmisiModules.persuratan = {
       window.open(`https://wa.me/${n}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
     } else {
       window.AdmisiApp.toast('Nomor WA sekolah belum terdaftar di Database Sekolah; membuka WhatsApp umum.', 'info');
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    }
+  },
+
+  sendWaDisposisi(id) {
+    const db = window.AdmisiStore.getDB();
+    const sm = (db.surat_masuk || []).find((x) => x.id === id);
+    if (!sm) return;
+    const picName = String(sm.disposisi_pic || '').trim();
+    const dutaMatch = (db.duta_kampus || []).find((d) => {
+      const nm = String(d.nama_lengkap || d.nama || '').trim().toLowerCase();
+      return nm && picName.toLowerCase().includes(nm);
+    });
+    let n = String(dutaMatch?.no_hp || dutaMatch?.no_wa || '').replace(/\D/g, '');
+    if (n.startsWith('0')) n = '62' + n.slice(1);
+    const msg = `Assalamu'alaikum Wr. Wb.\n*DISPOSISI SURAT MASUK*\nNo. Agenda: ${sm.no_agenda || '-'}\nAsal Surat: ${sm.pengirim || '-'}\nPerihal: ${sm.perihal || '-'}\nStatus: ${sm.disposisi_status || '-'}\nPIC Ditugaskan: ${picName || '-'}${sm.disposisi_catatan ? `\nCatatan: ${sm.disposisi_catatan}` : ''}\n\nMohon segera ditindaklanjuti. Terima kasih.`;
+    if (n.length >= 9) {
+      window.open(`https://wa.me/${n}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    } else {
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
     }
   },
@@ -1528,9 +1587,9 @@ window.AdmisiModules.persuratan = {
     const htmlDoc = `
       <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
       <head><meta charset="utf-8"><title>${escapeHtml(letter.nomor_surat || 'Surat Resmi UINSSC')}</title>
-      <style>@page Section1 { size: 21cm 29.7cm; margin: 1.5cm 2cm; } div.Section1 { page: Section1; }</style>
+      <style>@page Section1 { size: 21cm 29.7cm; margin: 1cm 1.6cm; } div.Section1 { page: Section1; }</style>
       </head>
-      <body style="font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.5;"><div class="Section1">
+      <body style="font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.35;"><div class="Section1">
         <table style="width:100%;border-bottom:3px solid #000;padding-bottom:6px;margin-bottom:14px;">
           <tr>
             <td style="width:85px;vertical-align:middle;"><img src="${logoUrl}" width="76" /></td>
@@ -1547,9 +1606,9 @@ window.AdmisiModules.persuratan = {
         </table>
         <p>Kepada Yth.<br/><b>${escapeHtml(letter.tujuan || 'Tujuan Surat')}</b><br/>di Tempat</p>
         <div style="text-align:justify;">${this.formatLetterBodyHtml(bodyText)}</div>
-        <br/><br/>
-        <p style="margin-left:50%;">Hormat kami,<br/>${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/>UIN Siber Syekh Nurjati Cirebon<br/><img src="${letter.ttd_image_data || unit.ttd_image_data || `${window.location.origin}/assets/img/ttd-stempel-basiran.png`}" height="96" /><br/><b><u>${escapeHtml(letter.nama_pejabat || (unit.pimpinan_unit && unit.pimpinan_unit !== 'Basiran' ? unit.pimpinan_unit : 'Basiran, S.A., M.A'))}</u></b>${letter.nip ? `<br/>NIP. ${escapeHtml(letter.nip)}` : ''}</p>
-        ${letter.tembusan ? `<p style="font-size:11pt;"><b><u>Tembusan Yth.:</u></b><br/>${escapeHtml(letter.tembusan).replace(/\n/g, '<br/>')}</p>` : ''}
+        <br/>
+        <p style="margin-left:50%;">Hormat kami,<br/>${escapeHtml(letter.penandatangan || 'Kepala Pusat Admisi dan Promosi')},<br/>${String(letter.penandatangan || '').includes('UIN Siber') ? '' : 'UIN Siber Syekh Nurjati Cirebon<br/>'}<img src="${letter.ttd_image_data || unit.ttd_image_data || `${window.location.origin}/assets/img/ttd-stempel-basiran.png`}" height="88" /><br/><b><u>${escapeHtml(letter.nama_pejabat || (unit.pimpinan_unit && unit.pimpinan_unit !== 'Basiran' ? unit.pimpinan_unit : 'Basiran, S.A., M.A'))}</u></b>${letter.nip ? `<br/>NIP. ${escapeHtml(letter.nip)}` : ''}</p>
+        ${letter.tembusan ? `<p style="font-size:10.5pt;line-height:1.3;"><b><u>Tembusan Yth.:</u></b><br/>${escapeHtml(letter.tembusan).replace(/\n/g, '<br/>')}</p>` : ''}
         ${letter.lampiran_tabel ? `<br clear="all" style="page-break-before:always;" />${this.buildLampiranTableHtml(letter.lampiran_judul, letter.lampiran_tabel, true)}` : ''}
       </div></body></html>
     `;
@@ -1630,8 +1689,26 @@ window.AdmisiModules.persuratan = {
       return mQ && mD;
     });
 
+    const allFiles = [
+      ...masukList.map((s) => s.berkas_data),
+      ...masukList.map((s) => s.proposal_data),
+      ...keluarList.map((s) => s.berkas_data),
+      ...skStList.map((s) => s.file_data),
+      ...proposalList.map((s) => s.file_data)
+    ].filter(Boolean);
+    const totalBytes = allFiles.reduce((acc, d) => acc + Math.round((String(d).length * 3) / 4), 0);
+    const totalMB = (totalBytes / (1024 * 1024)).toFixed(2);
+    const isHeavyStorage = totalBytes > 15 * 1024 * 1024;
+
     return `
       <div class="space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl border ${isHeavyStorage ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-slate-50 border-slate-200 text-slate-600'} text-xs">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid ${isHeavyStorage ? 'fa-triangle-exclamation text-amber-600' : 'fa-hard-drive text-emerald-600'}"></i>
+            <span>Total lampiran terarsip: <strong>${allFiles.length} file</strong> (~<strong>${totalMB} MB</strong>). ${isHeavyStorage ? 'Ukuran cukup besar — pastikan sinkronisasi Google Drive aktif.' : 'Kapasitas penyimpanan lokal dalam kondisi aman.'}</span>
+          </div>
+          <span class="font-mono text-[10px] font-bold">Maks 10 MB / file</span>
+        </div>
         <div class="grid grid-cols-2 lg:grid-cols-6 gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
             <div class="text-[11px] font-bold uppercase text-slate-400">Arsip Surat Masuk</div>
