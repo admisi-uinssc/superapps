@@ -170,7 +170,10 @@ window.AdmisiStore = (function () {
       } catch (_) {}
     }
     if (firestoreDb && !isApplyingRemote) {
-      saveAllToFirestore();
+      if (window._admisiFirestoreSaveTimer) clearTimeout(window._admisiFirestoreSaveTimer);
+      window._admisiFirestoreSaveTimer = setTimeout(() => {
+        saveAllToFirestore();
+      }, 400);
     }
   }
 
@@ -1679,6 +1682,28 @@ window.AdmisiStore = (function () {
   }
 
   // --- Promosi ---
+  function addLinkPromosiBatch(items = []) {
+    if (!Array.isArray(items) || items.length === 0) return [];
+    if (!Array.isArray(db.rekap_link_promosi)) db.rekap_link_promosi = [];
+    const baseTs = Date.now();
+    const created = items.map((payload, idx) => ({
+      id: `prm-${baseTs}-${idx}`,
+      judul: String(payload.judul || 'Konten Promosi').trim(),
+      kategori: payload.kategori || 'Promosi',
+      url: String(payload.url || '').trim(),
+      platform: payload.platform || 'Instagram',
+      nama_media: String(payload.nama_media || '').trim(),
+      tanggal_upload: payload.tanggal_upload || new Date().toISOString().slice(0, 10),
+      pic: String(payload.pic || 'Tim Admisi').trim(),
+      views_reach: Number(payload.views_reach) || 0,
+      kegiatan_id: payload.kegiatan_id || ''
+    }));
+    db.rekap_link_promosi = [...created.reverse(), ...db.rekap_link_promosi];
+    pushNotification('Impor Massal Link Promosi', `${created.length} tautan baru berhasil ditambahkan.`, 'promosi');
+    save();
+    return created;
+  }
+
   function addLinkPromosi(payload) {
     const item = {
       id: 'prm-' + Date.now(),
@@ -2472,6 +2497,7 @@ window.AdmisiStore = (function () {
     deleteSuratKeluar,
     toggleStatusSuratKeluar,
     addLinkPromosi,
+    addLinkPromosiBatch,
     deleteLinkPromosi,
     addPengunjung,
     updatePengunjung,

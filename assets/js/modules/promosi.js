@@ -11,6 +11,8 @@ window.AdmisiModules.promosi = {
   linksDateFrom: '2026-12-01',
   linksDateTo: '',
   linksOnlyReels: false,
+  linksPage: 1,
+  linksPageSize: 50,
   _pmbSyncing: false,
   _lastPmbSync: 0,
   reportPlatform: 'Semua',
@@ -822,11 +824,12 @@ window.AdmisiModules.promosi = {
       let added = 0;
 
       // Tambahkan dari yang paling lama ke terbaru agar urutan unshift tetap terbaru di atas
+      const batch = [];
       [...posts].reverse().forEach((p) => {
         const norm = this.normalizeNewsUrl(p.url);
         if (!norm || existingUrls.has(norm)) return;
         existingUrls.add(norm);
-        window.AdmisiStore.addLinkPromosi({
+        batch.push({
           judul: p.judul,
           kategori: 'Berita',
           url: p.url,
@@ -836,8 +839,13 @@ window.AdmisiModules.promosi = {
           pic: p.pic || 'Website PMB UINSSC',
           views_reach: 0
         });
-        added += 1;
       });
+      if (batch.length > 0 && typeof window.AdmisiStore.addLinkPromosiBatch === 'function') {
+        window.AdmisiStore.addLinkPromosiBatch(batch);
+      } else {
+        batch.forEach((b) => window.AdmisiStore.addLinkPromosi(b));
+      }
+      added = batch.length;
 
       if (added > 0) {
         window.AdmisiApp.toast(`${added} berita baru dari Website PMB otomatis terekap ke Rekap Link Berita!`, 'success');
@@ -931,6 +939,7 @@ window.AdmisiModules.promosi = {
     let added = 0;
     let skipped = 0;
 
+    const batch = [];
     rawLines.forEach((line) => {
       let judul = '';
       let url = '';
@@ -956,7 +965,7 @@ window.AdmisiModules.promosi = {
         const slug = url.replace(/\/+$/, '').split('/').pop() || 'Berita Admisi';
         judul = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
       }
-      window.AdmisiStore.addLinkPromosi({
+      batch.push({
         judul,
         kategori: 'Berita',
         url,
@@ -966,8 +975,13 @@ window.AdmisiModules.promosi = {
         pic: fd.pic || 'Tim Redaksi Admisi',
         views_reach: 0
       });
-      added++;
     });
+    if (batch.length > 0 && typeof window.AdmisiStore.addLinkPromosiBatch === 'function') {
+      window.AdmisiStore.addLinkPromosiBatch(batch);
+    } else {
+      batch.forEach((b) => window.AdmisiStore.addLinkPromosi(b));
+    }
+    added = batch.length;
 
     if (added === 0 && skipped === 0) {
       window.AdmisiApp.toast('Tidak ada URL berita yang valid ditemukan.', 'warning');
@@ -1069,6 +1083,7 @@ window.AdmisiModules.promosi = {
     let added = 0;
     let skipped = 0;
 
+    const batch = [];
     rawLines.forEach((line, idx) => {
       let judul = '';
       let url = '';
@@ -1107,7 +1122,7 @@ window.AdmisiModules.promosi = {
         const seg = cleanUrl.replace(/\/+$/, '').split('/').pop() || `${idx + 1}`;
         judul = `Konten ${fd.platform || 'Instagram'} (${seg})`;
       }
-      window.AdmisiStore.addLinkPromosi({
+      batch.push({
         judul,
         kategori: fd.kategori || 'Promosi',
         url: cleanUrl,
@@ -1116,8 +1131,13 @@ window.AdmisiModules.promosi = {
         pic: fd.pic || 'Tim Medsos Admisi',
         views_reach: 0
       });
-      added++;
     });
+    if (batch.length > 0 && typeof window.AdmisiStore.addLinkPromosiBatch === 'function') {
+      window.AdmisiStore.addLinkPromosiBatch(batch);
+    } else {
+      batch.forEach((b) => window.AdmisiStore.addLinkPromosi(b));
+    }
+    added = batch.length;
 
     if (added === 0 && skipped === 0) {
       window.AdmisiApp.toast('Tidak ada URL konten yang valid ditemukan.', 'warning');
@@ -1279,8 +1299,13 @@ window.AdmisiModules.promosi = {
                   ${filtered.length === 0 ? `
                     <tr><td colspan="4" class="py-8 text-center text-slate-400">Tidak ada tautan yang sesuai filter.</td></tr>
                   ` : (() => {
+                    const pSize = this.linksPageSize || 50;
+                    const totalP = Math.max(1, Math.ceil(filtered.length / pSize));
+                    if ((this.linksPage || 1) > totalP) this.linksPage = totalP;
+                    const sIdx = ((this.linksPage || 1) - 1) * pSize;
+                    const pagedLinks = filtered.slice(sIdx, sIdx + pSize);
                     let prevDate = '';
-                    return filtered.map((item) => {
+                    return pagedLinks.map((item) => {
                       const keg = db.kegiatan_rab.find((k) => k.id === item.kegiatan_id);
                       const tgl = item.tanggal_upload || '-';
                       const dateHeader = tgl !== prevDate
@@ -1318,6 +1343,22 @@ window.AdmisiModules.promosi = {
                 </tbody>
               </table>
             </div>
+            ${filtered.length > 0 ? (() => {
+              const pSize = this.linksPageSize || 50;
+              const curP = this.linksPage || 1;
+              const totalP = Math.max(1, Math.ceil(filtered.length / pSize));
+              const sIdx = (curP - 1) * pSize;
+              return `
+                <div class="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100 text-xs print:hidden">
+                  <div class="text-slate-500">Menampilkan <strong>${sIdx + 1}–${Math.min(filtered.length, sIdx + pSize)}</strong> dari <strong>${filtered.length}</strong> tautan</div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" ${curP <= 1 ? 'disabled' : ''} onclick="AdmisiModules.promosi.linksPage=${curP - 1}; AdmisiModules.promosi.render();" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-bold cursor-pointer">Prev</button>
+                    <span class="font-bold text-slate-700">${curP} / ${totalP}</span>
+                    <button type="button" ${curP >= totalP ? 'disabled' : ''} onclick="AdmisiModules.promosi.linksPage=${curP + 1}; AdmisiModules.promosi.render();" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-bold cursor-pointer">Next</button>
+                  </div>
+                </div>
+              `;
+            })() : ''}
           </div>
         </div>
       </div>
