@@ -952,7 +952,6 @@ window.AdmisiApp = (function () {
     const headerRole = document.getElementById('header-user-role');
     const headerIcon = document.getElementById('header-role-icon');
     const headerAvatar = document.getElementById('header-user-avatar');
-    const resetBtn = document.getElementById('btn-reset-sim');
 
     const displayName = prof ? prof.displayName : (session ? session.name : cfg.label);
     const displayRole = (prof && prof.isDuta) ? 'Duta Kampus' : cfg.label;
@@ -975,9 +974,6 @@ window.AdmisiApp = (function () {
         headerIcon.classList.remove('hidden');
         headerIcon.className = `fa-solid ${cfg.icon} ${role === 'Super Admin' ? 'text-indigo-600' : 'text-emerald-600'} text-xs`;
       }
-    }
-    if (resetBtn) {
-      resetBtn.classList.toggle('hidden', !cfg.canReset);
     }
 
     const nameEl = document.getElementById('sidebar-role-name');
