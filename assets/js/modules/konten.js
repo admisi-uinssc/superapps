@@ -1024,38 +1024,36 @@ FIELD [Editor]
     window.AdmisiApp.toast(`File Alur_Produksi_Konten${suffix}.csv berhasil diunduh.`, 'success');
   },
 
-  exportExcel() {
-    if (typeof window.XLSX === 'undefined') {
-      window.AdmisiApp.toast('Library Excel belum termuat.', 'error');
-      return;
-    }
+  async exportExcel() {
     const list = this.getFilteredTrackerList();
-    const wb = window.XLSX.utils.book_new();
-    const rows = [
-      ['NO', 'KODE KONTEN', 'JUDUL KONTEN', 'PLATFORM', 'SCRIPT (LINK DRIVE)', 'BANK KONTEN (LINK DRIVE)', 'EDITOR', 'ID / NIM EDITOR', 'NO. WA EDITOR', 'REVIEWER', 'STATUS', 'CATATAN REVISI', 'FILE JADI (LINK DRIVE)', 'TARGET TAYANG']
-    ];
-    list.forEach((k, idx) => {
-      rows.push([
-        idx + 1,
-        k.kode_konten || `KNT-${new Date().getFullYear()}-${String(idx + 1).padStart(3, '0')}`,
-        k.judul || '',
-        k.platform || '',
-        k.link_naskah || '',
-        k.link_bank_konten || '',
-        k.editor_nama || k.pic || '',
-        k.editor_id || '',
-        k.editor_wa || '',
-        k.reviewer || '',
-        this.normalizeStage(k.status),
-        k.catatan || '',
-        k.link_hasil || k.link_revisi || '',
-        k.tanggal_tayang || ''
-      ]);
-    });
-    const ws = window.XLSX.utils.aoa_to_sheet(rows);
-    window.XLSX.utils.book_append_sheet(wb, ws, 'Tracker_Konten');
+    const headers = ['NO', 'KODE KONTEN', 'JUDUL KONTEN', 'PLATFORM', 'SCRIPT (LINK DRIVE)', 'BANK KONTEN (LINK DRIVE)', 'EDITOR', 'ID / NIM EDITOR', 'NO. WA EDITOR', 'REVIEWER', 'STATUS', 'CATATAN REVISI', 'FILE JADI (LINK DRIVE)', 'TARGET TAYANG'];
+    const rows = list.map((k, idx) => [
+      idx + 1,
+      k.kode_konten || `KNT-${new Date().getFullYear()}-${String(idx + 1).padStart(3, '0')}`,
+      k.judul || '',
+      k.platform || '',
+      k.link_naskah || '',
+      k.link_bank_konten || '',
+      k.editor_nama || k.pic || '',
+      k.editor_id || '',
+      k.editor_wa || '',
+      k.reviewer || '',
+      this.normalizeStage(k.status),
+      k.catatan || '',
+      k.link_hasil || k.link_revisi || '',
+      k.tanggal_tayang || ''
+    ]);
     const suffix = this.filterTrackerEditor !== 'Semua' ? `_${this.filterTrackerEditor.replace(/\s+/g, '_')}` : '';
-    window.XLSX.writeFile(wb, `Alur_Produksi_Konten${suffix}.xlsx`);
+    const editorLabel = this.filterTrackerEditor === 'Semua' ? 'Semua Editor' : this.filterTrackerEditor;
+    await window.AdmisiUtils.exportStyledExcel({
+      filename: `Alur_Produksi_Konten${suffix}.xlsx`,
+      sheetName: 'Tracker_Konten',
+      title: 'REKAP ALUR PRODUKSI KONTEN PUSAT ADMISI & PROMOSI',
+      subtitle: `UIN Siber Syekh Nurjati Cirebon • Filter Editor: ${editorLabel}`,
+      headers,
+      rows,
+      colWidths: [6, 16, 28, 14, 28, 28, 22, 15, 16, 18, 16, 24, 30, 14]
+    });
     window.AdmisiApp.toast(`File Alur_Produksi_Konten${suffix}.xlsx berhasil diunduh.`, 'success');
   },
 
@@ -1080,29 +1078,27 @@ FIELD [Editor]
     );
   },
 
-  exportLaporanExcel() {
-    if (typeof window.XLSX === 'undefined') {
-      window.AdmisiApp.toast('Library Excel belum termuat.', 'error');
-      return;
-    }
+  async exportLaporanExcel() {
     const list = this.getLaporanList();
-    const wb = window.XLSX.utils.book_new();
-    const rows = [
-      ['NOMOR', 'JUDUL KONTEN', 'PLATFORM', 'LINK DRIVE (FILE JADI)', 'KETERANGAN']
-    ];
-    list.forEach((k, idx) => {
-      rows.push([
-        idx + 1,
-        k.judul || '',
-        k.platform || '',
-        k.link_hasil || k.link_revisi || '',
-        k.status_norm || 'Siap Tayang'
-      ]);
-    });
-    const ws = window.XLSX.utils.aoa_to_sheet(rows);
-    window.XLSX.utils.book_append_sheet(wb, ws, 'Laporan_Konten');
+    const headers = ['NOMOR', 'JUDUL KONTEN', 'PLATFORM', 'LINK DRIVE (FILE JADI)', 'KETERANGAN'];
+    const rows = list.map((k, idx) => [
+      idx + 1,
+      k.judul || '',
+      k.platform || '',
+      k.link_hasil || k.link_revisi || '',
+      k.status_norm || 'Siap Tayang'
+    ]);
     const suffix = this.filterLaporanEditor !== 'Semua' ? `_${this.filterLaporanEditor.replace(/\s+/g, '_')}` : '';
-    window.XLSX.writeFile(wb, `Laporan_Konten_Tayang${suffix}.xlsx`);
+    const editorLabel = this.filterLaporanEditor === 'Semua' ? 'Semua Editor' : this.filterLaporanEditor;
+    await window.AdmisiUtils.exportStyledExcel({
+      filename: `Laporan_Konten_Tayang${suffix}.xlsx`,
+      sheetName: 'Laporan_Konten',
+      title: 'LAPORAN KONTEN SIAP & SUDAH TAYANG',
+      subtitle: `UIN Siber Syekh Nurjati Cirebon • Filter Editor: ${editorLabel}`,
+      headers,
+      rows,
+      colWidths: [9, 36, 16, 48, 18]
+    });
     window.AdmisiApp.toast(`File Laporan_Konten_Tayang${suffix}.xlsx berhasil diunduh.`, 'success');
   },
 
@@ -1147,7 +1143,7 @@ FIELD [Editor]
           table { width: 100%; border-collapse: collapse; }
           th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; word-break: break-word; }
           th { background: #f1f5f9; font-weight: bold; text-transform: uppercase; font-size: 10px; }
-          @media print { @page { size: A4 landscape; margin: 12mm; } }
+          @media print { @page { size: A4 landscape; margin: 0; } body { margin: 0; padding: 12mm; } }
         </style>
       </head>
       <body>

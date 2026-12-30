@@ -5,6 +5,8 @@ window.AdmisiModules.pengunjung = {
   activeTab: 'tamu', // 'tamu' | 'survey'
   dateFrom: '',
   dateTo: '',
+  currentPage: 1,
+  pageSize: 50,
   surveyRatingFilter: 'Semua', // 'Semua' | 'high' (>=4) | 'low' (<=3)
   surveySearch: '',
 
@@ -340,7 +342,7 @@ window.AdmisiModules.pengunjung = {
           </div>
 
           <!-- Template Resmi Buku Tamu / Daftar Pengunjung -->
-          ${this.buildOfficialTableHtml()}
+          ${this.buildOfficialTableHtml(true)}
         </div>
         `}
       </div>
@@ -363,13 +365,17 @@ window.AdmisiModules.pengunjung = {
     window.AdmisiApp.refreshAll();
   },
 
-  buildOfficialTableHtml() {
+  buildOfficialTableHtml(paged = false) {
     const db = window.AdmisiStore.getDB();
     const unit = db.unit_settings || {};
     const namaUnit = (unit.nama_unit || 'PUSAT ADMISI DAN PROMOSI').toUpperCase();
     const instansi = (unit.instansi || 'UIN SIBER SYEKH NURJATI CIREBON').toUpperCase();
     const visitors = this.getFilteredByDate();
     const { escapeHtml } = window.AdmisiUtils;
+    const totalPages = Math.max(1, Math.ceil(visitors.length / this.pageSize));
+    if (this.currentPage > totalPages) this.currentPage = totalPages;
+    const startIdx = paged ? (this.currentPage - 1) * this.pageSize : 0;
+    const displayVisitors = paged ? visitors.slice(startIdx, startIdx + this.pageSize) : visitors;
 
     return `
       <div class="bg-white p-4 sm:p-6 border border-slate-200 rounded-2xl">
@@ -392,13 +398,13 @@ window.AdmisiModules.pengunjung = {
               </tr>
             </thead>
             <tbody>
-              ${visitors.length === 0 ? `
+              ${displayVisitors.length === 0 ? `
                 <tr>
                   <td colspan="7" class="border border-slate-800 px-3 py-6 text-center text-slate-400 italic">Belum ada data pengunjung.</td>
                 </tr>
-              ` : visitors.map((v, idx) => `
+              ` : displayVisitors.map((v, idx) => `
                 <tr class="hover:bg-slate-50/70">
-                  <td class="border border-slate-800 px-2.5 py-2 text-center font-medium text-slate-800">${idx + 1}</td>
+                  <td class="border border-slate-800 px-2.5 py-2 text-center font-medium text-slate-800">${startIdx + idx + 1}</td>
                   <td class="border border-slate-800 px-3 py-2 text-slate-800 whitespace-nowrap">${escapeHtml(v.tanggal_kunjungan)}</td>
                   <td class="border border-slate-800 px-3 py-2 font-semibold text-slate-900">${escapeHtml(v.nama_lengkap)}</td>
                   <td class="border border-slate-800 px-3 py-2 text-slate-800">${escapeHtml(v.asal_sekolah)}${v.kota ? `, ${escapeHtml(v.kota)}` : ''}</td>
@@ -410,6 +416,21 @@ window.AdmisiModules.pengunjung = {
             </tbody>
           </table>
         </div>
+        ${paged && visitors.length > 0 ? `
+          <div class="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100 text-xs print:hidden">
+            <div class="text-slate-500">Menampilkan <strong>${startIdx + 1}–${Math.min(visitors.length, startIdx + this.pageSize)}</strong> dari <strong>${visitors.length}</strong> pengunjung</div>
+            <div class="flex items-center gap-2">
+              <select onchange="AdmisiModules.pengunjung.pageSize=Number(this.value); AdmisiModules.pengunjung.currentPage=1; AdmisiModules.pengunjung.render();" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs">
+                <option value="50" ${this.pageSize === 50 ? 'selected' : ''}>50 / hal</option>
+                <option value="100" ${this.pageSize === 100 ? 'selected' : ''}>100 / hal</option>
+                <option value="250" ${this.pageSize === 250 ? 'selected' : ''}>250 / hal</option>
+              </select>
+              <button type="button" ${this.currentPage <= 1 ? 'disabled' : ''} onclick="AdmisiModules.pengunjung.currentPage--; AdmisiModules.pengunjung.render();" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-bold cursor-pointer">Prev</button>
+              <span class="font-bold text-slate-700">${this.currentPage} / ${totalPages}</span>
+              <button type="button" ${this.currentPage >= totalPages ? 'disabled' : ''} onclick="AdmisiModules.pengunjung.currentPage++; AdmisiModules.pengunjung.render();" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-bold cursor-pointer">Next</button>
+            </div>
+          </div>
+        ` : ''}
       </div>
     `;
   },

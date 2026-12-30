@@ -674,7 +674,20 @@
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => { });
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (refreshing) return;
+          if (document.getElementById('sw-update-banner')) return;
+          const b = document.createElement('div');
+          b.id = 'sw-update-banner';
+          b.className = 'fixed bottom-4 right-4 z-[9999] bg-[#065232] text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-semibold print:hidden';
+          b.innerHTML = '<span><i class="fa-solid fa-rotate mr-1.5 text-emerald-300"></i>Pembaruan aplikasi tersedia!</span><button type="button" onclick="location.reload()" class="px-3 py-1 rounded-xl bg-white text-[#065232] font-extrabold cursor-pointer hover:bg-emerald-50">Muat Ulang</button><button type="button" onclick="this.parentElement.remove()" class="text-white/70 hover:text-white cursor-pointer" title="Tutup">&times;</button>';
+          document.body.appendChild(b);
+          refreshing = true;
+        });
+        navigator.serviceWorker.register('/sw.js').then((reg) => {
+          reg.update().catch(() => {});
+        }).catch(() => {});
       });
     }
   </script>

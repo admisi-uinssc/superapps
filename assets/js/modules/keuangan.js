@@ -2711,9 +2711,9 @@ window.AdmisiModules.keuangan = {
     const printStyles = `
       <style id="rpd-print-style">
         @media print {
-          @page { margin: 10mm 12mm; size: landscape; }
+          @page { margin: 0; size: landscape; }
           body > *:not(#rpd-print-area) { display: none !important; }
-          #rpd-print-area { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; font-family: Arial, sans-serif !important; font-size: 10px !important; }
+          #rpd-print-area { display: block !important; position: static !important; width: 100% !important; padding: 10mm 12mm !important; box-sizing: border-box !important; background: #fff !important; color: #0f172a !important; font-family: Arial, sans-serif !important; font-size: 10px !important; }
           #rpd-print-area table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
           #rpd-print-area th, #rpd-print-area td { border: 1px solid #94a3b8; padding: 4px 5px; text-align: left; }
           #rpd-print-area th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-weight: 700; text-transform: uppercase; }
@@ -3595,9 +3595,9 @@ window.AdmisiModules.keuangan = {
     const printStyles = `
       <style id="rpd-print-style">
         @media print {
-          @page { margin: 8mm 10mm; size: landscape; }
+          @page { margin: 0; size: landscape; }
           body > *:not(#rpd-print-area) { display: none !important; }
-          #rpd-print-area { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; font-family: Arial, sans-serif !important; font-size: 9px !important; }
+          #rpd-print-area { display: block !important; position: static !important; width: 100% !important; padding: 8mm 10mm !important; box-sizing: border-box !important; background: #fff !important; color: #0f172a !important; font-family: Arial, sans-serif !important; font-size: 9px !important; }
           #rpd-print-area table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
           #rpd-print-area th, #rpd-print-area td { border: 1px solid #94a3b8; padding: 3px 4px; text-align: left; }
           #rpd-print-area th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-weight: 700; }
