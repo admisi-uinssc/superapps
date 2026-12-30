@@ -467,12 +467,15 @@ window.AdmisiStore = (function () {
         return { ok: false, message: 'Akun Duta Kampus login melalui tab portal Admin Biasa (Uploader).' };
       }
       clearLoginGuard();
+      const isFahiraSuperAdmin = duta.id === 'duta-6'
+        || String(duta.nim || '').trim() === '2481070043'
+        || normName(duta.nama_lengkap).includes('fahira setyaning');
       currentSession = {
         id: duta.id,
         duta_id: duta.id,
         username: duta.nama_lengkap,
         name: `${duta.nama_lengkap} (${duta.gelar})`,
-        role: 'Duta Kampus',
+        role: isFahiraSuperAdmin ? 'Super Admin' : 'Duta Kampus',
         portal: 'admin',
         avatar_data: duta.avatar_data || '',
         loginAt: new Date().toISOString()
