@@ -982,13 +982,13 @@ window.AdmisiModules.promosi = {
       `
       <form onsubmit="AdmisiModules.promosi.submitBulkPromosi(event)" class="space-y-3 text-xs">
         <div class="p-3 rounded-xl bg-pink-50 border border-pink-200 text-pink-950 space-y-1">
-          <div class="font-bold"><i class="fa-brands fa-instagram mr-1"></i>Cara Cepat Impor dari Instagram / Medsos:</div>
+          <div class="font-bold"><i class="fa-brands fa-instagram mr-1"></i>Cara Cepat Impor Reels / Konten per Tanggal Upload:</div>
           <div>1. Buka <a href="https://www.instagram.com/admisi.uinssc/" target="_blank" class="underline font-bold">instagram.com/admisi.uinssc</a> di browser Anda lalu gulir agar postingan/reels termuat.</div>
-          <div>2. Tekan <strong>Ctrl+A</strong> lalu <strong>Ctrl+C</strong>, kemudian <strong>Ctrl+V</strong> di kotak bawah (link <code>/p/...</code> &amp; <code>/reel/...</code> otomatis terekstrak!), atau tempel daftar URL satu per baris (bisa format <code>Judul | URL</code>).</div>
+          <div>2. Tekan <strong>Ctrl+A</strong> lalu <strong>Ctrl+C</strong>, kemudian <strong>Ctrl+V</strong> di kotak bawah (link <code>/p/...</code> &amp; <code>/reel/...</code> otomatis terekstrak!), atau tulis per baris format: <code>YYYY-MM-DD | Judul Reels | URL</code>.</div>
         </div>
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Daftar Link / Hasil Copy Halaman *</label>
-          <textarea name="raw_text" rows="7" required onpaste="AdmisiModules.promosi.handleBulkPromosiPaste(event)" placeholder="Tempel (Ctrl+V) hasil copy halaman Instagram atau daftar URL:&#10;Reels PMB UINSSC | https://www.instagram.com/reel/...&#10;https://www.instagram.com/p/..." class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-[11px]"></textarea>
+          <textarea name="raw_text" rows="7" required onpaste="AdmisiModules.promosi.handleBulkPromosiPaste(event)" placeholder="Contoh per tanggal upload:&#10;2026-12-28 | Reels PMB UINSSC | https://www.instagram.com/reel/...&#10;2026-12-27 | Info Beasiswa | https://www.instagram.com/p/..." class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-[11px]"></textarea>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
@@ -1037,10 +1037,16 @@ window.AdmisiModules.promosi = {
       const imgAlt = a.querySelector('img')?.getAttribute('alt') || '';
       const rawTitle = (a.textContent || imgAlt || '').replace(/\s+/g, ' ').trim();
       const title = rawTitle.slice(0, 100);
+      const timeEl = a.querySelector('time[datetime]') || a.parentElement?.querySelector('time[datetime]');
+      const dt = timeEl ? String(timeEl.getAttribute('datetime') || '').slice(0, 10) : '';
       const norm = this.normalizeNewsUrl(href.split('?')[0]);
       if (seen.has(norm)) return;
       seen.add(norm);
-      lines.push(title ? `${title} | ${href.split('?')[0]}` : href.split('?')[0]);
+      const parts = [];
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dt)) parts.push(dt);
+      if (title) parts.push(title);
+      parts.push(href.split('?')[0]);
+      lines.push(parts.join(' | '));
     });
     if (lines.length > 0) {
       e.preventDefault();
@@ -1063,15 +1069,27 @@ window.AdmisiModules.promosi = {
     rawLines.forEach((line, idx) => {
       let judul = '';
       let url = '';
+      let rowDate = '';
       if (line.includes('|')) {
-        const parts = line.split('|');
-        url = (parts.pop() || '').trim();
-        judul = parts.join('|').trim();
+        const parts = line.split('|').map((p) => p.trim()).filter(Boolean);
+        const urlIdx = parts.findIndex((p) => /^https?:\/\//i.test(p));
+        if (urlIdx !== -1) {
+          url = parts[urlIdx];
+          parts.splice(urlIdx, 1);
+        }
+        const dateIdx = parts.findIndex((p) => /^\d{4}-\d{2}-\d{2}$/.test(p));
+        if (dateIdx !== -1) {
+          rowDate = parts[dateIdx];
+          parts.splice(dateIdx, 1);
+        }
+        judul = parts.join(' | ').trim();
       } else {
+        const dm = line.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+        if (dm) rowDate = dm[1];
         const m = line.match(/https?:\/\/\S+/i);
         if (m) {
           url = m[0].replace(/[),.;]+$/, '');
-          judul = line.replace(m[0], '').replace(/^[\s\-–•|]+|[\s\-–•|]+$/g, '').trim();
+          judul = line.replace(m[0], '').replace(rowDate, '').replace(/^[\s\-–•|]+|[\s\-–•|]+$/g, '').trim();
         }
       }
       if (!/^https?:\/\//i.test(url)) return;
@@ -1091,7 +1109,7 @@ window.AdmisiModules.promosi = {
         kategori: fd.kategori || 'Promosi',
         url: cleanUrl,
         platform: fd.platform || 'Instagram',
-        tanggal_upload: fd.tanggal_upload || new Date().toISOString().slice(0, 10),
+        tanggal_upload: rowDate || fd.tanggal_upload || new Date().toISOString().slice(0, 10),
         pic: fd.pic || 'Tim Medsos Admisi',
         views_reach: 0
       });
@@ -1112,14 +1130,19 @@ window.AdmisiModules.promosi = {
     const roleCfg = window.AdmisiStore.getRoleConfig();
     const { formatNumber, escapeHtml } = window.AdmisiUtils;
 
+    const dFrom = this.linksDateFrom || '';
+    const dTo = this.linksDateTo || '';
     const filtered = db.rekap_link_promosi.filter((item) => {
       const matchPlatform = this.filterPlatform === 'Semua' || item.platform === this.filterPlatform;
       const kat = item.kategori || 'Promosi';
       const matchKat = this.filterKategori === 'Semua' || kat === this.filterKategori;
       const q = this.searchQuery.toLowerCase();
       const matchSearch = !q || item.judul.toLowerCase().includes(q) || item.pic.toLowerCase().includes(q);
-      return matchPlatform && matchKat && matchSearch;
-    });
+      const tgl = String(item.tanggal_upload || '');
+      const matchFrom = !dFrom || (tgl && tgl >= dFrom);
+      const matchTo = !dTo || (tgl && tgl <= dTo);
+      return matchPlatform && matchKat && matchSearch && matchFrom && matchTo;
+    }).sort((a, b) => String(b.tanggal_upload || '').localeCompare(String(a.tanggal_upload || '')));
 
     return `
       <div class="space-y-6">
@@ -1211,6 +1234,8 @@ window.AdmisiModules.promosi = {
               <h3 class="text-sm font-bold text-slate-900">Repositori Tautan Kampanye</h3>
               <div class="flex flex-wrap items-center gap-2 print:hidden">
                 <input type="text" value="${escapeHtml(this.searchQuery)}" oninput="AdmisiModules.promosi.setSearch(this.value)" placeholder="Cari judul / PIC..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input type="date" value="${escapeHtml(dFrom)}" onchange="AdmisiModules.promosi.linksDateFrom=this.value; AdmisiModules.promosi.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs" title="Dari Tanggal Upload" />
+                <input type="date" value="${escapeHtml(dTo)}" onchange="AdmisiModules.promosi.linksDateTo=this.value; AdmisiModules.promosi.render();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs" title="Sampai Tanggal Upload" />
                 <select onchange="AdmisiModules.promosi.setKategori(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
                   <option value="Semua" ${this.filterKategori === 'Semua' ? 'selected' : ''}>Semua Kategori</option>
                   <option value="Sosialisasi" ${this.filterKategori === 'Sosialisasi' ? 'selected' : ''}>Sosialisasi</option>
