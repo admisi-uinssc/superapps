@@ -8,6 +8,9 @@ window.AdmisiModules.promosi = {
   beritaSearch: '',
   beritaDateFrom: '',
   beritaDateTo: '',
+  linksDateFrom: '2026-12-01',
+  linksDateTo: '',
+  linksOnlyReels: false,
   _pmbSyncing: false,
   _lastPmbSync: 0,
   reportPlatform: 'Semua',
@@ -303,7 +306,8 @@ window.AdmisiModules.promosi = {
                         </td>
                       </tr>
                     `;
-                  }).join('')}
+                  }).join('');
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -651,7 +655,8 @@ window.AdmisiModules.promosi = {
                         </td>
                       </tr>
                     `;
-                  }).join('')}
+                  }).join('');
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -983,7 +988,7 @@ window.AdmisiModules.promosi = {
       <form onsubmit="AdmisiModules.promosi.submitBulkPromosi(event)" class="space-y-3 text-xs">
         <div class="p-3 rounded-xl bg-pink-50 border border-pink-200 text-pink-950 space-y-1">
           <div class="font-bold"><i class="fa-brands fa-instagram mr-1"></i>Cara Cepat Impor Reels / Konten per Tanggal Upload:</div>
-          <div>1. Buka <a href="https://www.instagram.com/admisi.uinssc/" target="_blank" class="underline font-bold">instagram.com/admisi.uinssc</a> di browser Anda lalu gulir agar postingan/reels termuat.</div>
+          <div>1. Buka <a href="https://www.instagram.com/admisi.uinssc/reels/" target="_blank" class="underline font-bold">instagram.com/admisi.uinssc/reels</a> di browser Anda lalu gulir agar seluruh Reels/video mulai Desember 2026 termuat.</div>
           <div>2. Tekan <strong>Ctrl+A</strong> lalu <strong>Ctrl+C</strong>, kemudian <strong>Ctrl+V</strong> di kotak bawah (link <code>/p/...</code> &amp; <code>/reel/...</code> otomatis terekstrak!), atau tulis per baris format: <code>YYYY-MM-DD | Judul Reels | URL</code>.</div>
         </div>
         <div>
@@ -1130,8 +1135,9 @@ window.AdmisiModules.promosi = {
     const roleCfg = window.AdmisiStore.getRoleConfig();
     const { formatNumber, escapeHtml } = window.AdmisiUtils;
 
-    const dFrom = this.linksDateFrom || '';
+    const dFrom = this.linksDateFrom !== undefined ? this.linksDateFrom : '2026-12-01';
     const dTo = this.linksDateTo || '';
+    const onlyReels = Boolean(this.linksOnlyReels);
     const filtered = db.rekap_link_promosi.filter((item) => {
       const matchPlatform = this.filterPlatform === 'Semua' || item.platform === this.filterPlatform;
       const kat = item.kategori || 'Promosi';
@@ -1141,8 +1147,11 @@ window.AdmisiModules.promosi = {
       const tgl = String(item.tanggal_upload || '');
       const matchFrom = !dFrom || (tgl && tgl >= dFrom);
       const matchTo = !dTo || (tgl && tgl <= dTo);
-      return matchPlatform && matchKat && matchSearch && matchFrom && matchTo;
+      const isReelOrVideo = /\/(reel|reels|video|shorts)\//i.test(String(item.url || '')) || item.platform === 'TikTok' || item.platform === 'YouTube';
+      const matchReels = !onlyReels || isReelOrVideo;
+      return matchPlatform && matchKat && matchSearch && matchFrom && matchTo && matchReels;
     }).sort((a, b) => String(b.tanggal_upload || '').localeCompare(String(a.tanggal_upload || '')));
+    this._lastFilteredLinks = filtered;
 
     return `
       <div class="space-y-6">
@@ -1246,7 +1255,13 @@ window.AdmisiModules.promosi = {
                   <option value="Semua" ${this.filterPlatform === 'Semua' ? 'selected' : ''}>Semua Platform</option>
                   ${this.PLATFORMS.map((p) => `<option value="${p.name}" ${this.filterPlatform === p.name ? 'selected' : ''}>${p.name}</option>`).join('')}
                 </select>
-                <button onclick="AdmisiModules.promosi.exportCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+                <button type="button" onclick="AdmisiModules.promosi.linksOnlyReels=!AdmisiModules.promosi.linksOnlyReels; AdmisiModules.promosi.render();" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${onlyReels ? 'bg-pink-600 text-white' : 'bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100'}">
+                  <i class="fa-solid fa-clapperboard mr-1"></i>Reels / Video
+                </button>
+                <button type="button" onclick="AdmisiModules.promosi.exportLinksExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+                  <i class="fa-solid fa-file-excel mr-1"></i>Excel
+                </button>
+                <button onclick="AdmisiModules.promosi.exportCSV()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer">
                   <i class="fa-solid fa-file-csv mr-1"></i>CSV
                 </button>
               </div>
@@ -1265,9 +1280,16 @@ window.AdmisiModules.promosi = {
                 <tbody class="divide-y divide-slate-100 text-xs">
                   ${filtered.length === 0 ? `
                     <tr><td colspan="4" class="py-8 text-center text-slate-400">Tidak ada tautan yang sesuai filter.</td></tr>
-                  ` : filtered.map((item) => {
-                    const keg = db.kegiatan_rab.find((k) => k.id === item.kegiatan_id);
-                    return `
+                  ` : (() => {
+                    let prevDate = '';
+                    return filtered.map((item) => {
+                      const keg = db.kegiatan_rab.find((k) => k.id === item.kegiatan_id);
+                      const tgl = item.tanggal_upload || '-';
+                      const dateHeader = tgl !== prevDate
+                        ? `<tr class="bg-slate-50 border-y border-slate-200"><td colspan="4" class="py-1.5 px-2.5 text-[11px] font-extrabold text-slate-700"><i class="fa-regular fa-calendar mr-1.5 text-pink-600"></i>Tanggal Upload: ${escapeHtml(tgl)}</td></tr>`
+                        : '';
+                      prevDate = tgl;
+                      return dateHeader + `
                       <tr class="hover:bg-slate-50/70">
                         <td class="py-3 pr-3">
                           <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="font-bold text-indigo-600 hover:underline flex items-center gap-1.5">
@@ -1293,7 +1315,8 @@ window.AdmisiModules.promosi = {
                         </td>
                       </tr>
                     `;
-                  }).join('')}
+                  }).join('');
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -1414,6 +1437,31 @@ window.AdmisiModules.promosi = {
     window.AdmisiStore.deleteLinkPromosi(id);
     window.AdmisiApp.toast('Tautan promosi dihapus.', 'info');
     window.AdmisiApp.refreshAll();
+  },
+
+  async exportLinksExcel() {
+    const list = this._lastFilteredLinks || [];
+    const headers = ['NO', 'TANGGAL UPLOAD', 'JUDUL KONTEN / REELS', 'KATEGORI', 'PLATFORM', 'LINK URL', 'PIC', 'VIEWS / REACH'];
+    const rows = list.map((p, idx) => [
+      idx + 1,
+      p.tanggal_upload || '-',
+      p.judul || '-',
+      p.kategori || 'Promosi',
+      p.platform || '-',
+      p.url || '-',
+      p.pic || '-',
+      Number(p.views_reach) || 0
+    ]);
+    await window.AdmisiUtils.exportStyledExcel({
+      filename: `Rekap_Link_Reels_Promosi_${new Date().toISOString().slice(0, 10)}.xlsx`,
+      sheetName: 'Rekap_Link_Promosi',
+      title: 'REKAP LINK REELS & KONTEN PROMOSI PER TANGGAL UPLOAD',
+      subtitle: `UIN Siber Syekh Nurjati Cirebon • Mulai: ${this.linksDateFrom || 'Semua'}`,
+      headers,
+      rows,
+      colWidths: [6, 15, 36, 14, 14, 46, 20, 14]
+    });
+    window.AdmisiApp.toast('File Excel Rekap Link per tanggal upload berhasil diunduh.', 'success');
   },
 
   exportCSV() {
