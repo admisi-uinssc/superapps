@@ -296,8 +296,8 @@ window.AdmisiApp = (function () {
   }
 
   function isRouteAllowed(route) {
-    if (window.AdmisiStore.isSuperAdmin()) return true;
     if (window.AdmisiStore.getDutaSessionId()) return DUTA_ALLOWED_ROUTES.includes(route);
+    if (window.AdmisiStore.isSuperAdmin()) return true;
     return ADMIN_ALLOWED_ROUTES.includes(route);
   }
 
