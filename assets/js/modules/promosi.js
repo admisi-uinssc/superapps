@@ -306,8 +306,7 @@ window.AdmisiModules.promosi = {
                         </td>
                       </tr>
                     `;
-                  }).join('');
-                  })()}
+                  }).join('')}
                 </tbody>
               </table>
             </div>
@@ -655,8 +654,7 @@ window.AdmisiModules.promosi = {
                         </td>
                       </tr>
                     `;
-                  }).join('');
-                  })()}
+                  }).join('')}
                 </tbody>
               </table>
             </div>
