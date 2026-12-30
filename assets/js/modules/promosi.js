@@ -975,6 +975,138 @@ window.AdmisiModules.promosi = {
     this.render();
   },
 
+  openBulkPromosiModal() {
+    const today = new Date().toISOString().slice(0, 10);
+    window.AdmisiApp.openModal(
+      'Impor Massal Link Instagram & Medsos',
+      `
+      <form onsubmit="AdmisiModules.promosi.submitBulkPromosi(event)" class="space-y-3 text-xs">
+        <div class="p-3 rounded-xl bg-pink-50 border border-pink-200 text-pink-950 space-y-1">
+          <div class="font-bold"><i class="fa-brands fa-instagram mr-1"></i>Cara Cepat Impor dari Instagram / Medsos:</div>
+          <div>1. Buka <a href="https://www.instagram.com/admisi.uinssc/" target="_blank" class="underline font-bold">instagram.com/admisi.uinssc</a> di browser Anda lalu gulir agar postingan/reels termuat.</div>
+          <div>2. Tekan <strong>Ctrl+A</strong> lalu <strong>Ctrl+C</strong>, kemudian <strong>Ctrl+V</strong> di kotak bawah (link <code>/p/...</code> &amp; <code>/reel/...</code> otomatis terekstrak!), atau tempel daftar URL satu per baris (bisa format <code>Judul | URL</code>).</div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Daftar Link / Hasil Copy Halaman *</label>
+          <textarea name="raw_text" rows="7" required onpaste="AdmisiModules.promosi.handleBulkPromosiPaste(event)" placeholder="Tempel (Ctrl+V) hasil copy halaman Instagram atau daftar URL:&#10;Reels PMB UINSSC | https://www.instagram.com/reel/...&#10;https://www.instagram.com/p/..." class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-[11px]"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Platform</label>
+            <select name="platform" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+              ${this.PLATFORMS.map((p) => `<option value="${p.name}" ${p.name === 'Instagram' ? 'selected' : ''}>${p.name}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Kategori</label>
+            <select name="kategori" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+              <option value="Promosi" selected>Promosi</option>
+              <option value="Sosialisasi">Sosialisasi</option>
+              <option value="Berita">Berita</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tanggal Upload</label>
+            <input name="tanggal_upload" type="date" value="${today}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">PIC Konten</label>
+          <input name="pic" value="Tim Medsos Admisi" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold cursor-pointer"><i class="fa-solid fa-file-import mr-1"></i>Impor Sekarang</button>
+        </div>
+      </form>
+      `
+    );
+  },
+
+  handleBulkPromosiPaste(e) {
+    const html = e.clipboardData ? e.clipboardData.getData('text/html') : '';
+    if (!html || !html.includes('<a ')) return;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const seen = new Set();
+    const lines = [];
+    doc.querySelectorAll('a[href]').forEach((a) => {
+      let href = (a.getAttribute('href') || '').trim();
+      if (href.startsWith('/')) href = 'https://www.instagram.com' + href;
+      if (!/^https?:\/\//i.test(href)) return;
+      if (/instagram\.com/i.test(href) && !/\/(p|reel|reels|tv)\//i.test(href)) return;
+      const imgAlt = a.querySelector('img')?.getAttribute('alt') || '';
+      const rawTitle = (a.textContent || imgAlt || '').replace(/\s+/g, ' ').trim();
+      const title = rawTitle.slice(0, 100);
+      const norm = this.normalizeNewsUrl(href.split('?')[0]);
+      if (seen.has(norm)) return;
+      seen.add(norm);
+      lines.push(title ? `${title} | ${href.split('?')[0]}` : href.split('?')[0]);
+    });
+    if (lines.length > 0) {
+      e.preventDefault();
+      const ta = e.target;
+      const prefix = ta.value && !ta.value.endsWith('\n') ? '\n' : '';
+      ta.value += prefix + lines.join('\n');
+      window.AdmisiApp.toast(`${lines.length} tautan konten terdeteksi dari clipboard!`, 'info');
+    }
+  },
+
+  submitBulkPromosi(e) {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target).entries());
+    const rawLines = String(fd.raw_text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const existing = window.AdmisiStore.getDB().rekap_link_promosi || [];
+    const existingUrls = new Set(existing.map((x) => this.normalizeNewsUrl(String(x.url || '').split('?')[0])));
+    let added = 0;
+    let skipped = 0;
+
+    rawLines.forEach((line, idx) => {
+      let judul = '';
+      let url = '';
+      if (line.includes('|')) {
+        const parts = line.split('|');
+        url = (parts.pop() || '').trim();
+        judul = parts.join('|').trim();
+      } else {
+        const m = line.match(/https?:\/\/\S+/i);
+        if (m) {
+          url = m[0].replace(/[),.;]+$/, '');
+          judul = line.replace(m[0], '').replace(/^[\s\-–•|]+|[\s\-–•|]+$/g, '').trim();
+        }
+      }
+      if (!/^https?:\/\//i.test(url)) return;
+      const cleanUrl = url.split('?')[0];
+      const norm = this.normalizeNewsUrl(cleanUrl);
+      if (!norm || existingUrls.has(norm)) {
+        skipped++;
+        return;
+      }
+      existingUrls.add(norm);
+      if (!judul) {
+        const seg = cleanUrl.replace(/\/+$/, '').split('/').pop() || `${idx + 1}`;
+        judul = `Konten ${fd.platform || 'Instagram'} (${seg})`;
+      }
+      window.AdmisiStore.addLinkPromosi({
+        judul,
+        kategori: fd.kategori || 'Promosi',
+        url: cleanUrl,
+        platform: fd.platform || 'Instagram',
+        tanggal_upload: fd.tanggal_upload || new Date().toISOString().slice(0, 10),
+        pic: fd.pic || 'Tim Medsos Admisi',
+        views_reach: 0
+      });
+      added++;
+    });
+
+    if (added === 0 && skipped === 0) {
+      window.AdmisiApp.toast('Tidak ada URL konten yang valid ditemukan.', 'warning');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast(`${added} link ${fd.platform || 'Instagram'} berhasil diimpor${skipped > 0 ? ` (${skipped} duplikat dilewati)` : ''}!`, 'success');
+    this.render();
+  },
+
   renderLinksTab() {
     const db = window.AdmisiStore.getDB();
     const roleCfg = window.AdmisiStore.getRoleConfig();
@@ -1012,7 +1144,12 @@ window.AdmisiModules.promosi = {
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
           <!-- Form Arsip Link -->
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs h-fit print:hidden">
-            <h3 class="text-sm font-bold text-slate-900 mb-1">Arsipkan Link Sosialisasi &amp; Promosi</h3>
+            <div class="flex items-start justify-between gap-2 mb-1">
+              <h3 class="text-sm font-bold text-slate-900">Arsipkan Link Sosialisasi &amp; Promosi</h3>
+              <button type="button" onclick="AdmisiModules.promosi.openBulkPromosiModal()" class="px-2.5 py-1 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-[11px] font-bold shrink-0 cursor-pointer" title="Impor banyak link Instagram / Medsos sekaligus">
+                <i class="fa-solid fa-file-import mr-1"></i>Impor Massal
+              </button>
+            </div>
             <p class="text-xs text-slate-500 mb-4">Hubungkan konten kampanye dengan kegiatan RKKL terkait.</p>
             <form onsubmit="AdmisiModules.promosi.submit(event)" class="space-y-3">
               <div>
