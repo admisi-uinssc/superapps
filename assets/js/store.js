@@ -2055,13 +2055,14 @@ window.AdmisiStore = (function () {
     if (!isSuperAdmin()) {
       return { ok: false, message: 'Hanya Super Admin yang dapat melakukan restore database.' };
     }
-    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.master_rkkl)) {
+    const payload = (parsed && typeof parsed === 'object' && parsed.data && typeof parsed.data === 'object') ? parsed.data : parsed;
+    if (!payload || typeof payload !== 'object' || !Array.isArray(payload.master_rkkl)) {
       return { ok: false, message: 'Format file backup JSON tidak valid.' };
     }
     const base = cloneInitial();
     COLLECTION_KEYS.forEach((key) => {
-      if (parsed[key] !== undefined) {
-        db[key] = parsed[key];
+      if (payload[key] !== undefined) {
+        db[key] = payload[key];
       } else if (db[key] === undefined) {
         db[key] = base[key];
       }
