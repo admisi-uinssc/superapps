@@ -555,6 +555,37 @@ window.AdmisiModules.persuratan = {
     this.render();
   },
 
+  importKeluarToBalasan(id) {
+    const db = window.AdmisiStore.getDB();
+    const sk = (db.surat_keluar || []).find((s) => s.id === id);
+    if (!sk) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const nextNum = window.AdmisiStore.getNextSuratKeluarNumber(today);
+    this.balasanData = {
+      ...this.balasanData,
+      surat_masuk_id: '',
+      nomor_surat: nextNum,
+      tanggal_surat: today,
+      tujuan: sk.tujuan || '',
+      no_surat_asal: '',
+      tanggal_asal: '',
+      perihal: sk.perihal || '',
+      sifat: sk.sifat || 'Penting',
+      tembusan: sk.tembusan || '',
+      penandatangan: sk.penandatangan || 'Kepala Pusat Admisi dan Promosi',
+      nama_pejabat: sk.nama_pejabat || 'Basiran, S.A., M.A',
+      nip: sk.nip || '',
+      ttd_image_data: sk.ttd_image_data || '',
+      isi_surat: sk.isi_surat || this.buildBalasanBody(this.balasanData.template, { ...this.balasanData, tujuan: sk.tujuan, perihal: sk.perihal }),
+      berkas_nama: '',
+      berkas_data: ''
+    };
+    this.activeTab = 'buat';
+    this.buatMode = 'balasan';
+    window.AdmisiApp.toast(`Surat ${sk.nomor_surat} diimpor ke Buat Surat Balasan dengan nomor baru ${nextNum}. Silakan edit lalu simpan.`, 'success');
+    this.render();
+  },
+
   renderBalasanTab() {
     const db = window.AdmisiStore.getDB();
     const { escapeHtml } = window.AdmisiUtils;
@@ -576,12 +607,21 @@ window.AdmisiModules.persuratan = {
             <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">Format Resmi</span>
           </div>
 
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Tarik dari Surat Masuk (Opsional)</label>
-            <select onchange="if(this.value) AdmisiModules.persuratan.replyFromSuratMasuk(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-              <option value="">-- Pilih Surat Masuk untuk Dibalas --</option>
-              ${(db.surat_masuk || []).map((s) => `<option value="${s.id}" ${b.surat_masuk_id === s.id ? 'selected' : ''}>${escapeHtml(s.no_agenda)} - ${escapeHtml(s.pengirim)} (${escapeHtml(s.no_surat_asal)})</option>`).join('')}
-            </select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Tarik dari Surat Masuk (Opsional)</label>
+              <select onchange="if(this.value) AdmisiModules.persuratan.replyFromSuratMasuk(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <option value="">-- Pilih Surat Masuk --</option>
+                ${(db.surat_masuk || []).map((s) => `<option value="${s.id}" ${b.surat_masuk_id === s.id ? 'selected' : ''}>${escapeHtml(s.no_agenda)} - ${escapeHtml(s.pengirim)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Impor dari Arsip Surat Keluar</label>
+              <select onchange="if(this.value) AdmisiModules.persuratan.importKeluarToBalasan(this.value)" class="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/40 font-semibold text-indigo-800">
+                <option value="">-- Duplikat &amp; Edit Surat Keluar --</option>
+                ${(db.surat_keluar || []).map((sk) => `<option value="${sk.id}">${escapeHtml(sk.nomor_surat)} - ${escapeHtml(sk.tujuan)} (${escapeHtml(sk.perihal)})</option>`).join('')}
+              </select>
+            </div>
           </div>
 
           <div>
@@ -1391,9 +1431,9 @@ window.AdmisiModules.persuratan = {
     const printStyleCss = `
       <style id="surat-print-style">
         @media print {
-          @page { size: A4 portrait; margin: 10mm 16mm; }
+          @page { size: A4 portrait; margin: 0; }
           body > *:not(#surat-print-area) { display: none !important; }
-          #surat-print-area { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; font-family: Arial, Helvetica, sans-serif !important; font-size: 12pt !important; line-height: 1.35 !important; }
+          #surat-print-area { display: block !important; position: static !important; width: 100% !important; padding: 10mm 16mm !important; box-sizing: border-box !important; background: #fff !important; color: #0f172a !important; font-family: Arial, Helvetica, sans-serif !important; font-size: 12pt !important; line-height: 1.35 !important; }
           #surat-print-area p, #surat-print-area td, #surat-print-area th, #surat-print-area li { font-family: Arial, Helvetica, sans-serif !important; font-size: 12pt !important; }
           #surat-print-area .body p { margin: 0 0 6px 0; }
           #surat-print-area .kop { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid #000; padding-bottom: 5px; margin-bottom: 10px; }
@@ -1431,7 +1471,7 @@ window.AdmisiModules.persuratan = {
       `
       <div class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
-          <span class="text-xs text-slate-600">Pilih tujuan <strong>Save as PDF / Simpan sebagai PDF</strong> pada dialog cetak untuk mengunduh file PDF.</span>
+          <span class="text-xs text-slate-600">Pilih <strong>Save as PDF</strong> pada dialog cetak. (URL footer sudah disembunyikan otomatis; jika masih muncul, matikan <em>Headers and footers</em> di More settings).</span>
           <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
             <i class="fa-solid fa-file-pdf mr-1.5"></i>Export PDF / Cetak Sekarang
           </button>
@@ -1684,9 +1724,9 @@ window.AdmisiModules.persuratan = {
                         <span class="px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold"><i class="fa-solid fa-lock mr-1"></i>Terpakai (${escapeHtml(s.status_kirim || 'Terkirim')})</span>
                       </td>
                       <td class="py-2.5 text-right whitespace-nowrap">
+                        <button type="button" onclick="AdmisiModules.persuratan.importKeluarToBalasan('${s.id}')" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold mr-1 cursor-pointer" title="Impor ke Buat Surat Balasan (Nomor Baru)"><i class="fa-solid fa-file-import"></i></button>
                         ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.persuratan.openEditKeluarModal('${s.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
                         ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.persuratan.deleteKeluar('${s.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
-                        ${!roleCfg.canEdit && !roleCfg.canDelete ? '<span class="text-slate-300">-</span>' : ''}
                       </td>
                     </tr>
                   `).join('')}
@@ -1761,6 +1801,7 @@ window.AdmisiModules.persuratan = {
                         ${s.berkas_nama ? `<button type="button" onclick="AdmisiModules.persuratan.openAttachmentModal('keluar', '${s.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer"><i class="fa-solid fa-paperclip mr-1"></i>Lihat Berkas</button>` : '<span class="text-slate-400">Tanpa file</span>'}
                       </td>
                       <td class="py-2.5 text-right whitespace-nowrap">
+                        <button type="button" onclick="AdmisiModules.persuratan.importKeluarToBalasan('${s.id}')" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold mr-1 cursor-pointer" title="Impor ke Buat Surat Balasan (Nomor Baru)"><i class="fa-solid fa-file-import"></i></button>
                         ${roleCfg.canEdit ? `<button type="button" onclick="AdmisiModules.persuratan.openEditKeluarModal('${s.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold mr-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
                         ${roleCfg.canDelete ? `<button type="button" onclick="AdmisiModules.persuratan.deleteKeluar('${s.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                       </td>
@@ -2076,6 +2117,9 @@ window.AdmisiModules.persuratan = {
                         `}
                       </td>
                       <td class="py-3 text-right whitespace-nowrap print:hidden">
+                        <button onclick="AdmisiModules.persuratan.importKeluarToBalasan('${s.id}')" class="w-7 h-7 rounded-lg text-emerald-700 hover:bg-emerald-50 transition cursor-pointer" title="Impor ke Buat Surat Balasan (Nomor Baru)">
+                          <i class="fa-solid fa-file-import text-xs"></i>
+                        </button>
                         <button onclick="AdmisiModules.persuratan.sendWaSchoolNotice('${escapeHtml(s.tujuan)}', '${escapeHtml(s.perihal)}', '${escapeHtml(s.nomor_surat)}')" class="w-7 h-7 rounded-lg text-emerald-700 hover:bg-emerald-50 transition cursor-pointer" title="Kirim Pemberitahuan ke WA Sekolah">
                           <i class="fa-brands fa-whatsapp text-xs"></i>
                         </button>
