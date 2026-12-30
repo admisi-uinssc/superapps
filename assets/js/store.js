@@ -186,27 +186,36 @@ window.AdmisiStore = (function () {
     );
   }
 
+  function shrinkCollectionForFirestore(arr, maxBytes = 820000) {
+    if (!Array.isArray(arr)) return arr;
+    try {
+      if (JSON.stringify(arr).length <= maxBytes) return arr;
+      const bigFields = ['proposal_data', 'berkas_data', 'file_data', 'berkas_lpj_data', 'ttd_image_data', 'avatar_data'];
+      let copy = arr.map((item) => (item && typeof item === 'object' ? { ...item } : item));
+      for (const threshold of [300000, 100000, 0]) {
+        for (let i = copy.length - 1; i >= 0; i--) {
+          const it = copy[i];
+          if (!it || typeof it !== 'object') continue;
+          for (const f of bigFields) {
+            if (typeof it[f] === 'string' && it[f].startsWith('data:') && it[f].length > threshold) {
+              it[f] = '';
+            }
+          }
+          if (JSON.stringify(copy).length <= maxBytes) return copy;
+        }
+      }
+      return copy;
+    } catch (_) {
+      return arr;
+    }
+  }
+
   function saveAllToFirestore() {
     if (!firestoreDb) return;
     const col = firestoreDb.collection('admisi_db');
     const now = new Date().toISOString();
     COLLECTION_KEYS.forEach((key) => {
-      let payload = db[key];
-      try {
-        if (Array.isArray(payload) && JSON.stringify(payload).length > 900000) {
-          payload = payload.map((item) => {
-            if (!item || typeof item !== 'object') return item;
-            const copy = { ...item };
-            if (typeof copy.berkas_data === 'string' && copy.berkas_data.startsWith('data:') && copy.berkas_data.length > 300000) {
-              copy.berkas_data = '';
-            }
-            if (typeof copy.berkas_lpj_data === 'string' && copy.berkas_lpj_data.startsWith('data:') && copy.berkas_lpj_data.length > 300000) {
-              copy.berkas_lpj_data = '';
-            }
-            return copy;
-          });
-        }
-      } catch (_) {}
+      const payload = shrinkCollectionForFirestore(db[key], 820000);
       col.doc(key).set({ payload, updatedAt: now }).catch((err) => {
         console.warn(`Firestore sync write warning (${key}):`, err);
       });
@@ -736,6 +745,7 @@ window.AdmisiStore = (function () {
   }
 
   function resetSimulation() {
+    if (!isSuperAdmin() || getDutaSessionId()) return;
     db = cloneInitial();
     save();
   }

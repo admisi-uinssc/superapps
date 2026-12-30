@@ -1402,7 +1402,15 @@ window.AdmisiApp = (function () {
   }
 
   function resetSimulation() {
-    if (!confirm('Reset seluruh data ke kondisi simulasi awal? Perubahan yang tersimpan di localStorage akan dihapus.')) return;
+    if (!window.AdmisiStore.isSuperAdmin() || window.AdmisiStore.getDutaSessionId()) {
+      toast('Hanya Super Admin yang dapat mereset data simulasi.', 'error');
+      return;
+    }
+    const typed = prompt('PERINGATAN: Ini akan menghapus seluruh data terbaru dan mengembalikan ke data awal simulasi.\nKetik RESET untuk melanjutkan:');
+    if (String(typed || '').trim().toUpperCase() !== 'RESET') {
+      toast('Reset dibatalkan.', 'info');
+      return;
+    }
     window.AdmisiStore.resetSimulation();
     toast('Data simulasi berhasil di-reset ke kondisi awal.', 'success');
     refreshAll();
