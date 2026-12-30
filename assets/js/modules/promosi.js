@@ -8,7 +8,7 @@ window.AdmisiModules.promosi = {
   beritaSearch: '',
   beritaDateFrom: '',
   beritaDateTo: '',
-  linksDateFrom: '2026-12-01',
+  linksDateFrom: '2026-11-14',
   linksDateTo: '',
   linksOnlyReels: false,
   linksPage: 1,
@@ -1153,7 +1153,7 @@ window.AdmisiModules.promosi = {
     const roleCfg = window.AdmisiStore.getRoleConfig();
     const { formatNumber, escapeHtml } = window.AdmisiUtils;
 
-    const dFrom = this.linksDateFrom !== undefined ? this.linksDateFrom : '2026-12-01';
+    const dFrom = this.linksDateFrom !== undefined ? this.linksDateFrom : '2026-11-14';
     const dTo = this.linksDateTo || '';
     const onlyReels = Boolean(this.linksOnlyReels);
     const filtered = db.rekap_link_promosi.filter((item) => {
