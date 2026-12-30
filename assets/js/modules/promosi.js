@@ -595,6 +595,9 @@ window.AdmisiModules.promosi = {
               <button type="button" onclick="AdmisiModules.promosi.syncPmbNews(false)" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
                 <i class="fa-solid fa-arrows-rotate ${this._pmbSyncing ? 'fa-spin' : ''} mr-1"></i>${this._pmbSyncing ? 'Menyinkronkan...' : 'Sinkronkan Website PMB'}
               </button>
+              <button type="button" onclick="AdmisiModules.promosi.openBulkBeritaModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-file-import mr-1"></i>Impor Massal Link
+              </button>
               <button type="button" onclick="AdmisiModules.promosi.copyBeritaLinks()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">
                 <i class="fa-regular fa-copy mr-1"></i>Salin Semua Link Berita
               </button>
@@ -849,6 +852,127 @@ window.AdmisiModules.promosi = {
       this._pmbSyncing = false;
       if (!silent && this.activeTab === 'berita') this.render();
     }
+  },
+
+  openBulkBeritaModal() {
+    const today = new Date().toISOString().slice(0, 10);
+    window.AdmisiApp.openModal(
+      'Impor Massal Link Berita',
+      `
+      <form onsubmit="AdmisiModules.promosi.submitBulkBerita(event)" class="space-y-3 text-xs">
+        <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 space-y-1">
+          <div class="font-bold"><i class="fa-solid fa-lightbulb mr-1"></i>Cara Cepat Impor dari Halaman Berita PMB:</div>
+          <div>1. Buka <a href="https://pmb.uinssc.ac.id/berita-dan-informasi-2/" target="_blank" class="underline font-bold">pmb.uinssc.ac.id/berita-dan-informasi-2</a> di browser Anda.</div>
+          <div>2. Tekan <strong>Ctrl+A</strong> lalu <strong>Ctrl+C</strong> pada halaman tersebut, kemudian <strong>Ctrl+V</strong> di kotak bawah (judul &amp; link otomatis terekstrak!), atau tempel daftar URL satu per baris.</div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Daftar Link / Hasil Copy Halaman Berita *</label>
+          <textarea name="raw_text" rows="7" required onpaste="AdmisiModules.promosi.handleBulkBeritaPaste(event)" placeholder="Tempel (Ctrl+V) hasil copy halaman berita atau daftar URL:&#10;Judul Berita 1 | https://pmb.uinssc.ac.id/...&#10;https://pmb.uinssc.ac.id/..." class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-[11px]"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Media / Portal</label>
+            <input name="nama_media" value="Website PMB UINSSC" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Tanggal</label>
+            <input name="tanggal_upload" type="date" value="${today}" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Penulis / PIC</label>
+            <input name="pic" value="Tim Redaksi Admisi" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="AdmisiApp.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer"><i class="fa-solid fa-file-import mr-1"></i>Impor Sekarang</button>
+        </div>
+      </form>
+      `
+    );
+  },
+
+  handleBulkBeritaPaste(e) {
+    const html = e.clipboardData ? e.clipboardData.getData('text/html') : '';
+    if (!html || !html.includes('<a ')) return;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const seen = new Set();
+    const lines = [];
+    doc.querySelectorAll('a[href]').forEach((a) => {
+      const href = (a.getAttribute('href') || '').trim();
+      const text = (a.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!/^https?:\/\//i.test(href)) return;
+      // Abaikan tautan navigasi pendek/kategori/tag/halaman
+      if (/\/(category|tag|page|wp-content|wp-admin|feed|author)\//i.test(href)) return;
+      if (text.length < 12) return;
+      const norm = this.normalizeNewsUrl(href);
+      if (seen.has(norm)) return;
+      seen.add(norm);
+      lines.push(`${text} | ${href}`);
+    });
+    if (lines.length > 0) {
+      e.preventDefault();
+      const ta = e.target;
+      const prefix = ta.value && !ta.value.endsWith('\n') ? '\n' : '';
+      ta.value += prefix + lines.join('\n');
+      window.AdmisiApp.toast(`${lines.length} tautan berita terdeteksi dari clipboard!`, 'info');
+    }
+  },
+
+  submitBulkBerita(e) {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target).entries());
+    const rawLines = String(fd.raw_text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const existing = window.AdmisiStore.getDB().rekap_link_promosi || [];
+    const existingUrls = new Set(existing.map((x) => this.normalizeNewsUrl(x.url)));
+    let added = 0;
+    let skipped = 0;
+
+    rawLines.forEach((line) => {
+      let judul = '';
+      let url = '';
+      if (line.includes('|')) {
+        const parts = line.split('|');
+        url = (parts.pop() || '').trim();
+        judul = parts.join('|').trim();
+      } else {
+        const m = line.match(/https?:\/\/\S+/i);
+        if (m) {
+          url = m[0].replace(/[),.;]+$/, '');
+          judul = line.replace(m[0], '').replace(/^[\s\-–•|]+|[\s\-–•|]+$/g, '').trim();
+        }
+      }
+      if (!/^https?:\/\//i.test(url)) return;
+      const norm = this.normalizeNewsUrl(url);
+      if (!norm || existingUrls.has(norm)) {
+        skipped++;
+        return;
+      }
+      existingUrls.add(norm);
+      if (!judul) {
+        const slug = url.replace(/\/+$/, '').split('/').pop() || 'Berita Admisi';
+        judul = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+      }
+      window.AdmisiStore.addLinkPromosi({
+        judul,
+        kategori: 'Berita',
+        url,
+        platform: 'Portal Berita',
+        nama_media: fd.nama_media || 'Website PMB UINSSC',
+        tanggal_upload: fd.tanggal_upload || new Date().toISOString().slice(0, 10),
+        pic: fd.pic || 'Tim Redaksi Admisi',
+        views_reach: 0
+      });
+      added++;
+    });
+
+    if (added === 0 && skipped === 0) {
+      window.AdmisiApp.toast('Tidak ada URL berita yang valid ditemukan.', 'warning');
+      return;
+    }
+    window.AdmisiApp.closeModal();
+    window.AdmisiApp.toast(`${added} berita berhasil diimpor${skipped > 0 ? ` (${skipped} duplikat dilewati)` : ''}!`, 'success');
+    this.render();
   },
 
   renderLinksTab() {
